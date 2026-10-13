@@ -39,3 +39,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 秘密情報とバックアップ（Amlhere で鍵が漏れた教訓。最初から入れておく）
+.env
+.env.*
+*.bak
+*.orig
+
+# Claude Code の端末固有設定
+.claude/settings.local.json
