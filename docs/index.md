@@ -17,6 +17,8 @@ Claude Code では次の2つのコマンドで足りる。人間が覚えるの�
 | 始めるとき | /start | next.md と progress.md を読み、git status と突き合わせてズレを指摘したうえで現在地を報告する |
 | 終わるとき | /handoff | 実態を確認して next.md と progress.md を書き換え、必要なら CLAUDE.md の作業ログに追記する |
 
+/copy を打つと、直前の報告がクリップボードに入る（貼り付け用。中身は docs/private/last_report.md に書かれ、git には入らない）。
+
 定義は .claude/commands/ にある。
 
 ## ここのルール
