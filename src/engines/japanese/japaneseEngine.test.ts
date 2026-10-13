@@ -5,7 +5,7 @@ import {
   JapaneseEngine,
   UnsupportedCharacterError,
 } from "./japaneseEngine";
-import { SUPPORTED_KANA, getRomajiCandidates } from "./romajiTable";
+import { SUPPORTED_COMBOS, SUPPORTED_KANA, getComboCandidates, getRomajiCandidates } from "./romajiTable";
 
 /** 文字列を1キーずつ打ち、各キーの結果を返す */
 function typeKeys(engine: JapaneseEngine, keys: string) {
@@ -148,10 +148,10 @@ describe("start() の前", () => {
 });
 
 describe("start() の検証", () => {
-  it("対応していない文字（まだ「ん」は未対応）で、何文字目かを教える", () => {
+  it("対応していない文字で、何文字目かを教える", () => {
     const engine = new JapaneseEngine();
-    expect(() => engine.start("かん", "かん")).toThrow(UnsupportedCharacterError);
-    expect(() => engine.start("かん", "かん")).toThrow(/「ん」（2 文字目）/);
+    expect(() => engine.start("かゐ", "かゐ")).toThrow(UnsupportedCharacterError);
+    expect(() => engine.start("かゐ", "かゐ")).toThrow(/「ゐ」（2 文字目）/);
   });
 
   it("漢字・英字・カタカナ・記号は、読みとして受け付けない", () => {
@@ -174,7 +174,7 @@ describe("start() の検証", () => {
   it("start() が失敗しても、前の状態は壊れない", () => {
     const engine = startedEngine("ねこ");
     engine.handleKey("n");
-    expect(() => engine.start("ん", "ん")).toThrow(UnsupportedCharacterError);
+    expect(() => engine.start("ゐ", "ゐ")).toThrow(UnsupportedCharacterError);
     expect(engine.peekExpectedKey()).toBe("e");
     expect(typeKeys(engine, "eko").at(-1)?.isFinished).toBe(true);
   });
@@ -230,6 +230,18 @@ describe("テーブルの全かなを通した確認", () => {
         const results = typeKeys(engine, candidate);
         expect(results.every((r) => r.isCorrect), `「${kana}」を ${candidate}`).toBe(true);
         expect(results.at(-1)?.isFinished, `「${kana}」を ${candidate}`).toBe(true);
+      }
+    }
+  });
+
+  it("すべての拗音などの組が、すべての打ち方で打ち切れる", () => {
+    for (const combo of SUPPORTED_COMBOS) {
+      const [first = "", second = ""] = Array.from(combo);
+      for (const candidate of getComboCandidates(first, second) ?? []) {
+        const engine = startedEngine(combo);
+        const results = typeKeys(engine, candidate);
+        expect(results.every((r) => r.isCorrect), `「${combo}」を ${candidate}`).toBe(true);
+        expect(results.at(-1)?.isFinished, `「${combo}」を ${candidate}`).toBe(true);
       }
     }
   });
