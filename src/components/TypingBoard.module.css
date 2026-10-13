@@ -1,0 +1,49 @@
+/* 最小の見た目。色づけはタスク2。ここでは位置と大きさだけ決める */
+
+.board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+
+.text {
+  font-size: 2.5rem;
+  font-weight: 700;
+}
+
+.reading {
+  font-size: 1.5rem;
+  letter-spacing: 0.1em;
+}
+
+/* 打てた部分は、色ではなく下線で示す（色に頼らない表示） */
+.done {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.next {
+  font-size: 1.25rem;
+}
+
+.next kbd {
+  display: inline-block;
+  min-width: 2.5rem;
+  padding: 0.1rem 0.6rem;
+  border: 2px solid currentColor;
+  border-radius: 0.4rem;
+  font-family: var(--font-geist-mono), monospace;
+}
+
+.status {
+  min-height: 1.5rem;
+  font-size: 1.25rem;
+}
+
+.hint {
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
