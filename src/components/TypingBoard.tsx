@@ -1,13 +1,13 @@
 "use client";
 
-// 盤面。お題を表示し、押されたキーをエンジンに渡して、結果を文字で見せる。
+// 盤面。お題を表示し、押されたキーをエンジンに渡して、結果を見せる。
 // 判定はエンジン（src/engines/）の仕事。ここでは判定を書かない。
-// 色分けはタスク2でやる。今は、色に頼らず文字で状態を伝える。
+// 正誤は色だけに頼らず、下線（打てた）・枠（いま打つ）・✕印と点線（ミス）でも伝える。
 
 import { useEffect, useState } from "react";
 import { JapaneseEngine } from "@/engines/japanese/japaneseEngine";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
-import { splitReading } from "@/lib/readingView";
+import { addMissedIndex, buildReadingCells, type ReadingCell } from "@/lib/readingView";
 import type { Topic } from "@/lib/topics";
 import styles from "./TypingBoard.module.css";
 
@@ -23,13 +23,25 @@ interface BoardView {
   readonly nextKey: string | null;
   readonly finished: boolean;
   readonly lastKey: LastKey | null;
+  /** ミスしたかなの位置。打ち終えた後も跡を残すために持っておく */
+  readonly missedIndexes: ReadonlySet<number>;
+  /** これまでのミスの回数。揺れのアニメーションを、連続ミスでも毎回やり直すために使う */
+  readonly missCount: number;
 }
 
 type Session =
   | { readonly ok: true; readonly engine: JapaneseEngine; readonly view: BoardView }
   | { readonly ok: false; readonly message: string };
 
-function snapshot(engine: JapaneseEngine, lastKey: LastKey | null): BoardView {
+/** ミスの記録（エンジンは持っていないので、画面側で積み上げる） */
+interface MissRecord {
+  readonly missedIndexes: ReadonlySet<number>;
+  readonly missCount: number;
+}
+
+const NO_MISSES: MissRecord = { missedIndexes: new Set<number>(), missCount: 0 };
+
+function snapshot(engine: JapaneseEngine, lastKey: LastKey | null, misses: MissRecord): BoardView {
   const progress = engine.getProgress();
   return {
     completedKana: progress.completedKana,
@@ -37,6 +49,8 @@ function snapshot(engine: JapaneseEngine, lastKey: LastKey | null): BoardView {
     nextKey: engine.peekExpectedKey(),
     finished: engine.isFinished(),
     lastKey,
+    missedIndexes: misses.missedIndexes,
+    missCount: misses.missCount,
   };
 }
 
@@ -52,7 +66,20 @@ function createSession(topic: Topic): Session {
     // 想定外のエラーは握りつぶさず、そのまま投げる
     throw error;
   }
-  return { ok: true, engine, view: snapshot(engine, null) };
+  return { ok: true, engine, view: snapshot(engine, null, NO_MISSES) };
+}
+
+/** かな1文字に付ける CSS クラスを決める。状態ごとに、色以外の目印（下線・枠・点線）も付く */
+function cellClassName(cell: ReadingCell, shaking: boolean): string {
+  // CSS Modules の型では、どのクラスも「無いかもしれない」（undefined）扱いになる。
+  // 「まだ」のかなは目印が無いので、実際に CSS にクラスが無い。最後に undefined を取り除く
+  const names: (string | undefined)[] = [
+    styles.cell,
+    styles[cell.state],
+    cell.missed ? styles.missed : undefined,
+    shaking ? styles.shake : undefined,
+  ];
+  return names.filter((name): name is string => name !== undefined).join(" ");
 }
 
 function describeKey(key: string): string {
@@ -67,7 +94,8 @@ function statusMessage(view: BoardView): string {
     return "キーを打つとスタート";
   }
   const shown = describeKey(view.lastKey.key);
-  return view.lastKey.isCorrect ? `OK（${shown}）` : `ミス（${shown} は違うよ）`;
+  // ✕ を文にも付けて、色が見えなくてもミスだとわかるようにする
+  return view.lastKey.isCorrect ? `OK（${shown}）` : `✕ ミス（${shown} は違うよ）`;
 }
 
 interface TypingBoardProps {
@@ -93,12 +121,28 @@ export function TypingBoard({ topic }: TypingBoardProps) {
       if (engine.isFinished()) {
         return;
       }
+      // ミスは「いま打っているかな」のもの。キーを渡す前の位置を控えておく
+      const indexBeforeKey = engine.getProgress().completedKana;
       const result = engine.handleKey(event.key);
       if (event.key.length === 1) {
         // スペースでページが下に動くのを防ぐ
         event.preventDefault();
       }
-      setView(snapshot(engine, { key: event.key, isCorrect: result.isCorrect }));
+      const lastKey: LastKey = { key: event.key, isCorrect: result.isCorrect };
+      // エンジンの読み取りは、ここ（キーを処理した直後）で済ませる。
+      // 下の更新関数の中で読むと、React が後で呼んだときに状態がずれるおそれがあるため
+      const base = snapshot(engine, lastKey, NO_MISSES);
+      setView((prev) => {
+        const misses: MissRecord = prev ?? NO_MISSES;
+        if (result.isCorrect) {
+          return { ...base, missedIndexes: misses.missedIndexes, missCount: misses.missCount };
+        }
+        return {
+          ...base,
+          missedIndexes: addMissedIndex(misses.missedIndexes, indexBeforeKey),
+          missCount: misses.missCount + 1,
+        };
+      });
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -114,14 +158,33 @@ export function TypingBoard({ topic }: TypingBoardProps) {
     );
   }
 
-  const parts = splitReading(topic.reading, view.completedKana);
+  const cells = buildReadingCells(topic.reading, view.completedKana, view.missedIndexes);
+  // 直前のキーがミスなら、いま打つかなを揺らす（動きを減らす設定のときは CSS 側で止める）
+  const justMissed = view.lastKey !== null && !view.lastKey.isCorrect;
 
   return (
     <section className={styles.board} aria-label="タイピング練習">
       <p className={styles.text}>{topic.text}</p>
       <p className={styles.reading}>
-        <span className={styles.done}>{parts.done}</span>
-        <span>{parts.rest}</span>
+        {cells.map((cell, index) => {
+          const shaking = justMissed && cell.state === "current";
+          return (
+            <span
+              // 揺れているかなは、ミスのたびに key を変えて作り直す。
+              // こうしないと、2回目以降のミスでアニメーションが再生されない
+              key={shaking ? `${index}-miss-${view.missCount}` : `${index}`}
+              className={cellClassName(cell, shaking)}
+            >
+              {cell.char}
+              {cell.missed ? (
+                // ✕ は見た目の目印。読み上げでは、下の状態メッセージでミスを伝える
+                <span className={styles.missMark} aria-hidden="true">
+                  ✕
+                </span>
+              ) : null}
+            </span>
+          );
+        })}
       </p>
       <p className={styles.next}>
         次のキー: <kbd>{view.nextKey === null ? "なし" : describeKey(view.nextKey)}</kbd>

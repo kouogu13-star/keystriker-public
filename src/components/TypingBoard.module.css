@@ -1,6 +1,18 @@
-/* 最小の見た目。色づけはタスク2。ここでは位置と大きさだけ決める */
+/*
+ * 盤面の見た目。
+ * 正誤は色だけに頼らない。色が見分けにくい人でもわかるよう、形の目印を必ず併用する。
+ *   打てた   : 青系 + 実線の下線
+ *   いま打つ : 枠で囲む（色は文字と同じ）
+ *   ミス     : 橙系 + 点線の下線 + 上に小さな ✕
+ * 赤と緑は使わない（赤緑の色覚の違いで、最も見分けにくい組み合わせのため）。
+ * 色は仮置き。デザインの方向性が決まったら、下の変数だけ差し替える。
+ */
 
 .board {
+  /* 白背景で文字とのコントラスト比 4.5:1 以上になる濃さにしている */
+  --correct: #1d4ed8;
+  --miss: #c2410c;
+
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -9,20 +21,92 @@
   text-align: center;
 }
 
+/* ダークモードでは、暗い背景で読める明るさに上げる */
+@media (prefers-color-scheme: dark) {
+  .board {
+    --correct: #60a5fa;
+    --miss: #fb923c;
+  }
+}
+
 .text {
   font-size: 2.5rem;
   font-weight: 700;
 }
 
 .reading {
+  /* ✕ 印を上に出すぶんの余白を取る */
+  padding-top: 0.8rem;
   font-size: 1.5rem;
   letter-spacing: 0.1em;
 }
 
-/* 打てた部分は、色ではなく下線で示す（色に頼らない表示） */
-.done {
-  text-decoration: underline;
+/* かな1文字。枠が付いたときに文字がずれないよう、最初から透明の枠を持たせておく */
+.cell {
+  position: relative;
+  display: inline-block;
+  padding: 0 0.1em;
+  border: 2px solid transparent;
+  border-radius: 0.3em;
   text-underline-offset: 0.3em;
+  text-decoration-thickness: 2px;
+}
+
+/* 打てた: 青系 + 実線の下線 */
+.done {
+  color: var(--correct);
+  text-decoration-line: underline;
+  text-decoration-style: solid;
+}
+
+/* いま打つ: 枠で囲む */
+.current {
+  border-color: currentColor;
+}
+
+/* ミスした跡: 点線の下線（.done より後に書いて、実線を上書きする） */
+.missed {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--miss);
+}
+
+/* ミスの ✕ 印。文字の上に小さく出す */
+.missMark {
+  position: absolute;
+  top: -0.9em;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.6em;
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--miss);
+}
+
+/* ミスした瞬間: 橙系にして、左右に小さく揺らす */
+.shake {
+  color: var(--miss);
+  animation: shake 0.3s ease-in-out;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+
+/* 動きを減らす設定（OS の視差効果を減らす など）のときは揺らさない。✕ 印と文だけで伝える */
+@media (prefers-reduced-motion: reduce) {
+  .shake {
+    animation: none;
+  }
 }
 
 .next {
