@@ -33,6 +33,13 @@ Web で動く、日本語・英語対応のタイピング練習ゲーム。個�
 6. 時間配分
    - 機能を盛りすぎない。Phase ごとに「ここで十分」を先に決める
 
+## Obsidian 連携
+
+- docs/ フォルダを Obsidian の Vault として開く（Obsidian で docs/ を「フォルダを Vault として開く」）。.obsidian/ の設定は端末固有の分だけ .gitignore で除外済み
+- 引き継ぎは docs/next.md（3行）と docs/progress.md。始めるときは /start、終わるときは /handoff（定義は .claude/commands/）
+- docs/private/ は AI にも git にも渡さない置き場
+- Obsidian 連携（docs/ の整理、.obsidian/ 設定、/start /handoff の仕組み）は承認なしで進めてよい。終わったら何をしたか報告する。お金がかかるもの（Obsidian Sync など）は別
+
 ## 設計の方針
 
 - 入力判定は言語ごとのエンジン（InputEngine）に分ける。今は日本語エンジンだけ。英語は後から足す
@@ -74,3 +81,4 @@ Web で動く、日本語・英語対応のタイピング練習ゲーム。個�
 | 2026-10-05 | 設定 | @types/node を 20 から 24 に上げた。Vitest 5 が要求するため（Node 本体は 24 なので合わせた） |
 | 2026-10-10 | 日本語エンジン | 「ん」「っ」、拗音、小書き文字、長音、句読点に対応。エンジンを、解釈を複数同時に追う方式に作り直した |
 | 2026-10-13 | 開発基盤 | .gitignore（.env 系、*.bak など）と commit-msg フック（10文字未満を拒否）を入れた。ステップ5をPCに反映し、テスト313件通過を確認した |
+| 2026-10-13 | 引き継ぎ | docs/ を Obsidian の Vault にし、docs/index.md、/start・/handoff、docs/next.md を追加。.gitignore に Obsidian の端末固有ファイルと docs/private/ を追加 |

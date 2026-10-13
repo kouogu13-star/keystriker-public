@@ -48,3 +48,11 @@ next-env.d.ts
 
 # Claude Code の端末固有設定
 .claude/settings.local.json
+
+# Obsidian（docs/ を Vault として開く。端末ごとに変わるファイルは入れない）
+docs/.obsidian/workspace.json
+docs/.obsidian/workspace-mobile.json
+docs/.obsidian/cache
+
+# AIにもgitにも渡さない個人メモ置き場
+docs/private/
