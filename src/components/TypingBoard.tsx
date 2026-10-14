@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import { JapaneseEngine } from "@/engines/japanese/japaneseEngine";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
-import { createKeystrokeLog, isTypingKey } from "@/lib/keystrokeLog";
+import { createKeystrokeLog, shouldJudgeKey } from "@/lib/keystrokeLog";
 import { describeKey, getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, type ReadingCell } from "@/lib/readingView";
 import { topMissedKeys } from "@/lib/missKeys";
@@ -140,8 +140,9 @@ export function TypingBoard({ topic, counter, onNext }: TypingBoardProps) {
         }
         return;
       }
-      // Shift や Enter のような名前付きのキーは、判定に回さない（押してもミスにしない）
-      if (!isTypingKey(event.key)) {
+      // 名前付きのキー（Shift など）、押しっぱなし、IME の入力中は、判定にも記録にも数えない。
+      // 何を外すかの決まりは、テストできるよう shouldJudgeKey（src/lib/keystrokeLog.ts）にまとめてある
+      if (!shouldJudgeKey(event)) {
         return;
       }
       // スペースでページが下に動くのを防ぐ

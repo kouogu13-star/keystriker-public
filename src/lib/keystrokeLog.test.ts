@@ -1,5 +1,45 @@
 import { describe, expect, it } from "vitest";
-import { createKeystrokeLog, isTypingKey } from "./keystrokeLog";
+import { createKeystrokeLog, isTypingKey, shouldJudgeKey, type KeyInputLike } from "./keystrokeLog";
+
+/** ふつうに1回押した「a」。テストごとに、変えたい項目だけ上書きする */
+const plainA: KeyInputLike = {
+  key: "a",
+  repeat: false,
+  isComposing: false,
+  ctrlKey: false,
+  metaKey: false,
+  altKey: false,
+};
+
+describe("shouldJudgeKey", () => {
+  it("ふつうに1回押した1文字のキーは、判定する", () => {
+    expect(shouldJudgeKey(plainA)).toBe(true);
+    expect(shouldJudgeKey({ ...plainA, key: " " })).toBe(true);
+  });
+
+  it.each(["Shift", "Backspace", "Enter", "CapsLock", "Tab", "Escape", "ArrowLeft"])(
+    "名前付きのキー %s は、判定にも記録にも数えない",
+    (key) => {
+      expect(shouldJudgeKey({ ...plainA, key })).toBe(false);
+    },
+  );
+
+  it("押しっぱなしの連続（repeat）は、数えない", () => {
+    expect(shouldJudgeKey({ ...plainA, repeat: true })).toBe(false);
+  });
+
+  it("IME の入力中（isComposing）は、数えない", () => {
+    expect(shouldJudgeKey({ ...plainA, isComposing: true })).toBe(false);
+    // IME 中に来る "Process" も、名前付きのキーとして外れる
+    expect(shouldJudgeKey({ ...plainA, key: "Process" })).toBe(false);
+  });
+
+  it("Ctrl・Cmd・Alt と一緒に押したキーは、数えない（ショートカットを邪魔しない）", () => {
+    expect(shouldJudgeKey({ ...plainA, ctrlKey: true })).toBe(false);
+    expect(shouldJudgeKey({ ...plainA, metaKey: true })).toBe(false);
+    expect(shouldJudgeKey({ ...plainA, altKey: true })).toBe(false);
+  });
+});
 
 describe("isTypingKey", () => {
   it("1文字のキーは判定に回す（英字・記号・スペース）", () => {
