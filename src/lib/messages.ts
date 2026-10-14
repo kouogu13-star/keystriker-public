@@ -32,6 +32,19 @@ export interface Messages {
   readonly keyMiss: (key: string) => string;
   /** 日本語入力（IME）がオンだと反応しない、という注意 */
   readonly imeHint: string;
+  /** 結果の見出し */
+  readonly resultHeading: string;
+  /** 結果の項目名 */
+  readonly resultTimeLabel: string;
+  readonly resultWpmLabel: string;
+  readonly resultAccuracyLabel: string;
+  readonly resultMissLabel: string;
+  /** 結果の値。value は表示用に整えた数（小数1桁など） */
+  readonly seconds: (value: string) => string;
+  readonly percent: (value: string) => string;
+  readonly times: (value: string) => string;
+  /** 値が出せないとき（0秒で WPM が計算できない、など） */
+  readonly notAvailable: string;
 }
 
 const ja: Messages = {
@@ -47,6 +60,15 @@ const ja: Messages = {
   keyCorrect: (key) => `OK（${key}）`,
   keyMiss: (key) => `✕ ミス（${key} は違うよ）`,
   imeHint: "日本語入力（IME）がオンだと反応しない。半角英数にしてから打ってね。",
+  resultHeading: "結果",
+  resultTimeLabel: "タイム",
+  resultWpmLabel: "WPM",
+  resultAccuracyLabel: "正確率",
+  resultMissLabel: "ミス数",
+  seconds: (value) => `${value} 秒`,
+  percent: (value) => `${value}%`,
+  times: (value) => `${value} 回`,
+  notAvailable: "—",
 };
 
 /**

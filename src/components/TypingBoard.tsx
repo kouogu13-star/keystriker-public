@@ -4,12 +4,16 @@
 // 判定はエンジン（src/engines/）の仕事。ここでは判定を書かない。
 // 正誤は色だけに頼らず、下線（打てた）・枠（いま打つ）・✕印と点線（ミス）でも伝える。
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { JapaneseEngine } from "@/engines/japanese/japaneseEngine";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
+import { createKeystrokeLog, isTypingKey } from "@/lib/keystrokeLog";
 import { getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, type ReadingCell } from "@/lib/readingView";
+import { computeStats, type SessionStats } from "@/lib/stats";
 import type { Topic } from "@/lib/topics";
+import type { KeystrokeLog } from "@/types/typing";
+import { ResultPanel } from "./ResultPanel";
 import styles from "./TypingBoard.module.css";
 
 interface LastKey {
@@ -28,6 +32,8 @@ interface BoardView {
   readonly missedIndexes: ReadonlySet<number>;
   /** これまでのミスの回数。揺れのアニメーションを、連続ミスでも毎回やり直すために使う */
   readonly missCount: number;
+  /** 打ち切ったときの成績。打っている間は null（表示は打ち切ったときだけ） */
+  readonly stats: SessionStats | null;
 }
 
 type Session =
@@ -52,6 +58,7 @@ function snapshot(engine: JapaneseEngine, lastKey: LastKey | null, misses: MissR
     lastKey,
     missedIndexes: misses.missedIndexes,
     missCount: misses.missCount,
+    stats: null,
   };
 }
 
@@ -109,6 +116,8 @@ export function TypingBoard({ topic }: TypingBoardProps) {
   // 最初の1回だけ作る。再描画のたびに作り直さない
   const [session] = useState<Session>(() => createSession(topic, m));
   const [view, setView] = useState<BoardView | null>(session.ok ? session.view : null);
+  // 打鍵ログ。1打ごとに描き直す必要はないので、state ではなく ref（描き直しのきっかけにならない入れ物）に溜める
+  const logsRef = useRef<KeystrokeLog[]>([]);
 
   useEffect(() => {
     if (!session.ok) {
@@ -120,21 +129,43 @@ export function TypingBoard({ topic }: TypingBoardProps) {
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
-      // 打ち切った後のキーは、ミスに数えない（エンジンの注意点）
+      // 打ち切った後のキーは、ミスにも記録にも数えない（エンジンの注意点）
       if (engine.isFinished()) {
         return;
       }
+      // Shift や Enter のような名前付きのキーは、判定に回さない（押してもミスにしない）
+      if (!isTypingKey(event.key)) {
+        return;
+      }
+      // スペースでページが下に動くのを防ぐ
+      event.preventDefault();
+
       // ミスは「いま打っているかな」のもの。キーを渡す前の位置を控えておく
       const indexBeforeKey = engine.getProgress().completedKana;
+      // 押すべきだったキーは、押す「前」に聞いておく（押した後では次のキーに変わってしまう）
+      const expectedKey = engine.peekExpectedKey();
       const result = engine.handleKey(event.key);
-      if (event.key.length === 1) {
-        // スペースでページが下に動くのを防ぐ
-        event.preventDefault();
+
+      // 打鍵ログを1件足す。打ち切る前なら押すべきキーは必ずあるので、null は来ない想定。
+      // 万一 null なら、正しくないログを混ぜないよう記録しない
+      if (expectedKey !== null) {
+        const logs = logsRef.current;
+        logs.push(
+          createKeystrokeLog(
+            { expectedKey, pressedKey: event.key, isCorrect: result.isCorrect, timestamp: Date.now() },
+            logs[logs.length - 1] ?? null,
+          ),
+        );
       }
+
       const lastKey: LastKey = { key: event.key, isCorrect: result.isCorrect };
-      // エンジンの読み取りは、ここ（キーを処理した直後）で済ませる。
+      // エンジンの読み取りと成績の計算は、ここ（キーを処理した直後）で済ませる。
       // 下の更新関数の中で読むと、React が後で呼んだときに状態がずれるおそれがあるため
-      const base = snapshot(engine, lastKey, NO_MISSES);
+      const base: BoardView = {
+        ...snapshot(engine, lastKey, NO_MISSES),
+        // 成績は、打ち切ったときに一度だけ計算する
+        stats: result.isFinished ? computeStats(logsRef.current) : null,
+      };
       setView((prev) => {
         const misses: MissRecord = prev ?? NO_MISSES;
         if (result.isCorrect) {
@@ -197,6 +228,7 @@ export function TypingBoard({ topic }: TypingBoardProps) {
       <p className={styles.status} aria-live="polite">
         {statusMessage(view, m)}
       </p>
+      {view.stats !== null ? <ResultPanel stats={view.stats} m={m} /> : null}
       <p className={styles.hint}>{m.imeHint}</p>
     </section>
   );

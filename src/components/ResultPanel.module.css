@@ -1,0 +1,30 @@
+/* 結果の欄。見た目の作り込みはしない。枠で囲んで、盤面と区切るだけ */
+
+.panel {
+  min-width: 16rem;
+  padding: 1rem 1.5rem;
+  border: 2px solid currentColor;
+  border-radius: 0.6rem;
+}
+
+.heading {
+  margin-bottom: 0.5rem;
+  font-size: 1.25rem;
+}
+
+.rows {
+  display: grid;
+  gap: 0.35rem;
+}
+
+/* 項目名は左、値は右にそろえて、数を見比べやすくする */
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.row dd {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
