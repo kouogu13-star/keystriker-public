@@ -49,6 +49,12 @@ export interface Messages {
   readonly resultMissKeysHeading: string;
   /** キー別ミス集計で、ミスが1つも無いとき */
   readonly noMissKeys: string;
+  /** いま何問目か。value は「3 / 25」のような形 */
+  readonly topicCounter: (value: string) => string;
+  /** 打ち切った後の、次のお題への案内 */
+  readonly nextTopicHint: string;
+  /** お題が1つも無いとき（データの作り間違い） */
+  readonly noTopics: string;
 }
 
 const ja: Messages = {
@@ -75,6 +81,9 @@ const ja: Messages = {
   notAvailable: "—",
   resultMissKeysHeading: "間違えやすいキー",
   noMissKeys: "ミスなし",
+  topicCounter: (value) => `お題 ${value}`,
+  nextTopicHint: "Enter で次のお題へ",
+  noTopics: "お題がありません",
 };
 
 /**

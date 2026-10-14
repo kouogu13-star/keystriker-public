@@ -29,6 +29,18 @@
   }
 }
 
+/* 何問目か。お題の邪魔にならないよう小さく */
+.counter {
+  font-size: 0.875rem;
+  opacity: 0.8;
+}
+
+/* 次のお題への案内。打ち切ったときだけ出す */
+.nextTopic {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
 .text {
   font-size: 2.5rem;
   font-weight: 700;

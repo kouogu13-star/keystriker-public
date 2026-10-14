@@ -105,9 +105,13 @@ function statusMessage(view: BoardView, m: Messages): string {
 
 interface TypingBoardProps {
   readonly topic: Topic;
+  /** いま何問目かの表示（「お題 3 / 25」など） */
+  readonly counter: string;
+  /** 打ち切った後に Enter が押されたとき、次のお題へ進めるために呼ぶ */
+  readonly onNext: () => void;
 }
 
-export function TypingBoard({ topic }: TypingBoardProps) {
+export function TypingBoard({ topic, counter, onNext }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // 最初の1回だけ作る。再描画のたびに作り直さない
@@ -126,8 +130,14 @@ export function TypingBoard({ topic }: TypingBoardProps) {
       if (event.ctrlKey || event.metaKey || event.altKey) {
         return;
       }
-      // 打ち切った後のキーは、ミスにも記録にも数えない（エンジンの注意点）
+      // 打ち切った後のキーは、ミスにも記録にも数えない（エンジンの注意点）。
+      // ただし Enter だけは「次のお題へ」の合図にする。
+      // 押しっぱなし（キーリピート）で何問も飛ばないよう、event.repeat のときは無視する
       if (engine.isFinished()) {
+        if (event.key === "Enter" && !event.repeat) {
+          event.preventDefault();
+          onNext();
+        }
         return;
       }
       // Shift や Enter のような名前付きのキーは、判定に回さない（押してもミスにしない）
@@ -181,7 +191,7 @@ export function TypingBoard({ topic }: TypingBoardProps) {
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [session]);
+  }, [session, onNext]);
 
   if (!session.ok || view === null) {
     return (
@@ -197,6 +207,7 @@ export function TypingBoard({ topic }: TypingBoardProps) {
 
   return (
     <section className={styles.board} aria-label={m.boardLabel}>
+      <p className={styles.counter}>{counter}</p>
       <p className={styles.text}>{topic.text}</p>
       <p className={styles.reading}>
         {cells.map((cell, index) => {
@@ -228,6 +239,9 @@ export function TypingBoard({ topic }: TypingBoardProps) {
         {statusMessage(view, m)}
       </p>
       {view.result !== null ? <ResultPanel result={view.result} m={m} /> : null}
+      {view.finished ? (
+        <p className={styles.nextTopic}>{m.nextTopicHint}</p>
+      ) : null}
       <p className={styles.hint}>{m.imeHint}</p>
     </section>
   );
