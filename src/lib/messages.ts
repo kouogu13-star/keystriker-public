@@ -1,0 +1,63 @@
+// 画面の文言（メッセージ）の辞書。多言語化（i18n）の土台。
+// ライブラリは使わず、型で「全部の言語に、全部の文言がそろっている」ことを保証する。
+// - 文言を足すときは、まず Messages に1行足す。すると、訳が無い言語の辞書が型エラーになる
+// - 画面側は getMessages() で辞書を受け取り、m.done のように引く。キーを書き間違えると型エラーになる
+
+/** 画面の表示言語。いまは日本語だけ。英語を足すときは "en" をここに足し、下の dictionaries にも足す */
+export type Locale = "ja";
+
+/** 文言の一覧。値が入るもの（キー名など）は、引数を取る関数にする */
+export interface Messages {
+  /** 盤面の見出し（読み上げ用の名前） */
+  readonly boardLabel: string;
+  /** お題が使えないとき。detail はエンジンのエラーの説明 */
+  readonly topicUnusable: (detail: string) => string;
+  /** 盤面の準備に失敗したとき */
+  readonly setupFailed: string;
+  /** 次に押すキーの見出し */
+  readonly nextKeyLabel: string;
+  /** 次に押すキーが無いとき（打ち切った後） */
+  readonly nextKeyNone: string;
+  /** いまのかなを打ちかけのとき。typed は打った途中のローマ字 */
+  readonly typingInProgress: (typed: string) => string;
+  /** スペースキーの呼び名 */
+  readonly spaceKey: string;
+  /** 打ち切ったとき */
+  readonly done: string;
+  /** まだ1打もしていないとき */
+  readonly pressToStart: string;
+  /** 正しいキーを押したとき。key は押したキー */
+  readonly keyCorrect: (key: string) => string;
+  /** 違うキーを押したとき。key は押したキー。✕ を付けて、色が見えなくてもミスだとわかるようにする */
+  readonly keyMiss: (key: string) => string;
+  /** 日本語入力（IME）がオンだと反応しない、という注意 */
+  readonly imeHint: string;
+}
+
+const ja: Messages = {
+  boardLabel: "タイピング練習",
+  topicUnusable: (detail) => `このお題は使えない: ${detail}`,
+  setupFailed: "準備に失敗した",
+  nextKeyLabel: "次のキー: ",
+  nextKeyNone: "なし",
+  typingInProgress: (typed) => `（打ちかけ: ${typed}）`,
+  spaceKey: "スペース",
+  done: "完了！",
+  pressToStart: "キーを打つとスタート",
+  keyCorrect: (key) => `OK（${key}）`,
+  keyMiss: (key) => `✕ ミス（${key} は違うよ）`,
+  imeHint: "日本語入力（IME）がオンだと反応しない。半角英数にしてから打ってね。",
+};
+
+/**
+ * 言語ごとの辞書。Record<Locale, Messages> にしておくと、
+ * Locale に言語を足したのに辞書を足し忘れたとき、型エラーで気づける
+ */
+const dictionaries: Record<Locale, Messages> = { ja };
+
+/** いま使う言語。言語の切り替えを作るまでは、日本語に固定する */
+export const DEFAULT_LOCALE: Locale = "ja";
+
+export function getMessages(locale: Locale = DEFAULT_LOCALE): Messages {
+  return dictionaries[locale];
+}

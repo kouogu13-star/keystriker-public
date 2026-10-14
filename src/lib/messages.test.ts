@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { getMessages, type Messages } from "./messages";
+
+describe("getMessages", () => {
+  it("言語を指定しないときは、日本語の辞書を返す", () => {
+    expect(getMessages()).toBe(getMessages("ja"));
+    expect(getMessages().done).toBe("完了！");
+  });
+
+  it("引数を取る文言は、値を埋め込んだ文を返す", () => {
+    const m = getMessages("ja");
+    expect(m.keyCorrect("a")).toBe("OK（a）");
+    expect(m.keyMiss("x")).toBe("✕ ミス（x は違うよ）");
+    expect(m.typingInProgress("k")).toBe("（打ちかけ: k）");
+    expect(m.topicUnusable("空の読み")).toBe("このお題は使えない: 空の読み");
+  });
+
+  it("どの文言も空ではない（訳し忘れで空文字が入るのを防ぐ）", () => {
+    const m: Messages = getMessages("ja");
+    // Object.entries は値の型を any にしてしまうので、辞書の値の型を明示する
+    const entries = Object.entries(m) as [string, Messages[keyof Messages]][];
+    for (const [key, value] of entries) {
+      // 関数の文言は、仮の値を入れて試す
+      const text: string = typeof value === "function" ? value("x") : value;
+      expect(text.trim(), key).not.toBe("");
+    }
+  });
+});

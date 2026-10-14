@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { JapaneseEngine } from "@/engines/japanese/japaneseEngine";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
+import { getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, type ReadingCell } from "@/lib/readingView";
 import type { Topic } from "@/lib/topics";
 import styles from "./TypingBoard.module.css";
@@ -55,13 +56,13 @@ function snapshot(engine: JapaneseEngine, lastKey: LastKey | null, misses: MissR
 }
 
 /** エンジンを作ってお題をセットする。お題が悪いときは、型のあるエラーを画面用の文に直す */
-function createSession(topic: Topic): Session {
+function createSession(topic: Topic, m: Messages): Session {
   const engine = new JapaneseEngine();
   try {
     engine.start(topic.text, topic.reading);
   } catch (error: unknown) {
     if (error instanceof EmptyReadingError || error instanceof UnsupportedCharacterError) {
-      return { ok: false, message: `このお題は使えない: ${error.message}` };
+      return { ok: false, message: m.topicUnusable(error.message) };
     }
     // 想定外のエラーは握りつぶさず、そのまま投げる
     throw error;
@@ -82,20 +83,20 @@ function cellClassName(cell: ReadingCell, shaking: boolean): string {
   return names.filter((name): name is string => name !== undefined).join(" ");
 }
 
-function describeKey(key: string): string {
-  return key === " " ? "スペース" : key;
+function describeKey(key: string, m: Messages): string {
+  return key === " " ? m.spaceKey : key;
 }
 
-function statusMessage(view: BoardView): string {
+function statusMessage(view: BoardView, m: Messages): string {
   if (view.finished) {
-    return "完了！";
+    return m.done;
   }
   if (view.lastKey === null) {
-    return "キーを打つとスタート";
+    return m.pressToStart;
   }
-  const shown = describeKey(view.lastKey.key);
-  // ✕ を文にも付けて、色が見えなくてもミスだとわかるようにする
-  return view.lastKey.isCorrect ? `OK（${shown}）` : `✕ ミス（${shown} は違うよ）`;
+  const shown = describeKey(view.lastKey.key, m);
+  // ミスの文には ✕ が付く（色が見えなくてもミスだとわかるように。文言は messages.ts）
+  return view.lastKey.isCorrect ? m.keyCorrect(shown) : m.keyMiss(shown);
 }
 
 interface TypingBoardProps {
@@ -103,8 +104,10 @@ interface TypingBoardProps {
 }
 
 export function TypingBoard({ topic }: TypingBoardProps) {
+  // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
+  const m = getMessages();
   // 最初の1回だけ作る。再描画のたびに作り直さない
-  const [session] = useState<Session>(() => createSession(topic));
+  const [session] = useState<Session>(() => createSession(topic, m));
   const [view, setView] = useState<BoardView | null>(session.ok ? session.view : null);
 
   useEffect(() => {
@@ -153,7 +156,7 @@ export function TypingBoard({ topic }: TypingBoardProps) {
   if (!session.ok || view === null) {
     return (
       <section className={styles.board}>
-        <p role="alert">{session.ok ? "準備に失敗した" : session.message}</p>
+        <p role="alert">{session.ok ? m.setupFailed : session.message}</p>
       </section>
     );
   }
@@ -163,7 +166,7 @@ export function TypingBoard({ topic }: TypingBoardProps) {
   const justMissed = view.lastKey !== null && !view.lastKey.isCorrect;
 
   return (
-    <section className={styles.board} aria-label="タイピング練習">
+    <section className={styles.board} aria-label={m.boardLabel}>
       <p className={styles.text}>{topic.text}</p>
       <p className={styles.reading}>
         {cells.map((cell, index) => {
@@ -187,13 +190,14 @@ export function TypingBoard({ topic }: TypingBoardProps) {
         })}
       </p>
       <p className={styles.next}>
-        次のキー: <kbd>{view.nextKey === null ? "なし" : describeKey(view.nextKey)}</kbd>
-        {view.typedInCurrentKana !== "" ? `（打ちかけ: ${view.typedInCurrentKana}）` : ""}
+        {m.nextKeyLabel}
+        <kbd>{view.nextKey === null ? m.nextKeyNone : describeKey(view.nextKey, m)}</kbd>
+        {view.typedInCurrentKana !== "" ? m.typingInProgress(view.typedInCurrentKana) : ""}
       </p>
       <p className={styles.status} aria-live="polite">
-        {statusMessage(view)}
+        {statusMessage(view, m)}
       </p>
-      <p className={styles.hint}>日本語入力（IME）がオンだと反応しない。半角英数にしてから打ってね。</p>
+      <p className={styles.hint}>{m.imeHint}</p>
     </section>
   );
 }
