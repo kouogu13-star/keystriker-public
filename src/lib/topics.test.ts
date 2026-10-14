@@ -40,6 +40,38 @@ describe("TOPICS", () => {
     }
   });
 
+  it("全部のお題に id がある（空ではない）", () => {
+    for (const topic of TOPICS) {
+      expect(topic.id.trim(), topic.text).not.toBe("");
+    }
+  });
+
+  it("25個の id が重複しない", () => {
+    const ids = TOPICS.map((topic) => topic.id);
+    expect(new Set(ids).size).toBe(25);
+  });
+
+  it("id は「カテゴリのキー-2桁の番号（01〜05）」の形", () => {
+    for (const topic of TOPICS) {
+      expect(topic.id, topic.text).toMatch(/^[a-zA-Z]+-0[1-5]$/u);
+    }
+  });
+
+  it("id の先頭は、そのお題のカテゴリと一致する", () => {
+    for (const topic of TOPICS) {
+      expect(topic.id.split("-")[0], topic.id).toBe(topic.category);
+    }
+  });
+
+  it("各カテゴリで、番号が 01〜05 を1つずつ使っている", () => {
+    for (const category of CATEGORIES) {
+      const numbers = TOPICS.filter((topic) => topic.category === category)
+        .map((topic) => topic.id.split("-")[1])
+        .sort();
+      expect(numbers, category).toEqual(["01", "02", "03", "04", "05"]);
+    }
+  });
+
   it("同じお題が2回入っていない", () => {
     const texts = TOPICS.map((topic) => topic.text);
     expect(new Set(texts).size).toBe(texts.length);
