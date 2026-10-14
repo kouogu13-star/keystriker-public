@@ -1,18 +1,26 @@
 // 打ち切ったときの結果の欄。値の整え方は src/lib/resultView.ts に任せ、ここは並べるだけ。
-// 色は使わず、項目名と値の文字で伝える（色だけに頼らない表示）。
+// 色は使わず、項目名・値・記号（✕）の文字で伝える（色だけに頼らない表示）。
 
-import type { Messages } from "@/lib/messages";
+import { describeKey, type Messages } from "@/lib/messages";
+import type { MissKeyCount } from "@/lib/missKeys";
 import { buildResultRows } from "@/lib/resultView";
 import type { SessionStats } from "@/lib/stats";
 import styles from "./ResultPanel.module.css";
 
-interface ResultPanelProps {
+/** 結果の欄に出すもの一式 */
+export interface ResultData {
   readonly stats: SessionStats;
+  /** 間違えやすい「押すべきキー」の上位（多い順） */
+  readonly topMissKeys: readonly MissKeyCount[];
+}
+
+interface ResultPanelProps {
+  readonly result: ResultData;
   readonly m: Messages;
 }
 
-export function ResultPanel({ stats, m }: ResultPanelProps) {
-  const rows = buildResultRows(stats, m);
+export function ResultPanel({ result, m }: ResultPanelProps) {
+  const rows = buildResultRows(result.stats, m);
   return (
     <section className={styles.panel} aria-label={m.resultHeading}>
       <h2 className={styles.heading}>{m.resultHeading}</h2>
@@ -25,6 +33,23 @@ export function ResultPanel({ stats, m }: ResultPanelProps) {
           </div>
         ))}
       </dl>
+
+      <h3 className={styles.subheading}>{m.resultMissKeysHeading}</h3>
+      {result.topMissKeys.length === 0 ? (
+        <p>{m.noMissKeys}</p>
+      ) : (
+        // 順位に意味があるので、ol（番号つきリスト）にする
+        <ol className={styles.missKeys}>
+          {result.topMissKeys.map((item) => (
+            <li key={item.key} className={styles.missKey}>
+              <kbd>{describeKey(item.key, m)}</kbd>
+              {/* ✕ は見た目の目印。読み上げでは「◯ 回」の文で伝わる */}
+              <span aria-hidden="true">✕</span>
+              <span>{m.times(String(item.count))}</span>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }

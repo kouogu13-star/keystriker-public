@@ -45,6 +45,10 @@ export interface Messages {
   readonly times: (value: string) => string;
   /** 値が出せないとき（0秒で WPM が計算できない、など） */
   readonly notAvailable: string;
+  /** キー別ミス集計の見出し */
+  readonly resultMissKeysHeading: string;
+  /** キー別ミス集計で、ミスが1つも無いとき */
+  readonly noMissKeys: string;
 }
 
 const ja: Messages = {
@@ -69,6 +73,8 @@ const ja: Messages = {
   percent: (value) => `${value}%`,
   times: (value) => `${value} 回`,
   notAvailable: "—",
+  resultMissKeysHeading: "間違えやすいキー",
+  noMissKeys: "ミスなし",
 };
 
 /**
@@ -82,4 +88,9 @@ export const DEFAULT_LOCALE: Locale = "ja";
 
 export function getMessages(locale: Locale = DEFAULT_LOCALE): Messages {
   return dictionaries[locale];
+}
+
+/** キーを画面に出すときの呼び名。スペースは見えないので、名前に置きかえる */
+export function describeKey(key: string, m: Messages): string {
+  return key === " " ? m.spaceKey : key;
 }

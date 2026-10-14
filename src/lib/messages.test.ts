@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { getMessages, type Messages } from "./messages";
+import { describeKey, getMessages, type Messages } from "./messages";
+
+describe("describeKey", () => {
+  it("スペースは名前に置きかえ、ほかのキーはそのまま", () => {
+    const m = getMessages("ja");
+    expect(describeKey(" ", m)).toBe("スペース");
+    expect(describeKey("k", m)).toBe("k");
+  });
+});
 
 describe("getMessages", () => {
   it("言語を指定しないときは、日本語の辞書を返す", () => {

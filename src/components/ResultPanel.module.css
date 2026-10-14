@@ -28,3 +28,32 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+.subheading {
+  margin-top: 1rem;
+  margin-bottom: 0.4rem;
+  font-size: 1rem;
+}
+
+/* 間違えやすいキー。番号（1. 2. 3.）を付けたまま、横に並べる */
+.missKeys {
+  display: flex;
+  justify-content: center;
+  gap: 1.25rem;
+  list-style-position: inside;
+}
+
+.missKey {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.missKey kbd {
+  display: inline-block;
+  min-width: 2rem;
+  padding: 0.05rem 0.5rem;
+  border: 2px solid currentColor;
+  border-radius: 0.4rem;
+  font-family: var(--font-geist-mono), monospace;
+}

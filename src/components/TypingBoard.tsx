@@ -8,12 +8,13 @@ import { useEffect, useRef, useState } from "react";
 import { JapaneseEngine } from "@/engines/japanese/japaneseEngine";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
 import { createKeystrokeLog, isTypingKey } from "@/lib/keystrokeLog";
-import { getMessages, type Messages } from "@/lib/messages";
+import { describeKey, getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, type ReadingCell } from "@/lib/readingView";
-import { computeStats, type SessionStats } from "@/lib/stats";
+import { topMissedKeys } from "@/lib/missKeys";
+import { computeStats } from "@/lib/stats";
 import type { Topic } from "@/lib/topics";
 import type { KeystrokeLog } from "@/types/typing";
-import { ResultPanel } from "./ResultPanel";
+import { ResultPanel, type ResultData } from "./ResultPanel";
 import styles from "./TypingBoard.module.css";
 
 interface LastKey {
@@ -32,8 +33,8 @@ interface BoardView {
   readonly missedIndexes: ReadonlySet<number>;
   /** これまでのミスの回数。揺れのアニメーションを、連続ミスでも毎回やり直すために使う */
   readonly missCount: number;
-  /** 打ち切ったときの成績。打っている間は null（表示は打ち切ったときだけ） */
-  readonly stats: SessionStats | null;
+  /** 打ち切ったときの結果。打っている間は null（表示は打ち切ったときだけ） */
+  readonly result: ResultData | null;
 }
 
 type Session =
@@ -58,7 +59,7 @@ function snapshot(engine: JapaneseEngine, lastKey: LastKey | null, misses: MissR
     lastKey,
     missedIndexes: misses.missedIndexes,
     missCount: misses.missCount,
-    stats: null,
+    result: null,
   };
 }
 
@@ -88,10 +89,6 @@ function cellClassName(cell: ReadingCell, shaking: boolean): string {
     shaking ? styles.shake : undefined,
   ];
   return names.filter((name): name is string => name !== undefined).join(" ");
-}
-
-function describeKey(key: string, m: Messages): string {
-  return key === " " ? m.spaceKey : key;
 }
 
 function statusMessage(view: BoardView, m: Messages): string {
@@ -163,8 +160,10 @@ export function TypingBoard({ topic }: TypingBoardProps) {
       // 下の更新関数の中で読むと、React が後で呼んだときに状態がずれるおそれがあるため
       const base: BoardView = {
         ...snapshot(engine, lastKey, NO_MISSES),
-        // 成績は、打ち切ったときに一度だけ計算する
-        stats: result.isFinished ? computeStats(logsRef.current) : null,
+        // 結果は、打ち切ったときに一度だけ計算する
+        result: result.isFinished
+          ? { stats: computeStats(logsRef.current), topMissKeys: topMissedKeys(logsRef.current) }
+          : null,
       };
       setView((prev) => {
         const misses: MissRecord = prev ?? NO_MISSES;
@@ -228,7 +227,7 @@ export function TypingBoard({ topic }: TypingBoardProps) {
       <p className={styles.status} aria-live="polite">
         {statusMessage(view, m)}
       </p>
-      {view.stats !== null ? <ResultPanel stats={view.stats} m={m} /> : null}
+      {view.result !== null ? <ResultPanel result={view.result} m={m} /> : null}
       <p className={styles.hint}>{m.imeHint}</p>
     </section>
   );
