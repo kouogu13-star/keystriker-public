@@ -1,0 +1,44 @@
+/*
+ * ゲームのボタン（スタート、もう一度、次のお題）。スタート画面と盤面の両方で使う。
+ * 色だけに頼らない: 主なボタンは「塗りつぶし」、ほかは「枠だけ」で、形で見分けられるようにする。
+ * 動き（transition など）は付けない。動きを減らす設定の人にも、そのままで問題ない。
+ */
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.button {
+  min-width: 8rem;
+  padding: 0.6rem 1.4rem;
+  border: 2px solid currentColor;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* 主なボタン（次のお題・スタート）。文字色と背景色を入れ替えて塗りつぶす */
+.primary {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+}
+
+/*
+ * フォーカスの枠。色ではなく「太い二重の枠」で、どのボタンが選ばれているかを示す。
+ * outline（外側の線）は文字色、その内側に背景色の隙間を空けるので、明るい背景でも暗い背景でも見える
+ */
+.button:focus-visible {
+  outline: 3px solid var(--foreground);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 4px var(--background);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}

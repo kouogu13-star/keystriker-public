@@ -51,8 +51,16 @@ export interface Messages {
   readonly noMissKeys: string;
   /** いま何問目か。value は「3 / 25」のような形 */
   readonly topicCounter: (value: string) => string;
-  /** 打ち切った後の、次のお題への案内 */
-  readonly nextTopicHint: string;
+  /** スタート画面の見出し */
+  readonly startHeading: string;
+  /** スタート画面の説明 */
+  readonly startDescription: string;
+  /** スタートボタン */
+  readonly startButton: string;
+  /** 「もう一度（同じお題）」ボタン */
+  readonly retryButton: string;
+  /** 「次のお題」ボタン */
+  readonly nextButton: string;
   /** お題が1つも無いとき（データの作り間違い） */
   readonly noTopics: string;
 }
@@ -82,7 +90,11 @@ const ja: Messages = {
   resultMissKeysHeading: "間違えやすいキー",
   noMissKeys: "ミスなし",
   topicCounter: (value) => `お題 ${value}`,
-  nextTopicHint: "Enter で次のお題へ",
+  startHeading: "タイピング練習",
+  startDescription: "お題の読みを、ローマ字で打とう。タイムは最初のキーを押した瞬間から計るよ。",
+  startButton: "スタート",
+  retryButton: "もう一度",
+  nextButton: "次のお題",
   noTopics: "お題がありません",
 };
 

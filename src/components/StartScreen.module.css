@@ -1,0 +1,20 @@
+/* スタート画面。見た目の作り込みはしない。盤面と同じく中央にそろえるだけ */
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+
+.heading {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.hint {
+  font-size: 0.875rem;
+  opacity: 0.8;
+}

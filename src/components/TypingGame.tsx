@@ -1,36 +1,54 @@
 "use client";
 
-// ゲーム全体。いまのお題の番号を持ち、盤面（TypingBoard）に1つずつ渡す。
-// お題を打ち切って Enter を押すと、次のお題に進む。最後のお題の次は、最初に戻る。
+// ゲーム全体。画面の流れ（スタート前 / プレイ中、何問目か、同じお題の何回目か）を持ち、
+// スタート画面か盤面（TypingBoard）のどちらかを出す。
+// 流れの決まりそのものは src/lib/gameFlow.ts の純粋関数にあり、ここはそれを呼ぶだけ。
 
-import { useCallback, useState } from "react";
+import { useCallback, useReducer } from "react";
+import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { getMessages } from "@/lib/messages";
-import { nextTopicIndex, TOPICS } from "@/lib/topics";
+import { TOPICS } from "@/lib/topics";
+import { StartScreen } from "./StartScreen";
 import { TypingBoard } from "./TypingBoard";
+
+/** useReducer に渡す形（状態と操作だけを受け取る）に合わせる。お題の数はここで固定して渡す */
+function reducer(state: GameState, action: GameAction): GameState {
+  return nextGameState(state, action, TOPICS.length);
+}
 
 export function TypingGame() {
   const m = getMessages();
-  const [index, setIndex] = useState(0);
-  const topic = TOPICS[index];
+  const [state, dispatch] = useReducer(reducer, INITIAL_GAME_STATE);
 
-  // 盤面の useEffect が毎回つなぎ直しにならないよう、関数を使い回す
-  const goNext = useCallback(() => {
-    setIndex((current) => nextTopicIndex(current, TOPICS.length));
-  }, []);
+  // 子に渡す関数を使い回す（毎回作り直すと、子の useEffect が無駄に動くことがあるため）
+  const start = useCallback(() => dispatch({ type: "start" }), []);
+  const retry = useCallback(() => dispatch({ type: "retry" }), []);
+  const next = useCallback(() => dispatch({ type: "next" }), []);
 
-  if (topic === undefined) {
+  if (TOPICS.length === 0) {
     // お題が0個のとき（データの作り間違い）。何も打てないことを伝える
+    return <p role="alert">{m.noTopics}</p>;
+  }
+
+  if (state.phase === "ready") {
+    return <StartScreen m={m} onStart={start} />;
+  }
+
+  const topic = TOPICS[state.topicIndex];
+  if (topic === undefined) {
+    // gameFlow が範囲内の番号しか返さないので、ここには来ない想定。来たらお題が無い扱いにする
     return <p role="alert">{m.noTopics}</p>;
   }
 
   return (
     <TypingBoard
-      // key を番号にすると、お題が変わるたびに盤面を作り直す。
-      // エンジン・打鍵ログ・ミスの跡が、前のお題から持ち越されないようにするため
-      key={index}
+      // key に「何問目」と「何回目」を入れる。どちらかが変わると、盤面を丸ごと作り直す。
+      // 「もう一度」でも、エンジン・打鍵の記録・ミスの跡が前の回から持ち越されないようにするため
+      key={`${topic.id}-${state.attempt}`}
       topic={topic}
-      counter={m.topicCounter(`${index + 1} / ${TOPICS.length}`)}
-      onNext={goNext}
+      counter={m.topicCounter(`${state.topicIndex + 1} / ${TOPICS.length}`)}
+      onRetry={retry}
+      onNext={next}
     />
   );
 }

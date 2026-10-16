@@ -15,6 +15,7 @@ import { computeStats } from "@/lib/stats";
 import type { Topic } from "@/lib/topics";
 import type { KeystrokeLog } from "@/types/typing";
 import { ResultPanel, type ResultData } from "./ResultPanel";
+import buttonStyles from "./GameButton.module.css";
 import styles from "./TypingBoard.module.css";
 
 interface LastKey {
@@ -107,11 +108,13 @@ interface TypingBoardProps {
   readonly topic: Topic;
   /** いま何問目かの表示（「お題 3 / 25」など） */
   readonly counter: string;
-  /** 打ち切った後に Enter が押されたとき、次のお題へ進めるために呼ぶ */
+  /** 「もう一度（同じお題）」ボタンが押されたときに呼ぶ */
+  readonly onRetry: () => void;
+  /** 「次のお題」ボタンが押されたときに呼ぶ */
   readonly onNext: () => void;
 }
 
-export function TypingBoard({ topic, counter, onNext }: TypingBoardProps) {
+export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // 最初の1回だけ作る。再描画のたびに作り直さない
@@ -119,6 +122,17 @@ export function TypingBoard({ topic, counter, onNext }: TypingBoardProps) {
   const [view, setView] = useState<BoardView | null>(session.ok ? session.view : null);
   // 打鍵ログ。1打ごとに描き直す必要はないので、state ではなく ref（描き直しのきっかけにならない入れ物）に溜める
   const logsRef = useRef<KeystrokeLog[]>([]);
+  // 打ち切ったときにフォーカスを当てる「次のお題」ボタン
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
+  const finished = view?.finished ?? false;
+
+  // 打ち切ったら「次のお題」ボタンにフォーカスを当てる。
+  // こうすると、Enter でも Space でもボタンが押せる（ブラウザ標準の動き）。自前で Enter を見る必要がない
+  useEffect(() => {
+    if (finished) {
+      nextButtonRef.current?.focus();
+    }
+  }, [finished]);
 
   useEffect(() => {
     if (!session.ok) {
@@ -131,13 +145,8 @@ export function TypingBoard({ topic, counter, onNext }: TypingBoardProps) {
         return;
       }
       // 打ち切った後のキーは、ミスにも記録にも数えない（エンジンの注意点）。
-      // ただし Enter だけは「次のお題へ」の合図にする。
-      // 押しっぱなし（キーリピート）で何問も飛ばないよう、event.repeat のときは無視する
+      // ここで何もせずに返すので、Enter や Space はフォーカスのあるボタンにそのまま届く
       if (engine.isFinished()) {
-        if (event.key === "Enter" && !event.repeat) {
-          event.preventDefault();
-          onNext();
-        }
         return;
       }
       // 名前付きのキー（Shift など）、押しっぱなし、IME の入力中は、判定にも記録にも数えない。
@@ -192,7 +201,7 @@ export function TypingBoard({ topic, counter, onNext }: TypingBoardProps) {
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [session, onNext]);
+  }, [session]);
 
   if (!session.ok || view === null) {
     return (
@@ -241,7 +250,19 @@ export function TypingBoard({ topic, counter, onNext }: TypingBoardProps) {
       </p>
       {view.result !== null ? <ResultPanel result={view.result} m={m} /> : null}
       {view.finished ? (
-        <p className={styles.nextTopic}>{m.nextTopicHint}</p>
+        <div className={buttonStyles.row}>
+          <button type="button" className={buttonStyles.button} onClick={onRetry}>
+            {m.retryButton}
+          </button>
+          <button
+            type="button"
+            ref={nextButtonRef}
+            className={`${buttonStyles.button} ${buttonStyles.primary}`}
+            onClick={onNext}
+          >
+            {m.nextButton}
+          </button>
+        </div>
       ) : null}
       <p className={styles.hint}>{m.imeHint}</p>
     </section>
