@@ -9,7 +9,7 @@ const KEYS_PER_WORD = 5;
 const MS_PER_MINUTE = 60_000;
 
 export interface SessionStats {
-  /** 最初の1打から最後の1打までのミリ秒 */
+  /** タイム（カウントダウンの 0 から打ち切りまでのミリ秒） */
   readonly elapsedMs: number;
   /** 押したキーの数（判定に回したものだけ） */
   readonly totalKeys: number;
@@ -23,23 +23,26 @@ export interface SessionStats {
   readonly wpm: number | null;
 }
 
-export function computeStats(logs: readonly KeystrokeLog[]): SessionStats {
+/**
+ * @param logs 打鍵ログ（キーの数と正誤だけを使う。ログの時刻は使わない）
+ * @param elapsedMs タイム（ミリ秒）。raceFlow の raceElapsedMs で、performance.now の時計から測った値を渡す。
+ *   ログの時刻（Date.now）から出さないのは、勝ち負けと同じ時計にそろえ、2つの時計を混ぜないため
+ */
+export function computeStats(logs: readonly KeystrokeLog[], elapsedMs: number): SessionStats {
   const totalKeys = logs.length;
   const correctKeys = logs.filter((log) => log.isCorrect).length;
   const missKeys = totalKeys - correctKeys;
 
-  const first = logs[0];
-  const last = logs[logs.length - 1];
-  // ログが0件なら経過時間も0。時計が戻ってもマイナスにしない
-  const elapsedMs = first === undefined || last === undefined ? 0 : Math.max(0, last.timestamp - first.timestamp);
+  // マイナスや数でない値が来ても、壊れた数を出さないよう 0 として扱う
+  const safeElapsedMs = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
 
   return {
-    elapsedMs,
+    elapsedMs: safeElapsedMs,
     totalKeys,
     correctKeys,
     missKeys,
     accuracy: totalKeys === 0 ? null : correctKeys / totalKeys,
-    wpm: elapsedMs === 0 ? null : correctKeys / KEYS_PER_WORD / (elapsedMs / MS_PER_MINUTE),
+    wpm: safeElapsedMs === 0 ? null : correctKeys / KEYS_PER_WORD / (safeElapsedMs / MS_PER_MINUTE),
   };
 }
 

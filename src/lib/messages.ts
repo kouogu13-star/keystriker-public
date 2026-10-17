@@ -24,9 +24,10 @@ export interface Messages {
   readonly spaceKey: string;
   /** 打ち切ったとき */
   readonly done: string;
-  /** まだ1打もしていないとき */
-  readonly pressToStart: string;
-  /** 正しいキーを押したとき。key は押したキー */
+  /** カウントダウン中（まだ打てない） */
+  readonly countdownWait: string;
+  /** カウントダウンが 0 になったとき（「スタート！」） */
+  readonly countdownGo: string;  /** 正しいキーを押したとき。key は押したキー */
   readonly keyCorrect: (key: string) => string;
   /** 違うキーを押したとき。key は押したキー。✕ を付けて、色が見えなくてもミスだとわかるようにする */
   readonly keyMiss: (key: string) => string;
@@ -74,8 +75,8 @@ const ja: Messages = {
   typingInProgress: (typed) => `（打ちかけ: ${typed}）`,
   spaceKey: "スペース",
   done: "完了！",
-  pressToStart: "キーを打つとスタート",
-  keyCorrect: (key) => `OK（${key}）`,
+  countdownWait: "「スタート！」が出たら打とう",
+  countdownGo: "スタート！",  keyCorrect: (key) => `OK（${key}）`,
   keyMiss: (key) => `✕ ミス（${key} は違うよ）`,
   imeHint: "日本語入力（IME）がオンだと反応しない。半角英数にしてから打ってね。",
   resultHeading: "結果",
@@ -91,7 +92,7 @@ const ja: Messages = {
   noMissKeys: "ミスなし",
   topicCounter: (value) => `お題 ${value}`,
   startHeading: "タイピング練習",
-  startDescription: "お題の読みを、ローマ字で打とう。タイムは最初のキーを押した瞬間から計るよ。",
+  startDescription: "お題の読みを、ローマ字で打とう。3・2・1 のカウントダウンの 0 から、タイムを計るよ。",
   startButton: "スタート",
   retryButton: "もう一度",
   nextButton: "次のお題",

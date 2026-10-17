@@ -3,14 +3,28 @@
 // 盤面。お題を表示し、押されたキーをエンジンに渡して、結果を見せる。
 // 判定はエンジン（src/engines/）の仕事。ここでは判定を書かない。
 // 正誤は色だけに頼らず、下線（打てた）・枠（いま打つ）・✕印と点線（ミス）でも伝える。
+// 盤面を作るたびに 3・2・1 のカウントダウンをして、0 から打てるようにする。流れの決まりは src/lib/raceFlow.ts。
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { JapaneseEngine } from "@/engines/japanese/japaneseEngine";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
 import { createKeystrokeLog, shouldJudgeKey } from "@/lib/keystrokeLog";
 import { describeKey, getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, type ReadingCell } from "@/lib/readingView";
 import { topMissedKeys } from "@/lib/missKeys";
+import { fromEventTime, perfNow } from "@/lib/raceClock";
+import {
+  advanceRace,
+  canType,
+  countdownDisplay,
+  finishRace,
+  onPageHidden,
+  onPageVisible,
+  raceElapsedMs,
+  startCountdown,
+  type CountdownDisplay,
+  type RaceState,
+} from "@/lib/raceFlow";
 import { computeStats } from "@/lib/stats";
 import type { Topic } from "@/lib/topics";
 import type { KeystrokeLog } from "@/types/typing";
@@ -92,12 +106,16 @@ function cellClassName(cell: ReadingCell, shaking: boolean): string {
   return names.filter((name): name is string => name !== undefined).join(" ");
 }
 
-function statusMessage(view: BoardView, m: Messages): string {
+function statusMessage(view: BoardView, race: RaceState, m: Messages): string {
   if (view.finished) {
     return m.done;
   }
+  // カウントダウン中（タブが裏に回って止めているときも）は、まだ打てないことを伝える
+  if (!canType(race)) {
+    return m.countdownWait;
+  }
   if (view.lastKey === null) {
-    return m.pressToStart;
+    return m.countdownGo;
   }
   const shown = describeKey(view.lastKey.key, m);
   // ミスの文には ✕ が付く（色が見えなくてもミスだとわかるように。文言は messages.ts）
@@ -126,6 +144,55 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
   const nextButtonRef = useRef<HTMLButtonElement>(null);
   const finished = view?.finished ?? false;
 
+  // 競走の流れ（カウントダウン → 競走中 → 打ち切り）。盤面を作った瞬間にカウントダウンを始める。
+  // 画面の表示には state を、キーの処理などの中では ref（いつも最新の値を読める入れ物）を使う。
+  // キーの処理は最初に1回だけ登録するので、state を直接読むと、登録したときの古い値のままになるため
+  const [race, setRace] = useState<RaceState>(() => startCountdown(perfNow()));
+  const raceRef = useRef<RaceState>(race);
+  const updateRace = useCallback((next: RaceState): void => {
+    raceRef.current = next;
+    setRace(next);
+  }, []);
+  // 盤面を作った直後は、カウントダウンの「3」
+  const [countdown, setCountdown] = useState<CountdownDisplay>(3);
+
+  // 画面の更新のたび（1秒に約60回）に時刻を見て、カウントダウンを進める。
+  // 位置や残りは毎回「いまの時刻」から計算し直すので、更新が遅れてもずれはたまらない。
+  // 値が変わらないときの setCountdown は、React が描き直しを省く
+  useEffect(() => {
+    if (finished) {
+      return;
+    }
+    let frameId = 0;
+    const tick = (): void => {
+      const now = perfNow();
+      const current = raceRef.current;
+      const next = advanceRace(current, now);
+      if (next !== current) {
+        updateRace(next);
+      }
+      setCountdown(countdownDisplay(next, now));
+      frameId = requestAnimationFrame(tick);
+    };
+    frameId = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frameId);
+    };
+  }, [finished, updateRace]);
+
+  // タブを裏に回したとき。カウントダウン中なら止めて、表に戻ったら 3 からやり直す（競走中は止めない）
+  useEffect(() => {
+    const onVisibilityChange = (): void => {
+      updateRace(
+        document.hidden ? onPageHidden(raceRef.current) : onPageVisible(raceRef.current, perfNow()),
+      );
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [updateRace]);
+
   // 打ち切ったら「次のお題」ボタンにフォーカスを当てる。
   // こうすると、Enter でも Space でもボタンが押せる（ブラウザ標準の動き）。自前で Enter を見る必要がない
   useEffect(() => {
@@ -147,6 +214,10 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
       // 打ち切った後のキーは、ミスにも記録にも数えない（エンジンの注意点）。
       // ここで何もせずに返すので、Enter や Space はフォーカスのあるボタンにそのまま届く
       if (engine.isFinished()) {
+        return;
+      }
+      // カウントダウン中のキーは、判定にもミスにも記録にも数えない（おぐこう確定 2026-10-17）
+      if (!canType(raceRef.current)) {
         return;
       }
       // 名前付きのキー（Shift など）、押しっぱなし、IME の入力中は、判定にも記録にも数えない。
@@ -175,6 +246,15 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
         );
       }
 
+      // 打ち切ったら、タイムを決める。打ち切ったキーを押した時刻は event.timeStamp（performance.now と同じ時計）。
+      // 打鍵ログの時刻（Date.now）は使わない。時計を混ぜないため（raceClock.ts の PerfMs 型で守る）
+      let elapsedMs = 0;
+      if (result.isFinished) {
+        const finishedRace = finishRace(raceRef.current, fromEventTime(event.timeStamp));
+        updateRace(finishedRace);
+        elapsedMs = raceElapsedMs(finishedRace) ?? 0;
+      }
+
       const lastKey: LastKey = { key: event.key, isCorrect: result.isCorrect };
       // エンジンの読み取りと成績の計算は、ここ（キーを処理した直後）で済ませる。
       // 下の更新関数の中で読むと、React が後で呼んだときに状態がずれるおそれがあるため
@@ -182,7 +262,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
         ...snapshot(engine, lastKey, NO_MISSES),
         // 結果は、打ち切ったときに一度だけ計算する
         result: result.isFinished
-          ? { stats: computeStats(logsRef.current), topMissKeys: topMissedKeys(logsRef.current) }
+          ? { stats: computeStats(logsRef.current, elapsedMs), topMissKeys: topMissedKeys(logsRef.current) }
           : null,
       };
       setView((prev) => {
@@ -201,7 +281,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [session]);
+  }, [session, updateRace]);
 
   if (!session.ok || view === null) {
     return (
@@ -218,6 +298,11 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
   return (
     <section className={styles.board} aria-label={m.boardLabel}>
       <p className={styles.counter}>{counter}</p>
+      {/* カウントダウン。数字が出ないときも高さを取っておき、下のお題が上下に動かないようにする。
+          動き（拡大・フェード）は付けていないので、「動きを減らす」設定でも見え方は同じ */}
+      <p className={styles.countdown} aria-live="polite">
+        {countdown === null ? "" : countdown === "go" ? m.countdownGo : countdown}
+      </p>
       <p className={styles.text}>{topic.text}</p>
       <p className={styles.reading}>
         {cells.map((cell, index) => {
@@ -246,7 +331,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
         {view.typedInCurrentKana !== "" ? m.typingInProgress(view.typedInCurrentKana) : ""}
       </p>
       <p className={styles.status} aria-live="polite">
-        {statusMessage(view, m)}
+        {statusMessage(view, race, m)}
       </p>
       {view.result !== null ? <ResultPanel result={view.result} m={m} /> : null}
       {view.finished ? (
