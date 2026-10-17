@@ -23,6 +23,20 @@ export class EmptyReadingError extends Error {
   }
 }
 
+/**
+ * 「次に押すべきキー」を順に押しても、お題を打ち切れなかったとき。
+ * エンジンの不具合でしか起きない。CPU ライバルの進み方を作るとき（basicStrokes.ts）に投げる
+ */
+export class BasicStrokeError extends Error {
+  readonly reading: string;
+
+  constructor(reading: string) {
+    super(`基本の打ち方で打ち切れませんでした: 「${reading}」`);
+    this.name = "BasicStrokeError";
+    this.reading = reading;
+  }
+}
+
 /** start() を呼ぶ前に handleKey() を呼んだとき（使い方のミス） */
 export class EngineNotStartedError extends Error {
   constructor() {
