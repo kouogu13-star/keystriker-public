@@ -63,6 +63,25 @@ export function buildReadingCells(
   });
 }
 
+/** CPU のカーソル（▼）を置く場所 */
+export interface CpuMarker {
+  /** ▼ を置くかなの位置（0 始まり）。CPU が打っているかな。打ち切った後は最後のかな */
+  readonly index: number;
+  /** CPU がお題を打ち切ったか（「CPU ゴール」を出す） */
+  readonly finished: boolean;
+}
+
+/**
+ * CPU のカーソルの場所を決める。
+ * @param cpuKana CPU が打ち切ったかなの数（cpuRival.ts の cpuKanaAt）
+ * @param totalKana お題のかなの数
+ */
+export function cpuMarker(cpuKana: number, totalKana: number): CpuMarker {
+  const lastIndex = Math.max(0, totalKana - 1);
+  const count = clampCount(cpuKana, totalKana);
+  return { index: Math.min(count, lastIndex), finished: totalKana > 0 && count >= totalKana };
+}
+
 /**
  * ミスしたかなの位置を足した、新しい集合を返す。
  * 元の集合は変えない（React の state は、作り直さないと再描画されないため）。

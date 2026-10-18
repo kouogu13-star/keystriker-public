@@ -51,6 +51,26 @@ export function cpuKanaAt(elapsedMs: number, wpm: number, progress: readonly num
 }
 
 /**
+ * CPU の位置（何かな目か）が、次に変わるまでのミリ秒。もう変わらない（打ち切った）なら null。
+ * 画面は、この時間だけ待ってから CPU のカーソルを動かす。1秒に何十回も描き直さずに済み、
+ * 動く時刻もずれない（「スタート！」の表示と同じ考え方。raceFlow.ts の nextDisplayChangeMs）
+ * @param elapsedMs カウントダウンの 0 からの経過ミリ秒
+ * @throws InvalidWpmError wpm が 0 以下、または数でないとき
+ */
+export function cpuNextChangeMs(elapsedMs: number, wpm: number, progress: readonly number[]): number | null {
+  const current = cpuKanaAt(elapsedMs, wpm, progress);
+  // 「ん」の nn の1打目のように、キーを打ってもかなの数が増えないところは飛ばして、次に増えるキーを探す
+  const nextIndex = progress.findIndex((kana) => kana > current);
+  if (nextIndex < 0) {
+    return null;
+  }
+  // nextIndex 番目（0 始まり）のキーを打ち終えるのは、(nextIndex + 1) キー分の時間がたったとき。
+  // 切り上げて整数のミリ秒にし、待った後に確実に次の位置へ進んでいるようにする
+  const changeAtMs = cpuFinishMs(wpm, nextIndex + 1);
+  return Math.max(0, Math.ceil(changeAtMs - Math.max(0, elapsedMs)));
+}
+
+/**
  * CPU がお題を打ち切るまでのミリ秒。
  * @param wpm CPU の速さ
  * @param totalKeys 基本の打ち方のキー数（basicStrokeProgress の返り値の長さ）

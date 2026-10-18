@@ -12,6 +12,8 @@
   /* 白背景で文字とのコントラスト比 4.5:1 以上になる濃さにしている */
   --correct: #1d4ed8;
   --miss: #c2410c;
+  /* CPU のカーソル。青（打てた）・橙（ミス）・赤・緑のどれとも被らない紫系（AI仮置き） */
+  --cpu: #7c3aed;
 
   display: flex;
   flex-direction: column;
@@ -26,6 +28,7 @@
   .board {
     --correct: #60a5fa;
     --miss: #fb923c;
+    --cpu: #a78bfa;
   }
 }
 
@@ -50,8 +53,8 @@
 }
 
 .reading {
-  /* ✕ 印を上に出すぶんの余白を取る */
-  padding-top: 0.8rem;
+  /* 上に出す目印のぶんの余白を取る。下から順に ✕ 印、CPU の ▼、「CPU」の文字 */
+  padding-top: 3.6rem;
   font-size: 1.5rem;
   letter-spacing: 0.1em;
 }
@@ -98,6 +101,47 @@
   color: var(--miss);
 }
 
+/*
+ * CPU のカーソル。かなの上、✕ 印よりさらに上に「CPU」の文字と ▼ を縦に並べる。
+ * 自分のカーソル（かなを囲む枠）とは形が違うので、色が見分けにくくても区別できる
+ */
+.cpuMarker {
+  position: absolute;
+  bottom: calc(100% + 1.6em);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translateX(-50%);
+  font-size: 0.6em;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--cpu);
+  animation: cpu-step 0.12s ease-out;
+}
+
+.cpuName {
+  font-size: 0.85em;
+}
+
+/* CPU が次のかなへ進んだとき、左から少しだけ滑り込む */
+@keyframes cpu-step {
+  from {
+    transform: translateX(calc(-50% - 0.6em));
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* 「CPU ゴール」の文。出ないときも高さを取り、下の行が上下に動かないようにする */
+.cpuStatus {
+  min-height: 1.5rem;
+  font-weight: 700;
+  color: var(--cpu);
+}
+
 /* ミスした瞬間: 橙系にして、左右に小さく揺らす */
 .shake {
   color: var(--miss);
@@ -120,6 +164,11 @@
 /* 動きを減らす設定（OS の視差効果を減らす など）のときは揺らさない。✕ 印と文だけで伝える */
 @media (prefers-reduced-motion: reduce) {
   .shake {
+    animation: none;
+  }
+
+  /* CPU のカーソルは滑らせず、次のかなへパッと移す */
+  .cpuMarker {
     animation: none;
   }
 }

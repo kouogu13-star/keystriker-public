@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMissedIndex, buildReadingCells, splitReading } from "./readingView";
+import { addMissedIndex, buildReadingCells, cpuMarker, splitReading } from "./readingView";
 
 describe("splitReading", () => {
   it("0 のときは、全部が「まだ」になる", () => {
@@ -76,5 +76,21 @@ describe("addMissedIndex", () => {
   it("もうある位置なら、同じ集合をそのまま返す（無駄な再描画を避ける）", () => {
     const before: ReadonlySet<number> = new Set([1]);
     expect(addMissedIndex(before, 1)).toBe(before);
+  });
+});
+
+describe("cpuMarker", () => {
+  it("CPU が打っているかなに ▼ を置く（0かななら最初のかな）", () => {
+    expect(cpuMarker(0, 7)).toEqual({ index: 0, finished: false });
+    expect(cpuMarker(3, 7)).toEqual({ index: 3, finished: false });
+  });
+
+  it("打ち切ったら、最後のかなに置いて「CPU ゴール」にする", () => {
+    expect(cpuMarker(7, 7)).toEqual({ index: 6, finished: true });
+  });
+
+  it("範囲外の値が来ても壊れない", () => {
+    expect(cpuMarker(-1, 7)).toEqual({ index: 0, finished: false });
+    expect(cpuMarker(99, 7)).toEqual({ index: 6, finished: true });
   });
 });

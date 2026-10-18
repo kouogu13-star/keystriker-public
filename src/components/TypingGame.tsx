@@ -11,6 +11,9 @@ import { TOPICS } from "@/lib/topics";
 import { StartScreen } from "./StartScreen";
 import { TypingBoard } from "./TypingBoard";
 
+/** CPU ライバルの速さ（WPM）。速さを選べるようにするまで（Phase 1.5 タスク5）は「ふつう」に固定 */
+const CPU_WPM = 45;
+
 /** useReducer に渡す形（状態と操作だけを受け取る）に合わせる。お題の数はここで固定して渡す */
 function reducer(state: GameState, action: GameAction): GameState {
   return nextGameState(state, action, TOPICS.length);
@@ -49,6 +52,7 @@ export function TypingGame() {
       counter={m.topicCounter(`${state.topicIndex + 1} / ${TOPICS.length}`)}
       onRetry={retry}
       onNext={next}
+      cpuWpm={CPU_WPM}
     />
   );
 }

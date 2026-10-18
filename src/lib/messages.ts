@@ -27,7 +27,11 @@ export interface Messages {
   /** カウントダウン中（まだ打てない） */
   readonly countdownWait: string;
   /** カウントダウンが 0 になったとき（「スタート！」） */
-  readonly countdownGo: string;  /** 正しいキーを押したとき。key は押したキー */
+  readonly countdownGo: string;
+  /** CPU のカーソルに添える名前 */
+  readonly cpuLabel: string;
+  /** CPU がお題を打ち切ったとき */
+  readonly cpuFinished: string;  /** 正しいキーを押したとき。key は押したキー */
   readonly keyCorrect: (key: string) => string;
   /** 違うキーを押したとき。key は押したキー。✕ を付けて、色が見えなくてもミスだとわかるようにする */
   readonly keyMiss: (key: string) => string;
@@ -76,7 +80,9 @@ const ja: Messages = {
   spaceKey: "スペース",
   done: "完了！",
   countdownWait: "「スタート！」が出たら打とう",
-  countdownGo: "スタート！",  keyCorrect: (key) => `OK（${key}）`,
+  countdownGo: "スタート！",
+  cpuLabel: "CPU",
+  cpuFinished: "CPU ゴール",  keyCorrect: (key) => `OK（${key}）`,
   keyMiss: (key) => `✕ ミス（${key} は違うよ）`,
   imeHint: "日本語入力（IME）がオンだと反応しない。半角英数にしてから打ってね。",
   resultHeading: "結果",

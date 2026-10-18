@@ -6,13 +6,15 @@
 // 盤面を作るたびに 3・2・1 のカウントダウンをして、0 から打てるようにする。流れの決まりは src/lib/raceFlow.ts。
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { basicStrokeProgress } from "@/engines/japanese/basicStrokes";
 import { JapaneseEngine } from "@/engines/japanese/japaneseEngine";
+import { cpuKanaAt, cpuNextChangeMs } from "@/lib/cpuRival";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
 import { createKeystrokeLog, shouldJudgeKey } from "@/lib/keystrokeLog";
 import { describeKey, getMessages, type Messages } from "@/lib/messages";
-import { addMissedIndex, buildReadingCells, type ReadingCell } from "@/lib/readingView";
+import { addMissedIndex, buildReadingCells, cpuMarker, type ReadingCell } from "@/lib/readingView";
 import { topMissedKeys } from "@/lib/missKeys";
-import { fromEventTime, perfNow } from "@/lib/raceClock";
+import { elapsedMsBetween, fromEventTime, perfNow } from "@/lib/raceClock";
 import {
   advanceRace,
   canType,
@@ -54,7 +56,13 @@ interface BoardView {
 }
 
 type Session =
-  | { readonly ok: true; readonly engine: JapaneseEngine; readonly view: BoardView }
+  | {
+      readonly ok: true;
+      readonly engine: JapaneseEngine;
+      readonly view: BoardView;
+      /** CPU が進む道筋。基本の打ち方で、1キーごとの「打ち切ったかなの数」（basicStrokes.ts） */
+      readonly cpuStrokes: readonly number[];
+    }
   | { readonly ok: false; readonly message: string };
 
 /** ミスの記録（エンジンは持っていないので、画面側で積み上げる） */
@@ -91,7 +99,10 @@ function createSession(topic: Topic, m: Messages): Session {
     // 想定外のエラーは握りつぶさず、そのまま投げる
     throw error;
   }
-  return { ok: true, engine, view: snapshot(engine, null, NO_MISSES) };
+  // エンジンがお題を受け付けた後なので、ここで読みのエラーは起きない。
+  // 起きるのはエンジンの不具合（BasicStrokeError）だけなので、握りつぶさずにそのまま投げる
+  const cpuStrokes = basicStrokeProgress(topic.reading);
+  return { ok: true, engine, view: snapshot(engine, null, NO_MISSES), cpuStrokes };
 }
 
 /** かな1文字に付ける CSS クラスを決める。状態ごとに、色以外の目印（下線・枠・点線）も付く */
@@ -131,9 +142,11 @@ interface TypingBoardProps {
   readonly onRetry: () => void;
   /** 「次のお題」ボタンが押されたときに呼ぶ */
   readonly onNext: () => void;
+  /** CPU ライバルの速さ（WPM） */
+  readonly cpuWpm: number;
 }
 
-export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProps) {
+export function TypingBoard({ topic, counter, onRetry, onNext, cpuWpm }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // 最初の1回だけ作る。再描画のたびに作り直さない
@@ -186,6 +199,32 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
       clearTimeout(timerId);
     };
   }, [clockOrigin, updateRace]);
+
+  // CPU が打ち切ったかなの数。カウントダウン中は 0（最初のかなにいる）
+  const [cpuKana, setCpuKana] = useState(0);
+  const cpuStrokes = session.ok ? session.cpuStrokes : null;
+  // 競走中だけ CPU を動かす。0 の時刻からの経過時間で位置を計算し、次に動く時刻まで待つ（cpuNextChangeMs）。
+  // タブを裏に回してタイマーが遅れても、戻ったときの計算で正しい位置に飛ぶ。
+  // 自分が打ち切ったら止める。CPU のカーソルは、自分がゴールした瞬間の位置のまま残る
+  const racingZeroAt = race.phase === "racing" ? race.zeroAt : null;
+  useEffect(() => {
+    if (racingZeroAt === null || cpuStrokes === null) {
+      return;
+    }
+    let timerId: ReturnType<typeof setTimeout> | undefined;
+    const tick = (): void => {
+      const elapsedMs = elapsedMsBetween(racingZeroAt, perfNow());
+      setCpuKana(cpuKanaAt(elapsedMs, cpuWpm, cpuStrokes));
+      const wait = cpuNextChangeMs(elapsedMs, cpuWpm, cpuStrokes);
+      if (wait !== null) {
+        timerId = setTimeout(tick, wait);
+      }
+    };
+    timerId = setTimeout(tick, 0);
+    return () => {
+      clearTimeout(timerId);
+    };
+  }, [racingZeroAt, cpuStrokes, cpuWpm]);
 
   // タブを裏に回したとき。カウントダウン中なら止めて、表に戻ったら 3 からやり直す（競走中は止めない）
   useEffect(() => {
@@ -260,6 +299,8 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
         const finishedRace = finishRace(raceRef.current, fromEventTime(event.timeStamp));
         updateRace(finishedRace);
         elapsedMs = raceElapsedMs(finishedRace) ?? 0;
+        // CPU のカーソルを、自分がゴールした瞬間の位置にそろえる（タイマーが少し遅れていても、ずれを残さない）
+        setCpuKana(cpuKanaAt(elapsedMs, cpuWpm, session.cpuStrokes));
       }
 
       const lastKey: LastKey = { key: event.key, isCorrect: result.isCorrect };
@@ -288,7 +329,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [session, updateRace]);
+  }, [session, updateRace, cpuWpm]);
 
   if (!session.ok || view === null) {
     return (
@@ -301,6 +342,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
   const cells = buildReadingCells(topic.reading, view.completedKana, view.missedIndexes);
   // 直前のキーがミスなら、いま打つかなを揺らす（動きを減らす設定のときは CSS 側で止める）
   const justMissed = view.lastKey !== null && !view.lastKey.isCorrect;
+  const cpu = cpuMarker(cpuKana, cells.length);
 
   return (
     <section className={styles.board} aria-label={m.boardLabel}>
@@ -328,9 +370,21 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
                   ✕
                 </span>
               ) : null}
+              {index === cpu.index ? (
+                // CPU のカーソル。かなの上に「CPU」の文字と ▼ を置く（自分の枠とは形で見分ける）。
+                // 動くたびに key を変えて作り直し、横から入る小さな動きを毎回やり直す
+                // （動きを減らす設定のときは CSS 側で止め、パッと移る）。
+                // 見た目の目印なので読み上げない。読み上げでは、下の「CPU ゴール」の文で伝える
+                <span key={`cpu-${cpuKana}`} className={styles.cpuMarker} aria-hidden="true">
+                  <span className={styles.cpuName}>{m.cpuLabel}</span>▼
+                </span>
+              ) : null}
             </span>
           );
         })}
+      </p>
+      <p className={styles.cpuStatus} aria-live="polite">
+        {cpu.finished ? m.cpuFinished : ""}
       </p>
       <p className={styles.next}>
         {m.nextKeyLabel}
