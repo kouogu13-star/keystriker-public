@@ -12,6 +12,13 @@
   font-size: 1.25rem;
 }
 
+/* 勝ち負けの文。結果の中でいちばん先に読んでほしいので、太く大きめにする */
+.raceMessage {
+  margin-bottom: 0.5rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
 .rows {
   display: grid;
   gap: 0.35rem;

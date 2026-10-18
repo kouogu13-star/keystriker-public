@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { basicStrokeProgress } from "@/engines/japanese/basicStrokes";
 import { JapaneseEngine } from "@/engines/japanese/japaneseEngine";
-import { cpuKanaAt, cpuNextChangeMs } from "@/lib/cpuRival";
+import { cpuFinishMs, cpuKanaAt, cpuNextChangeMs } from "@/lib/cpuRival";
+import { raceResult, type RaceResult } from "@/lib/raceResult";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
 import { createKeystrokeLog, shouldJudgeKey } from "@/lib/keystrokeLog";
 import { describeKey, getMessages, type Messages } from "@/lib/messages";
@@ -295,12 +296,22 @@ export function TypingBoard({ topic, counter, onRetry, onNext, cpuWpm }: TypingB
       // 打ち切ったら、タイムを決める。打ち切ったキーを押した時刻は event.timeStamp（performance.now と同じ時計）。
       // 打鍵ログの時刻（Date.now）は使わない。時計を混ぜないため（raceClock.ts の PerfMs 型で守る）
       let elapsedMs = 0;
+      let race: RaceResult | null = null;
       if (result.isFinished) {
         const finishedRace = finishRace(raceRef.current, fromEventTime(event.timeStamp));
         updateRace(finishedRace);
         elapsedMs = raceElapsedMs(finishedRace) ?? 0;
         // CPU のカーソルを、自分がゴールした瞬間の位置にそろえる（タイマーが少し遅れていても、ずれを残さない）
         setCpuKana(cpuKanaAt(elapsedMs, cpuWpm, session.cpuStrokes));
+        // 勝ち負けも、同じ時計（0 の時刻と event.timeStamp）から決める。
+        // 打てるのは競走中だけなので、ここでは必ず finished になっている
+        if (finishedRace.phase === "finished") {
+          race = raceResult(
+            finishedRace.zeroAt,
+            finishedRace.finishAt,
+            cpuFinishMs(cpuWpm, session.cpuStrokes.length),
+          );
+        }
       }
 
       const lastKey: LastKey = { key: event.key, isCorrect: result.isCorrect };
@@ -309,9 +320,14 @@ export function TypingBoard({ topic, counter, onRetry, onNext, cpuWpm }: TypingB
       const base: BoardView = {
         ...snapshot(engine, lastKey, NO_MISSES),
         // 結果は、打ち切ったときに一度だけ計算する
-        result: result.isFinished
-          ? { stats: computeStats(logsRef.current, elapsedMs), topMissKeys: topMissedKeys(logsRef.current) }
-          : null,
+        result:
+          race !== null
+            ? {
+                stats: computeStats(logsRef.current, elapsedMs),
+                topMissKeys: topMissedKeys(logsRef.current),
+                race,
+              }
+            : null,
       };
       setView((prev) => {
         const misses: MissRecord = prev ?? NO_MISSES;

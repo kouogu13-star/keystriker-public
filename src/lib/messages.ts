@@ -31,7 +31,21 @@ export interface Messages {
   /** CPU のカーソルに添える名前 */
   readonly cpuLabel: string;
   /** CPU がお題を打ち切ったとき */
-  readonly cpuFinished: string;  /** 正しいキーを押したとき。key は押したキー */
+  readonly cpuFinished: string;
+  /** CPU との勝負の見出し */
+  readonly raceHeading: string;
+  /** 勝負の行の項目名（自分のタイム・CPU のタイム・差） */
+  readonly racePlayerLabel: string;
+  readonly raceCpuLabel: string;
+  readonly raceGapLabel: string;
+  /** 勝ったとき。gap は差の秒数（「0.7」など） */
+  readonly raceWin: (gap: string) => string;
+  /** 同着のとき */
+  readonly raceDraw: string;
+  /** 負けて、差が2秒未満のとき */
+  readonly raceLoseClose: (gap: string) => string;
+  /** 負けて、差が2秒以上のとき。打ち切れたことを前向きに伝える */
+  readonly raceLoseFar: (gap: string) => string;  /** 正しいキーを押したとき。key は押したキー */
   readonly keyCorrect: (key: string) => string;
   /** 違うキーを押したとき。key は押したキー。✕ を付けて、色が見えなくてもミスだとわかるようにする */
   readonly keyMiss: (key: string) => string;
@@ -82,7 +96,15 @@ const ja: Messages = {
   countdownWait: "「スタート！」が出たら打とう",
   countdownGo: "スタート！",
   cpuLabel: "CPU",
-  cpuFinished: "CPU ゴール",  keyCorrect: (key) => `OK（${key}）`,
+  cpuFinished: "CPU ゴール",
+  raceHeading: "CPU との勝負",
+  racePlayerLabel: "あなた",
+  raceCpuLabel: "CPU",
+  raceGapLabel: "差",
+  raceWin: (gap) => `勝ち！ CPU より ${gap} 秒速かった`,
+  raceDraw: "同着！ いい勝負",
+  raceLoseClose: (gap) => `惜しい！ あと ${gap} 秒。もう一度で追いつこう`,
+  raceLoseFar: (gap) => `最後まで打ち切れたね！ CPU との差は ${gap} 秒。少しずつ縮めていこう`,  keyCorrect: (key) => `OK（${key}）`,
   keyMiss: (key) => `✕ ミス（${key} は違うよ）`,
   imeHint: "日本語入力（IME）がオンだと反応しない。半角英数にしてから打ってね。",
   resultHeading: "結果",

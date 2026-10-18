@@ -3,7 +3,8 @@
 
 import { describeKey, type Messages } from "@/lib/messages";
 import type { MissKeyCount } from "@/lib/missKeys";
-import { buildResultRows } from "@/lib/resultView";
+import type { RaceResult } from "@/lib/raceResult";
+import { buildRaceSummary, buildResultRows, type ResultRow } from "@/lib/resultView";
 import type { SessionStats } from "@/lib/stats";
 import styles from "./ResultPanel.module.css";
 
@@ -12,6 +13,8 @@ export interface ResultData {
   readonly stats: SessionStats;
   /** 間違えやすい「押すべきキー」の上位（多い順） */
   readonly topMissKeys: readonly MissKeyCount[];
+  /** CPU との勝ち負け */
+  readonly race: RaceResult;
 }
 
 interface ResultPanelProps {
@@ -19,20 +22,32 @@ interface ResultPanelProps {
   readonly m: Messages;
 }
 
+/** 項目名と値の組を並べる。dl（説明リスト）にすると、読み上げでも「項目名と値の組」として伝わる */
+function Rows({ rows }: { readonly rows: readonly ResultRow[] }) {
+  return (
+    <dl className={styles.rows}>
+      {rows.map((row) => (
+        <div key={row.id} className={styles.row}>
+          <dt>{row.label}</dt>
+          <dd>{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function ResultPanel({ result, m }: ResultPanelProps) {
   const rows = buildResultRows(result.stats, m);
+  const race = buildRaceSummary(result.race, m);
   return (
     <section className={styles.panel} aria-label={m.resultHeading}>
-      <h2 className={styles.heading}>{m.resultHeading}</h2>
-      {/* dl（説明リスト）にすると、読み上げでも「項目名と値の組」として伝わる */}
-      <dl className={styles.rows}>
-        {rows.map((row) => (
-          <div key={row.id} className={styles.row}>
-            <dt>{row.label}</dt>
-            <dd>{row.value}</dd>
-          </div>
-        ))}
-      </dl>
+      <h2 className={styles.heading}>{m.raceHeading}</h2>
+      {/* 勝ち負けは、色ではなく文で伝える */}
+      <p className={styles.raceMessage}>{race.message}</p>
+      <Rows rows={race.rows} />
+
+      <h3 className={styles.subheading}>{m.resultHeading}</h3>
+      <Rows rows={rows} />
 
       <h3 className={styles.subheading}>{m.resultMissKeysHeading}</h3>
       {result.topMissKeys.length === 0 ? (
