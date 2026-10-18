@@ -68,7 +68,10 @@ export function canType(state: RaceState): boolean {
 /** 画面に出すカウントダウンの表示。3・2・1 の数、"go"（「スタート！」）、null（何も出さない） */
 export type CountdownDisplay = 3 | 2 | 1 | "go" | null;
 
-/** いまのカウントダウンの表示。0 になってから少しの間は "go" */
+/**
+ * いまのカウントダウンの表示。0 になってから GO_SHOW_MS の間は "go"。
+ * "go" は 0 の時刻だけで決める。その間に打ち切っても、同じ長さで消える
+ */
 export function countdownDisplay(state: RaceState, now: PerfMs): CountdownDisplay {
   if (state.phase === "countdown") {
     const remainingMs = COUNTDOWN_MS - elapsedMsBetween(state.startedAt, now);
@@ -81,9 +84,39 @@ export function countdownDisplay(state: RaceState, now: PerfMs): CountdownDispla
     // 残りが 0 以下でも、advanceRace が呼ばれるまでは 1 のまま見せる
     return 1;
   }
-  if (state.phase === "racing" && elapsedMsBetween(state.zeroAt, now) < GO_SHOW_MS) {
+  if (
+    (state.phase === "racing" || state.phase === "finished") &&
+    elapsedMsBetween(state.zeroAt, now) < GO_SHOW_MS
+  ) {
     return "go";
   }
+  return null;
+}
+
+/**
+ * カウントダウンの表示が、次に変わるまでのミリ秒。もう変わらないなら null。
+ * 画面は、この時間だけ待ってから表示を更新する。
+ * 画面の描き直しの合図（requestAnimationFrame）に任せると、ブラウザの状態によっては1秒に1回まで間引かれ、
+ * 「スタート！」の長さが回によって 0〜1秒ぶれた（見つけたバグ。raceFlow.test.ts に残した）。
+ * 変わる時刻を計算して待てば、毎回同じ長さになる
+ */
+export function nextDisplayChangeMs(state: RaceState, now: PerfMs): number | null {
+  if (state.phase === "countdown") {
+    const remainingMs = COUNTDOWN_MS - elapsedMsBetween(state.startedAt, now);
+    // 3 → 2 は残り2秒、2 → 1 は残り1秒、1 → 「スタート！」は残り0秒で変わる
+    if (remainingMs > 2000) {
+      return remainingMs - 2000;
+    }
+    if (remainingMs > 1000) {
+      return remainingMs - 1000;
+    }
+    return Math.max(0, remainingMs);
+  }
+  if (state.phase === "racing" || state.phase === "finished") {
+    const sinceZero = elapsedMsBetween(state.zeroAt, now);
+    return sinceZero < GO_SHOW_MS ? GO_SHOW_MS - sinceZero : null;
+  }
+  // 止めている間（waiting）は変わらない。表に戻ってカウントダウンをやり直すときに、また数え始める
   return null;
 }
 

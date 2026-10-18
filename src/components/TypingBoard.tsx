@@ -18,6 +18,7 @@ import {
   canType,
   countdownDisplay,
   finishRace,
+  nextDisplayChangeMs,
   onPageHidden,
   onPageVisible,
   raceElapsedMs,
@@ -156,14 +157,15 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
   // 盤面を作った直後は、カウントダウンの「3」
   const [countdown, setCountdown] = useState<CountdownDisplay>(3);
 
-  // 画面の更新のたび（1秒に約60回）に時刻を見て、カウントダウンを進める。
-  // 位置や残りは毎回「いまの時刻」から計算し直すので、更新が遅れてもずれはたまらない。
-  // 値が変わらないときの setCountdown は、React が描き直しを省く
+  // カウントダウンの表示を進める。表示が次に変わる時刻（nextDisplayChangeMs）まで待って更新する。
+  // 画面の描き直しの合図（requestAnimationFrame）に任せると、ブラウザが間引いたときに
+  // 「スタート！」の長さがぶれたため、タイマーで変わる時刻ちょうどに起こす形にした。
+  // 時計の起点（カウントダウンを始めた時刻、または 0 の時刻）が変わったら、数え直す。
+  // 打ち切っても起点は変わらないので、「スタート！」の間に打ち切っても、同じ長さで消える
+  const clockOrigin =
+    race.phase === "countdown" ? race.startedAt : race.phase === "waiting" ? null : race.zeroAt;
   useEffect(() => {
-    if (finished) {
-      return;
-    }
-    let frameId = 0;
+    let timerId: ReturnType<typeof setTimeout> | undefined;
     const tick = (): void => {
       const now = perfNow();
       const current = raceRef.current;
@@ -171,14 +173,19 @@ export function TypingBoard({ topic, counter, onRetry, onNext }: TypingBoardProp
       if (next !== current) {
         updateRace(next);
       }
+      // 値が変わらないときの setCountdown は、React が描き直しを省く
       setCountdown(countdownDisplay(next, now));
-      frameId = requestAnimationFrame(tick);
+      const wait = nextDisplayChangeMs(next, now);
+      if (wait !== null) {
+        timerId = setTimeout(tick, wait);
+      }
     };
-    frameId = requestAnimationFrame(tick);
+    // 最初の1回も、タイマーから呼ぶ（effect の中で直接 state を変えないため）
+    timerId = setTimeout(tick, 0);
     return () => {
-      cancelAnimationFrame(frameId);
+      clearTimeout(timerId);
     };
-  }, [finished, updateRace]);
+  }, [clockOrigin, updateRace]);
 
   // タブを裏に回したとき。カウントダウン中なら止めて、表に戻ったら 3 からやり直す（競走中は止めない）
   useEffect(() => {

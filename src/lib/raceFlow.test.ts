@@ -5,6 +5,7 @@ import {
   canType,
   countdownDisplay,
   finishRace,
+  nextDisplayChangeMs,
   onPageHidden,
   onPageVisible,
   raceElapsedMs,
@@ -46,6 +47,72 @@ describe("カウントダウン", () => {
     expect(countdownDisplay(racing, t(4000))).toBe("go");
     expect(countdownDisplay(racing, t(4499))).toBe("go");
     expect(countdownDisplay(racing, t(4500))).toBeNull();
+  });
+});
+
+/**
+ * 画面と同じやり方（表示が次に変わる時刻まで待って、更新する）で時間を進め、表示が変わった時刻を記録する。
+ * finishAt を渡すと、その時刻に打ち切ったことにする
+ */
+function simulateDisplay(startAt: number, finishAt: number | null = null): [number, string][] {
+  let state = startCountdown(t(startAt));
+  let now = startAt;
+  const changes: [number, string][] = [[now, String(countdownDisplay(state, t(now)))]];
+  for (let step = 0; step < 20; step += 1) {
+    const wait = nextDisplayChangeMs(state, t(now));
+    if (wait === null) {
+      break;
+    }
+    const nextNow = now + wait;
+    // 打ち切りの時刻が、次の更新より前に来たら、先に打ち切りを処理する
+    if (finishAt !== null && state.phase === "racing" && finishAt < nextNow) {
+      state = finishRace(state, t(finishAt));
+    }
+    now = nextNow;
+    state = advanceRace(state, t(now));
+    const shown = String(countdownDisplay(state, t(now)));
+    if (shown !== changes[changes.length - 1]?.[1]) {
+      changes.push([now, shown]);
+    }
+  }
+  return changes;
+}
+
+describe("表示が変わるまでの時間（nextDisplayChangeMs）", () => {
+  it("3 → 2 → 1 → スタート！ → 消える、の順に、決まった時刻で変わる", () => {
+    expect(simulateDisplay(1000)).toEqual([
+      [1000, "3"],
+      [2000, "2"],
+      [3000, "1"],
+      [4000, "go"],
+      [4500, "null"],
+    ]);
+  });
+
+  it("「スタート！」は、何回やっても毎回ちょうど 0.5秒で消える（回によって長さがぶれたバグ）", () => {
+    for (const startAt of [0, 1234, 98_765]) {
+      const changes = simulateDisplay(startAt);
+      const goAt = changes.find(([, shown]) => shown === "go")?.[0];
+      const goneAt = changes.find(([, shown]) => shown === "null")?.[0];
+      expect(goAt).toBe(startAt + 3000);
+      expect(goneAt).toBe(startAt + 3500);
+    }
+  });
+
+  it("「スタート！」の間に打ち切っても、0.5秒で消える（出たまま残らない）", () => {
+    const changes = simulateDisplay(1000, 4200);
+    expect(changes[changes.length - 1]).toEqual([4500, "null"]);
+  });
+
+  it("途中の時刻からでも、次に変わるまでの残りを返す", () => {
+    const state = startCountdown(t(1000));
+    expect(nextDisplayChangeMs(state, t(1250))).toBe(750);
+    expect(nextDisplayChangeMs(racing, t(4100))).toBe(400);
+  });
+
+  it("「スタート！」が消えた後と、止めている間は null（もう待たない）", () => {
+    expect(nextDisplayChangeMs(racing, t(4500))).toBeNull();
+    expect(nextDisplayChangeMs({ phase: "waiting" }, t(0))).toBeNull();
   });
 });
 
