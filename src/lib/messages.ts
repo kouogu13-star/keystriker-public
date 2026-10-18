@@ -3,6 +3,8 @@
 // - 文言を足すときは、まず Messages に1行足す。すると、訳が無い言語の辞書が型エラーになる
 // - 画面側は getMessages() で辞書を受け取り、m.done のように引く。キーを書き間違えると型エラーになる
 
+import type { CpuSpeedId } from "./cpuSpeed";
+
 /** 画面の表示言語。いまは日本語だけ。英語を足すときは "en" をここに足し、下の dictionaries にも足す */
 export type Locale = "ja";
 
@@ -80,6 +82,16 @@ export interface Messages {
   readonly retryButton: string;
   /** 「次のお題」ボタン */
   readonly nextButton: string;
+  /** 「速さを変える」ボタン（スタート画面に戻る） */
+  readonly changeSpeedButton: string;
+  /** スタート画面の、CPU の速さを選ぶ欄の見出し */
+  readonly speedLegend: string;
+  /** 速さの名前（3段階）。どの速さがどの名前かは、cpuSpeedName でまとめて引く */
+  readonly speedSlow: string;
+  readonly speedNormal: string;
+  readonly speedFast: string;
+  /** 速さの値。value は WPM の数 */
+  readonly wpmValue: (value: string) => string;
   /** お題が1つも無いとき（データの作り間違い） */
   readonly noTopics: string;
 }
@@ -124,6 +136,12 @@ const ja: Messages = {
   startButton: "スタート",
   retryButton: "もう一度",
   nextButton: "次のお題",
+  changeSpeedButton: "速さを変える",
+  speedLegend: "CPU の速さ",
+  speedSlow: "ゆっくり",
+  speedNormal: "ふつう",
+  speedFast: "はやい",
+  wpmValue: (value) => `${value} WPM`,
   noTopics: "お題がありません",
 };
 
@@ -138,6 +156,18 @@ export const DEFAULT_LOCALE: Locale = "ja";
 
 export function getMessages(locale: Locale = DEFAULT_LOCALE): Messages {
   return dictionaries[locale];
+}
+
+/** CPU の速さの名前。switch で全部の種類を書くので、種類を足して書き忘れると型エラーになる */
+export function cpuSpeedName(id: CpuSpeedId, m: Messages): string {
+  switch (id) {
+    case "slow":
+      return m.speedSlow;
+    case "normal":
+      return m.speedNormal;
+    case "fast":
+      return m.speedFast;
+  }
 }
 
 /** キーを画面に出すときの呼び名。スペースは見えないので、名前に置きかえる */

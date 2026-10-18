@@ -6,8 +6,11 @@ import { nextTopicIndex } from "./topics";
 
 /** 画面の状態 */
 export type GameState =
-  /** スタート前。スタート画面を出す */
-  | { readonly phase: "ready" }
+  /**
+   * スタート前。スタート画面を出す。topicIndex は、スタートしたときに始めるお題の番号（0 始まり）。
+   * 「速さを変える」で戻ってきたときは、さっきのお題の番号が入る（同じお題で速さを比べやすくするため）
+   */
+  | { readonly phase: "ready"; readonly topicIndex: number }
   /** プレイ中。topicIndex は何問目か（0 始まり）、attempt は同じお題の何回目か（1 始まり） */
   | { readonly phase: "playing"; readonly topicIndex: number; readonly attempt: number };
 
@@ -18,10 +21,12 @@ export type GameAction =
   /** 「もう一度（同じお題）」ボタン */
   | { readonly type: "retry" }
   /** 「次のお題」ボタン */
-  | { readonly type: "next" };
+  | { readonly type: "next" }
+  /** 「速さを変える」ボタン（スタート画面に戻る） */
+  | { readonly type: "changeSpeed" };
 
-/** 最初の状態（スタート前） */
-export const INITIAL_GAME_STATE: GameState = { phase: "ready" };
+/** 最初の状態（スタート前。1問目から始める） */
+export const INITIAL_GAME_STATE: GameState = { phase: "ready", topicIndex: 0 };
 
 /**
  * 次の状態を返す。元の状態は変えない（React の state は、作り直さないと再描画されないため）。
@@ -32,12 +37,15 @@ export const INITIAL_GAME_STATE: GameState = { phase: "ready" };
  */
 export function nextGameState(state: GameState, action: GameAction, totalTopics: number): GameState {
   switch (action.type) {
-    case "start":
+    case "start": {
       // お題が1つも無ければ、始められない。スタート前のままにする
       if (state.phase !== "ready" || totalTopics <= 0) {
         return state;
       }
-      return { phase: "playing", topicIndex: 0, attempt: 1 };
+      // お題の数が減っていても範囲外にならないよう、収まらない番号は1問目に戻す
+      const topicIndex = state.topicIndex >= 0 && state.topicIndex < totalTopics ? state.topicIndex : 0;
+      return { phase: "playing", topicIndex, attempt: 1 };
+    }
     case "retry":
       if (state.phase !== "playing") {
         return state;
@@ -50,5 +58,11 @@ export function nextGameState(state: GameState, action: GameAction, totalTopics:
       }
       // 25個目の次は1個目に戻る（nextTopicIndex の決まり）。新しいお題なので回数は1に戻す
       return { phase: "playing", topicIndex: nextTopicIndex(state.topicIndex, totalTopics), attempt: 1 };
+    case "changeSpeed":
+      if (state.phase !== "playing") {
+        return state;
+      }
+      // スタート画面に戻る。いまのお題の番号を覚えておき、次のスタートで同じお題から始める
+      return { phase: "ready", topicIndex: state.topicIndex };
   }
 }

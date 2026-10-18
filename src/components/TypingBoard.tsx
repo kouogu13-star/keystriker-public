@@ -143,11 +143,13 @@ interface TypingBoardProps {
   readonly onRetry: () => void;
   /** 「次のお題」ボタンが押されたときに呼ぶ */
   readonly onNext: () => void;
+  /** 「速さを変える」ボタンが押されたときに呼ぶ（スタート画面に戻る） */
+  readonly onChangeSpeed: () => void;
   /** CPU ライバルの速さ（WPM） */
   readonly cpuWpm: number;
 }
 
-export function TypingBoard({ topic, counter, onRetry, onNext, cpuWpm }: TypingBoardProps) {
+export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cpuWpm }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // 最初の1回だけ作る。再描画のたびに作り直さない
@@ -423,6 +425,10 @@ export function TypingBoard({ topic, counter, onRetry, onNext, cpuWpm }: TypingB
             onClick={onNext}
           >
             {m.nextButton}
+          </button>
+          {/* 主なボタンは「次のお題」1つのまま。「速さを変える」は「もう一度」と同じ枠だけの形 */}
+          <button type="button" className={buttonStyles.button} onClick={onChangeSpeed}>
+            {m.changeSpeedButton}
           </button>
         </div>
       ) : null}

@@ -10,7 +10,7 @@ function run(actions: readonly GameAction["type"][], start: GameState = INITIAL_
 
 describe("nextGameState", () => {
   it("最初はスタート前", () => {
-    expect(INITIAL_GAME_STATE).toEqual({ phase: "ready" });
+    expect(INITIAL_GAME_STATE).toEqual({ phase: "ready", topicIndex: 0 });
   });
 
   it("スタート前からスタートで、1問目（番号0）の1回目のプレイ中になる", () => {
@@ -36,8 +36,8 @@ describe("nextGameState", () => {
   });
 
   it("スタート前に「次へ」や「もう一度」が来ても、壊れずスタート前のまま", () => {
-    expect(run(["next"])).toEqual({ phase: "ready" });
-    expect(run(["retry"])).toEqual({ phase: "ready" });
+    expect(run(["next"])).toEqual({ phase: "ready", topicIndex: 0 });
+    expect(run(["retry"])).toEqual({ phase: "ready", topicIndex: 0 });
   });
 
   it("プレイ中にもう一度スタートが来ても、状態は変わらない", () => {
@@ -46,7 +46,31 @@ describe("nextGameState", () => {
   });
 
   it("お題が0個なら、スタートしてもスタート前のまま", () => {
-    expect(nextGameState(INITIAL_GAME_STATE, { type: "start" }, 0)).toEqual({ phase: "ready" });
+    expect(nextGameState(INITIAL_GAME_STATE, { type: "start" }, 0)).toEqual({ phase: "ready", topicIndex: 0 });
+  });
+
+  it("「速さを変える」でスタート画面に戻り、いまのお題の番号を覚えておく", () => {
+    expect(run(["start", "next", "next", "changeSpeed"])).toEqual({ phase: "ready", topicIndex: 2 });
+  });
+
+  it("「速さを変える」の後にスタートすると、同じお題の1回目から始まる", () => {
+    expect(run(["start", "next", "retry", "changeSpeed", "start"])).toEqual({
+      phase: "playing",
+      topicIndex: 1,
+      attempt: 1,
+    });
+  });
+
+  it("スタート前に「速さを変える」が来ても、何も変えない", () => {
+    expect(nextGameState(INITIAL_GAME_STATE, { type: "changeSpeed" }, TOTAL)).toBe(INITIAL_GAME_STATE);
+  });
+
+  it("覚えていた番号がお題の数より大きくなっていたら、1問目から始める", () => {
+    expect(nextGameState({ phase: "ready", topicIndex: 30 }, { type: "start" }, TOTAL)).toEqual({
+      phase: "playing",
+      topicIndex: 0,
+      attempt: 1,
+    });
   });
 
   it("元の状態は変えない", () => {

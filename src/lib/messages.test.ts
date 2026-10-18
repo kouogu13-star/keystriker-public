@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeKey, getMessages, type Messages } from "./messages";
+import { cpuSpeedName, describeKey, getMessages, type Messages } from "./messages";
 
 describe("describeKey", () => {
   it("スペースは名前に置きかえ、ほかのキーはそのまま", () => {
@@ -32,5 +32,14 @@ describe("getMessages", () => {
       const text: string = typeof value === "function" ? value("x") : value;
       expect(text.trim(), key).not.toBe("");
     }
+  });
+});
+
+describe("cpuSpeedName", () => {
+  it("速さの種類ごとの名前", () => {
+    const m = getMessages("ja");
+    expect(cpuSpeedName("slow", m)).toBe("ゆっくり");
+    expect(cpuSpeedName("normal", m)).toBe("ふつう");
+    expect(cpuSpeedName("fast", m)).toBe("はやい");
   });
 });

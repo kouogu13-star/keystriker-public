@@ -1,18 +1,16 @@
 "use client";
 
-// ゲーム全体。画面の流れ（スタート前 / プレイ中、何問目か、同じお題の何回目か）を持ち、
+// ゲーム全体。画面の流れ（スタート前 / プレイ中、何問目か、同じお題の何回目か）と、CPU の速さを持ち、
 // スタート画面か盤面（TypingBoard）のどちらかを出す。
 // 流れの決まりそのものは src/lib/gameFlow.ts の純粋関数にあり、ここはそれを呼ぶだけ。
 
-import { useCallback, useReducer } from "react";
+import { useCallback, useReducer, useState } from "react";
+import { cpuWpmOf, DEFAULT_CPU_SPEED, type CpuSpeedId } from "@/lib/cpuSpeed";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { getMessages } from "@/lib/messages";
 import { TOPICS } from "@/lib/topics";
 import { StartScreen } from "./StartScreen";
 import { TypingBoard } from "./TypingBoard";
-
-/** CPU ライバルの速さ（WPM）。速さを選べるようにするまで（Phase 1.5 タスク5）は「ふつう」に固定 */
-const CPU_WPM = 45;
 
 /** useReducer に渡す形（状態と操作だけを受け取る）に合わせる。お題の数はここで固定して渡す */
 function reducer(state: GameState, action: GameAction): GameState {
@@ -22,11 +20,14 @@ function reducer(state: GameState, action: GameAction): GameState {
 export function TypingGame() {
   const m = getMessages();
   const [state, dispatch] = useReducer(reducer, INITIAL_GAME_STATE);
+  // CPU の速さ。ここ（スタート画面と盤面の親）で持つので、「速さを変える」で戻っても、選んだ速さを覚えている
+  const [speed, setSpeed] = useState<CpuSpeedId>(DEFAULT_CPU_SPEED);
 
   // 子に渡す関数を使い回す（毎回作り直すと、子の useEffect が無駄に動くことがあるため）
   const start = useCallback(() => dispatch({ type: "start" }), []);
   const retry = useCallback(() => dispatch({ type: "retry" }), []);
   const next = useCallback(() => dispatch({ type: "next" }), []);
+  const changeSpeed = useCallback(() => dispatch({ type: "changeSpeed" }), []);
 
   if (TOPICS.length === 0) {
     // お題が0個のとき（データの作り間違い）。何も打てないことを伝える
@@ -34,7 +35,7 @@ export function TypingGame() {
   }
 
   if (state.phase === "ready") {
-    return <StartScreen m={m} onStart={start} />;
+    return <StartScreen m={m} onStart={start} speed={speed} onSpeedChange={setSpeed} />;
   }
 
   const topic = TOPICS[state.topicIndex];
@@ -52,7 +53,9 @@ export function TypingGame() {
       counter={m.topicCounter(`${state.topicIndex + 1} / ${TOPICS.length}`)}
       onRetry={retry}
       onNext={next}
-      cpuWpm={CPU_WPM}
+      onChangeSpeed={changeSpeed}
+      // 速さはスタート画面でしか変えられないので、盤面の途中で変わることはない
+      cpuWpm={cpuWpmOf(speed)}
     />
   );
 }
