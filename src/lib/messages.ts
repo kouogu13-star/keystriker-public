@@ -47,7 +47,8 @@ export interface Messages {
   /** 負けて、差が2秒未満のとき */
   readonly raceLoseClose: (gap: string) => string;
   /** 負けて、差が2秒以上のとき。打ち切れたことを前向きに伝える */
-  readonly raceLoseFar: (gap: string) => string;  /** 正しいキーを押したとき。key は押したキー */
+  readonly raceLoseFar: (gap: string) => string;
+  /** 正しいキーを押したとき。key は押したキー */
   readonly keyCorrect: (key: string) => string;
   /** 違うキーを押したとき。key は押したキー。✕ を付けて、色が見えなくてもミスだとわかるようにする */
   readonly keyMiss: (key: string) => string;
@@ -116,7 +117,8 @@ const ja: Messages = {
   raceWin: (gap) => `勝ち！ CPU より ${gap} 秒速かった`,
   raceDraw: "同着！ いい勝負",
   raceLoseClose: (gap) => `惜しい！ あと ${gap} 秒。もう一度で追いつこう`,
-  raceLoseFar: (gap) => `最後まで打ち切れたね！ CPU との差は ${gap} 秒。少しずつ縮めていこう`,  keyCorrect: (key) => `OK（${key}）`,
+  raceLoseFar: (gap) => `最後まで打ち切れたね！ CPU との差は ${gap} 秒。少しずつ縮めていこう`,
+  keyCorrect: (key) => `OK（${key}）`,
   keyMiss: (key) => `✕ ミス（${key} は違うよ）`,
   imeHint: "日本語入力（IME）がオンだと反応しない。半角英数にしてから打ってね。",
   resultHeading: "結果",
