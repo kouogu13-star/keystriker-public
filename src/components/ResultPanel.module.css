@@ -24,9 +24,11 @@
   gap: 0.35rem;
 }
 
-/* 項目名は左、値は右にそろえて、数を見比べやすくする */
+/* 項目名は左、値は右にそろえて、数を見比べやすくする。
+   項目名と値は文字の太さが違うので、文字の下の線（ベースライン）で高さをそろえる */
 .row {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 2rem;
 }
