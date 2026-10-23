@@ -20,6 +20,8 @@ interface StartScreenProps {
   readonly onChoiceChange: (choice: CpuChoice) => void;
   /** 成長する CPU のいまの強さ。記録を読み込み中なら null */
   readonly growing: GrowingCpu | null;
+  /** ブラウザ内の記録を読み込めなかったか。そのときは成長する CPU が作れないので、理由を伝える */
+  readonly storageFailed: boolean;
 }
 
 /** 成長する CPU の選択肢の横に出す文。いまの WPM か、あと何回で始まるか */
@@ -30,7 +32,7 @@ function growingDetail(growing: GrowingCpu | null, m: Messages): string {
   return growing.ready ? m.growingNow(String(growing.wpm)) : m.growingRemaining(String(growing.remaining));
 }
 
-export function StartScreen({ m, onStart, choice, onChoiceChange, growing }: StartScreenProps) {
+export function StartScreen({ m, onStart, choice, onChoiceChange, growing, storageFailed }: StartScreenProps) {
   const startButtonRef = useRef<HTMLButtonElement>(null);
 
   // autoFocus 属性ではなく、表示した後に focus() を呼ぶ。
@@ -77,6 +79,11 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing }: Sta
           <span className={styles.speedWpm}>{growingDetail(growing, m)}</span>
         </label>
       </fieldset>
+      {storageFailed ? (
+        <p className={styles.hint} role="status">
+          {m.storageFailed}
+        </p>
+      ) : null}
       <button
         type="button"
         ref={startButtonRef}

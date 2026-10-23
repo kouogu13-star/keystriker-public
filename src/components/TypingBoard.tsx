@@ -12,6 +12,7 @@ import { cpuFinishMs, cpuKanaAt, cpuNextChangeMs, type CpuPace } from "@/lib/cpu
 import { raceResult, type RaceResult } from "@/lib/raceResult";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
 import { createKeystrokeLog, shouldJudgeKey } from "@/lib/keystrokeLog";
+import type { GrowthChange } from "@/lib/growingCpu";
 import { describeKey, getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, cpuMarker, type ReadingCell } from "@/lib/readingView";
 import { topMissedKeys } from "@/lib/missKeys";
@@ -150,9 +151,13 @@ interface TypingBoardProps {
   readonly cpuPace: CpuPace;
   /** 打ち切ったときに呼ぶ（記録の保存に使う）。キーを処理している最中に1回だけ呼ぶ */
   readonly onFinished: (play: FinishedPlay) => void;
+  /** この回で成長する CPU がどう変わったか（親が記録を保存した後に渡す）。それまでは null */
+  readonly growth: GrowthChange | null;
+  /** ブラウザ内に記録を保存できなかったか */
+  readonly storageFailed: boolean;
 }
 
-export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cpuPace, onFinished }: TypingBoardProps) {
+export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cpuPace, onFinished, growth, storageFailed }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // 最初の1回だけ作る。再描画のたびに作り直さない
@@ -307,6 +312,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
       // 打ち切ったら、タイムを決める。打ち切ったキーを押した時刻は event.timeStamp（performance.now と同じ時計）。
       // 打鍵ログの時刻（Date.now）は使わない。時計を混ぜないため（raceClock.ts の PerfMs 型で守る）
       let elapsedMs = 0;
+      let reactionMs = 0;
       let race: RaceResult | null = null;
       if (result.isFinished) {
         const finishedRace = finishRace(raceRef.current, fromEventTime(event.timeStamp));
@@ -324,9 +330,10 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
           );
           // 記録の保存は親に任せる。最初のキーの時刻は、打ち切ったキーより前に必ず入っている
           const firstKeyAt = firstKeyAtRef.current ?? finishedRace.finishAt;
+          reactionMs = elapsedMsBetween(finishedRace.zeroAt, firstKeyAt);
           onFinished({
             durationMs: elapsedMs,
-            reactionMs: elapsedMsBetween(finishedRace.zeroAt, firstKeyAt),
+            reactionMs,
             logs: [...logsRef.current],
           });
         }
@@ -341,7 +348,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
         result:
           race !== null
             ? {
-                stats: computeStats(logsRef.current, elapsedMs),
+                stats: computeStats(logsRef.current, elapsedMs, reactionMs),
                 topMissKeys: topMissedKeys(logsRef.current),
                 race,
               }
@@ -428,7 +435,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
       <p className={styles.status} aria-live="polite">
         {statusMessage(view, race, m)}
       </p>
-      {view.result !== null ? <ResultPanel result={view.result} m={m} /> : null}
+      {view.result !== null ? <ResultPanel result={view.result} m={m} growth={growth} storageFailed={storageFailed} /> : null}
       {view.finished ? (
         <div className={buttonStyles.row}>
           <button type="button" className={buttonStyles.button} onClick={onRetry}>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getMessages } from "./messages";
 import { fromEventTime } from "./raceClock";
 import { raceResult } from "./raceResult";
-import { buildRaceSummary, buildResultRows } from "./resultView";
+import { buildGrowthRow, buildRaceSummary, buildResultRows } from "./resultView";
 import type { SessionStats } from "./stats";
 
 const m = getMessages("ja");
@@ -13,33 +13,61 @@ function rowsText(stats: SessionStats): string[] {
 }
 
 describe("buildResultRows", () => {
-  it("タイム・WPM・正確率・ミス数を、小数1桁と単位つきで並べる", () => {
+  it("タイム・反応・WPM・正確率・ミス数を、小数1桁と単位つきで並べる", () => {
     const stats: SessionStats = {
       elapsedMs: 12_345,
+      reactionMs: 437,
       totalKeys: 40,
       correctKeys: 38,
       missKeys: 2,
       accuracy: 0.95,
       wpm: 36.937,
     };
-    expect(rowsText(stats)).toEqual(["タイム: 12.3 秒", "WPM: 36.9", "正確率: 95.0%", "ミス数: 2 回"]);
+    expect(rowsText(stats)).toEqual([
+      "タイム: 12.3 秒",
+      "反応: 0.4 秒",
+      "WPM: 36.9",
+      "正確率: 95.0%",
+      "ミス数: 2 回",
+    ]);
   });
 
   it("0秒のときは、WPM を「—」にする（単位も付けない）", () => {
     const stats: SessionStats = {
       elapsedMs: 0,
+      reactionMs: 0,
       totalKeys: 1,
       correctKeys: 1,
       missKeys: 0,
       accuracy: 1,
       wpm: null,
     };
-    expect(rowsText(stats)).toEqual(["タイム: 0.0 秒", "WPM: —", "正確率: 100.0%", "ミス数: 0 回"]);
+    expect(rowsText(stats)).toEqual([
+      "タイム: 0.0 秒",
+      "反応: 0.0 秒",
+      "WPM: —",
+      "正確率: 100.0%",
+      "ミス数: 0 回",
+    ]);
+  });
+
+  it("反応時間も、タイムと同じ 0.1秒単位の四捨五入（0.45秒 → 0.5）", () => {
+    const stats: SessionStats = {
+      elapsedMs: 3000,
+      reactionMs: 450,
+      totalKeys: 10,
+      correctKeys: 10,
+      missKeys: 0,
+      accuracy: 1,
+      wpm: 40,
+    };
+    expect(buildResultRows(stats, m).find((row) => row.id === "reaction")?.value).toBe("0.5 秒");
   });
 
   it("正確率が出せないときは「—」で、「—%」にはしない", () => {
     const stats: SessionStats = {
       elapsedMs: 0,
+      reactionMs: 0,
       totalKeys: 0,
       correctKeys: 0,
       missKeys: 0,
@@ -79,6 +107,7 @@ describe("buildRaceSummary", () => {
   it("結果の欄のタイムも、勝負の欄と同じ丸め方で出る", () => {
     const stats: SessionStats = {
       elapsedMs: 3450,
+      reactionMs: 400,
       totalKeys: 10,
       correctKeys: 10,
       missKeys: 0,
@@ -89,5 +118,42 @@ describe("buildRaceSummary", () => {
     const playerRow = summary(3450, 1000).rows.find((row) => row.id === "player");
     expect(timeRow?.value).toBe("3.5 秒");
     expect(playerRow?.value).toBe("3.5 秒");
+  });
+});
+
+describe("buildGrowthRow", () => {
+  function text(row: { readonly label: string; readonly value: string }): string {
+    return `${row.label}: ${row.value}`;
+  }
+
+  it("強くなったら「38 → 40 WPM（+2）」", () => {
+    const row = buildGrowthRow(
+      { before: { ready: true, wpm: 38, reactionMs: 500 }, after: { ready: true, wpm: 40, reactionMs: 500 } },
+      m,
+    );
+    expect(text(row)).toBe("成長する CPU: 38 → 40 WPM（+2）");
+  });
+
+  it("下がったら「−1」、変わらなければ「±0」", () => {
+    const before = { ready: true, wpm: 40, reactionMs: 500 } as const;
+    expect(buildGrowthRow({ before, after: { ready: true, wpm: 39, reactionMs: 500 } }, m).value).toBe(
+      "40 → 39 WPM（−1）",
+    );
+    expect(buildGrowthRow({ before, after: { ready: true, wpm: 40, reactionMs: 400 } }, m).value).toBe(
+      "40 → 40 WPM（±0）",
+    );
+  });
+
+  it("この回で初めて作れたら「40 WPM（ここから成長）」", () => {
+    const row = buildGrowthRow(
+      { before: { ready: false, remaining: 1 }, after: { ready: true, wpm: 40, reactionMs: 500 } },
+      m,
+    );
+    expect(row.value).toBe("40 WPM（ここから成長）");
+  });
+
+  it("まだ作れないときは「あと N 回」", () => {
+    const row = buildGrowthRow({ before: { ready: false, remaining: 3 }, after: { ready: false, remaining: 2 } }, m);
+    expect(row.value).toBe("あと 2 回で始まる（それまでは「ふつう」の速さ）");
   });
 });

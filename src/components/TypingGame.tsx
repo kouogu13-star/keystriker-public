@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { defaultCpuChoice, paceForChoice, sessionCpuFor, type CpuChoice } from "@/lib/cpuChoice";
-import { growingCpuFrom } from "@/lib/growingCpu";
+import { growingCpuFrom, type GrowthChange } from "@/lib/growingCpu";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { createBrowserSessionRepository, SessionStorageError } from "@/lib/localSessionRepository";
 import { getMessages } from "@/lib/messages";
@@ -33,8 +33,10 @@ export function TypingGame() {
   const [repository] = useState(createBrowserSessionRepository);
   // 保存した記録（古い順）。null は読み込み中
   const [records, setRecords] = useState<readonly SessionRecord[] | null>(null);
-  // ブラウザ内に読み書きできなかったか（シークレットウィンドウの設定など）。画面に出すのはタスク5から
-  const [, setStorageFailed] = useState(false);
+  // ブラウザ内に読み書きできなかったか（シークレットウィンドウの設定など）
+  const [storageFailed, setStorageFailed] = useState(false);
+  // いまの盤面で打ち切った回の、成長する CPU の変わり方。保存し終えたら入れ、盤面が変わるときに空にする
+  const [growth, setGrowth] = useState<GrowthChange | null>(null);
 
   /** 保存・読み込みの失敗を受け取る。保存できない失敗だけを扱い、それ以外の想定外のエラーは投げ直す */
   const handleStorageError = useCallback((error: unknown): void => {
@@ -58,8 +60,15 @@ export function TypingGame() {
   }, [repository, handleStorageError]);
 
   // 子に渡す関数を使い回す（毎回作り直すと、子の useEffect が無駄に動くことがあるため）
-  const retry = useCallback(() => dispatch({ type: "retry" }), []);
-  const next = useCallback(() => dispatch({ type: "next" }), []);
+  // 盤面を作り直すときは、前の回の「成長する CPU の変わり方」を消す（新しい結果に古い数字が出ないように）
+  const retry = useCallback(() => {
+    setGrowth(null);
+    dispatch({ type: "retry" });
+  }, []);
+  const next = useCallback(() => {
+    setGrowth(null);
+    dispatch({ type: "next" });
+  }, []);
   const changeSpeed = useCallback(() => dispatch({ type: "changeSpeed" }), []);
   const choice: CpuChoice = pickedChoice ?? defaultCpuChoice(records);
   // スタートを押したら、そのとき選ばれていたものを「自分で選んだもの」として固定する。
@@ -67,6 +76,7 @@ export function TypingGame() {
   // （Phase 1.5 の決まりを変えない。おぐこう確定 2026-10-23）
   const start = useCallback(() => {
     setPickedChoice(choice);
+    setGrowth(null);
     dispatch({ type: "start" });
   }, [choice]);
   // 成長する CPU のいまの強さ（記録を読み込み中は null）。記録を保存するたびに計算し直す
@@ -81,7 +91,7 @@ export function TypingGame() {
   const topic = state.phase === "ready" ? undefined : TOPICS[state.topicIndex];
   const topicId = topic?.id ?? null;
 
-  // 打ち切った回を保存し、保存できたら記録を読み直す
+  // 打ち切った回を保存し、保存できたら記録を読み直す。前と後の成長する CPU を比べて、結果の欄に渡す
   const saveFinishedPlay = useCallback(
     (play: FinishedPlay): void => {
       if (topicId === null) {
@@ -94,13 +104,17 @@ export function TypingGame() {
         cpu: sessionCpuFor(choice, cpuPace),
         playedAt: Date.now(),
       });
+      const before = growingCpuFrom(records ?? []);
       repository
         .save(record)
         .then(() => repository.findAll())
-        .then((saved) => setRecords(saved))
+        .then((saved) => {
+          setRecords(saved);
+          setGrowth({ before, after: growingCpuFrom(saved) });
+        })
         .catch(handleStorageError);
     },
-    [topicId, choice, cpuPace, repository, handleStorageError],
+    [topicId, choice, cpuPace, records, repository, handleStorageError],
   );
 
   if (TOPICS.length === 0) {
@@ -110,7 +124,14 @@ export function TypingGame() {
 
   if (state.phase === "ready") {
     return (
-      <StartScreen m={m} onStart={start} choice={choice} onChoiceChange={setPickedChoice} growing={growing} />
+      <StartScreen
+        m={m}
+        onStart={start}
+        choice={choice}
+        onChoiceChange={setPickedChoice}
+        growing={growing}
+        storageFailed={storageFailed}
+      />
     );
   }
 
@@ -132,6 +153,8 @@ export function TypingGame() {
       // CPU はスタート画面でしか選べない。成長する CPU の速さも、記録を保存した後（打ち切った後）にしか変わらない
       cpuPace={cpuPace}
       onFinished={saveFinishedPlay}
+      growth={growth}
+      storageFailed={storageFailed}
     />
   );
 }

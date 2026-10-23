@@ -1,10 +1,11 @@
 // 打ち切ったときの結果の欄。値の整え方は src/lib/resultView.ts に任せ、ここは並べるだけ。
 // 色は使わず、項目名・値・記号（✕）の文字で伝える（色だけに頼らない表示）。
 
+import type { GrowthChange } from "@/lib/growingCpu";
 import { describeKey, type Messages } from "@/lib/messages";
 import type { MissKeyCount } from "@/lib/missKeys";
 import type { RaceResult } from "@/lib/raceResult";
-import { buildRaceSummary, buildResultRows, type ResultRow } from "@/lib/resultView";
+import { buildGrowthRow, buildRaceSummary, buildResultRows, type ResultRow } from "@/lib/resultView";
 import type { SessionStats } from "@/lib/stats";
 import styles from "./ResultPanel.module.css";
 
@@ -20,6 +21,10 @@ export interface ResultData {
 interface ResultPanelProps {
   readonly result: ResultData;
   readonly m: Messages;
+  /** この回で成長する CPU がどう変わったか。記録を保存し終えるまでは null */
+  readonly growth: GrowthChange | null;
+  /** ブラウザ内に記録を保存できなかったか */
+  readonly storageFailed: boolean;
 }
 
 /** 項目名と値の組を並べる。dl（説明リスト）にすると、読み上げでも「項目名と値の組」として伝わる */
@@ -36,15 +41,23 @@ function Rows({ rows }: { readonly rows: readonly ResultRow[] }) {
   );
 }
 
-export function ResultPanel({ result, m }: ResultPanelProps) {
+export function ResultPanel({ result, m, growth, storageFailed }: ResultPanelProps) {
   const rows = buildResultRows(result.stats, m);
   const race = buildRaceSummary(result.race, m);
+  // 成長する CPU の行は、記録を保存できてから足す（保存できないときは、代わりに下の注意を出す）
+  const raceRows = growth === null || storageFailed ? race.rows : [...race.rows, buildGrowthRow(growth, m)];
   return (
     <section className={styles.panel} aria-label={m.resultHeading}>
       <h2 className={styles.heading}>{m.raceHeading}</h2>
       {/* 勝ち負けは、色ではなく文で伝える */}
       <p className={styles.raceMessage}>{race.message}</p>
-      <Rows rows={race.rows} />
+      <Rows rows={raceRows} />
+      {storageFailed ? (
+        // 保存できなくても遊ぶのは続けられる。色ではなく文で伝える
+        <p className={styles.notice} role="status">
+          {m.storageFailed}
+        </p>
+      ) : null}
 
       <h3 className={styles.subheading}>{m.resultHeading}</h3>
       <Rows rows={rows} />

@@ -38,6 +38,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 記録を保存できないときの注意。文で伝え、小さめにして結果の邪魔をしない */
+.notice {
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
 .subheading {
   margin-top: 1rem;
   margin-bottom: 0.4rem;

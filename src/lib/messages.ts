@@ -40,6 +40,14 @@ export interface Messages {
   readonly racePlayerLabel: string;
   readonly raceCpuLabel: string;
   readonly raceGapLabel: string;
+  /** 勝負の欄の、成長する CPU の行の項目名 */
+  readonly raceGrowthLabel: string;
+  /** 成長する CPU の速さの変わり方。value は「+2」「−1」「±0」 */
+  readonly growthChange: (value: string) => string;
+  /** この回で、成長する CPU が初めて作れたとき。value は WPM の数 */
+  readonly growthStarted: (value: string) => string;
+  /** ブラウザ内に記録を保存できない・読み込めないとき */
+  readonly storageFailed: string;
   /** 勝ったとき。gap は差の秒数（「0.7」など） */
   readonly raceWin: (gap: string) => string;
   /** 同着のとき */
@@ -58,6 +66,7 @@ export interface Messages {
   readonly resultHeading: string;
   /** 結果の項目名 */
   readonly resultTimeLabel: string;
+  readonly resultReactionLabel: string;
   readonly resultWpmLabel: string;
   readonly resultAccuracyLabel: string;
   readonly resultMissLabel: string;
@@ -122,6 +131,10 @@ const ja: Messages = {
   racePlayerLabel: "あなた",
   raceCpuLabel: "CPU",
   raceGapLabel: "差",
+  raceGrowthLabel: "成長する CPU",
+  growthChange: (value) => `（${value}）`,
+  growthStarted: (value) => `${value} WPM（ここから成長）`,
+  storageFailed: "記録を保存できない（ブラウザの設定のため）。遊ぶのは続けられるよ",
   raceWin: (gap) => `勝ち！ CPU より ${gap} 秒速かった`,
   raceDraw: "同着！ いい勝負",
   raceLoseClose: (gap) => `惜しい！ あと ${gap} 秒。もう一度で追いつこう`,
@@ -131,6 +144,7 @@ const ja: Messages = {
   imeHint: "日本語入力（IME）がオンだと反応しない。半角英数にしてから打ってね。",
   resultHeading: "結果",
   resultTimeLabel: "タイム",
+  resultReactionLabel: "反応",
   resultWpmLabel: "WPM",
   resultAccuracyLabel: "正確率",
   resultMissLabel: "ミス数",

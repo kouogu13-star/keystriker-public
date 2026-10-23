@@ -33,6 +33,12 @@ export type GrowingCpu =
       readonly remaining: number;
     };
 
+/** 1回遊んだ前と後の、成長する CPU の強さ（結果の欄で、変わり方を見せる） */
+export interface GrowthChange {
+  readonly before: GrowingCpu;
+  readonly after: GrowingCpu;
+}
+
 /** 成長する CPU の計算に使える記録か。打つ速さが測れて、反応時間が長すぎないもの */
 export function isUsableForGrowth(record: SessionRecord): boolean {
   const wpm = typingWpm(record);

@@ -1,13 +1,14 @@
 // 成績（SessionStats）を、画面に並べる「項目名と値」の行に直す。
 // 数の整え方（小数1桁、値が無いときの「—」）をここに集めて、単体テストで確かめる。
 
+import type { GrowthChange } from "./growingCpu";
 import type { Messages } from "./messages";
 import { formatTenths, msToTenths, type RaceResult } from "./raceResult";
 import { formatOneDecimal, type SessionStats } from "./stats";
 
 export interface ResultRow {
   /** 行の識別子（React の key に使う） */
-  readonly id: "time" | "wpm" | "accuracy" | "miss" | "player" | "cpu" | "gap";
+  readonly id: "time" | "reaction" | "wpm" | "accuracy" | "miss" | "player" | "cpu" | "gap" | "growth";
   readonly label: string;
   readonly value: string;
 }
@@ -27,6 +28,8 @@ export function buildResultRows(stats: SessionStats, m: Messages): ResultRow[] {
   const accuracy = formatOneDecimal(stats.accuracy === null ? null : stats.accuracy * 100, m.notAvailable);
   return [
     { id: "time", label: m.resultTimeLabel, value: m.seconds(seconds) },
+    // 反応時間は、タイムと同じ 0.1秒単位で出す。WPM（打つ速さ）には入っていない時間なので、別の行にする
+    { id: "reaction", label: m.resultReactionLabel, value: m.seconds(formatTenths(msToTenths(stats.reactionMs))) },
     { id: "wpm", label: m.resultWpmLabel, value: formatOneDecimal(stats.wpm, m.notAvailable) },
     { id: "accuracy", label: m.resultAccuracyLabel, value: withUnit(accuracy, m.percent, m) },
     { id: "miss", label: m.resultMissLabel, value: m.times(String(stats.missKeys)) },
@@ -56,4 +59,35 @@ export function buildRaceSummary(result: RaceResult, m: Messages): RaceSummary {
       { id: "gap", label: m.raceGapLabel, value: m.seconds(gap) },
     ],
   };
+}
+
+/** 速さの差を、符号付きの文字にする（2 → "+2"、-1 → "−1"、0 → "±0"）。マイナスは、読みやすい全角幅の記号（−）にする */
+function signedDiff(diff: number): string {
+  if (diff > 0) {
+    return `+${diff}`;
+  }
+  if (diff < 0) {
+    return `−${-diff}`;
+  }
+  return "±0";
+}
+
+/**
+ * 勝負の欄の「成長する CPU」の行。1回遊んで、成長する CPU がどう変わったかを数字で見せる。
+ * 勝ち負けの文には混ぜない（強くなった実感を、勝ち負けではなく数字で伝えるため）。
+ * - 前も後も作れている: 「38 → 40 WPM（+2）」
+ * - この回で初めて作れた: 「40 WPM（ここから成長）」
+ * - まだ作れない: 「あと 2 回で始まる（それまでは「ふつう」の速さ）」
+ */
+export function buildGrowthRow(change: GrowthChange, m: Messages): ResultRow {
+  const { before, after } = change;
+  let value: string;
+  if (!after.ready) {
+    value = m.growingRemaining(String(after.remaining));
+  } else if (!before.ready) {
+    value = m.growthStarted(String(after.wpm));
+  } else {
+    value = m.wpmValue(`${before.wpm} → ${after.wpm}`) + m.growthChange(signedDiff(after.wpm - before.wpm));
+  }
+  return { id: "growth", label: m.raceGrowthLabel, value };
 }

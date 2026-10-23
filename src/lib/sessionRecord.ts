@@ -111,14 +111,18 @@ export function parseSessionRecord(value: unknown): SessionRecord | null {
   };
 }
 
+/** 打つ速さを出すのに使う値。保存した記録（SessionRecord）は、そのまま渡せる */
+export type TypingSpeedInput = Pick<SessionRecord, "durationMs" | "reactionMs" | "correctKeys" | "firstKeyCorrect">;
+
 /**
  * 打つ速さ（WPM）。「最初に押したキーから打ち切りまで」に、正しく打ったキーの数で測る。
  * 最初に押したキーが正しかったときは、そのキーを数えない（1 を引く）。
  * 時間を測り始めた瞬間に押したキーで、それを打つまでの時間は測った時間に入っていないため（植木算と同じ）。
  * 最初のキーがミスだったときは、正しいキーは全部測り始めた後に打っているので、引かない（おぐこう確定 2026-10-23）。
- * 測れない（数えるキーが 0、時間が 0）ときは null
+ * 測れない（数えるキーが 0、時間が 0）ときは null。
+ * 結果の欄の WPM（stats.ts）も、成長する CPU の速さ（growingCpu.ts）も、この関数で出す。同じ物差しで見比べられるようにするため
  */
-export function typingWpm(record: SessionRecord): number | null {
+export function typingWpm(record: TypingSpeedInput): number | null {
   const typingMs = record.durationMs - record.reactionMs;
   const countedKeys = record.correctKeys - (record.firstKeyCorrect ? 1 : 0);
   if (!(typingMs > 0) || countedKeys <= 0) {
