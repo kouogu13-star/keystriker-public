@@ -3,12 +3,16 @@
 // ゲーム全体。画面の流れ（スタート前 / プレイ中、何問目か、同じお題の何回目か）と、CPU の速さを持ち、
 // スタート画面か盤面（TypingBoard）のどちらかを出す。
 // 流れの決まりそのものは src/lib/gameFlow.ts の純粋関数にあり、ここはそれを呼ぶだけ。
+// 打ち切った回の記録も、ここで保存する（保存の窓口 SessionRepository を通す。中身は localStorage）。
 
-import { useCallback, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { cpuPaceOf, DEFAULT_CPU_SPEED, type CpuSpeedId } from "@/lib/cpuSpeed";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
+import { createBrowserSessionRepository, SessionStorageError } from "@/lib/localSessionRepository";
 import { getMessages } from "@/lib/messages";
+import { buildSessionRecord, createSessionId, type FinishedPlay } from "@/lib/sessionRecord";
 import { TOPICS } from "@/lib/topics";
+import type { SessionRecord } from "@/types/typing";
 import { StartScreen } from "./StartScreen";
 import { TypingBoard } from "./TypingBoard";
 
@@ -23,6 +27,34 @@ export function TypingGame() {
   // CPU の速さ。ここ（スタート画面と盤面の親）で持つので、「速さを変える」で戻っても、選んだ速さを覚えている
   const [speed, setSpeed] = useState<CpuSpeedId>(DEFAULT_CPU_SPEED);
 
+  // 保存の窓口は1回だけ作る。作るときにはまだ localStorage に触らない（サーバーで画面を作るときにも動くように）
+  const [repository] = useState(createBrowserSessionRepository);
+  // 保存した記録（古い順）。null は読み込み中。画面で使うのはタスク4から（成長する CPU）
+  const [, setRecords] = useState<readonly SessionRecord[] | null>(null);
+  // ブラウザ内に読み書きできなかったか（シークレットウィンドウの設定など）。画面に出すのはタスク5から
+  const [, setStorageFailed] = useState(false);
+
+  /** 保存・読み込みの失敗を受け取る。保存できない失敗だけを扱い、それ以外の想定外のエラーは投げ直す */
+  const handleStorageError = useCallback((error: unknown): void => {
+    if (error instanceof SessionStorageError) {
+      setStorageFailed(true);
+      return;
+    }
+    throw error;
+  }, []);
+
+  // 画面が出た後に、記録を読み込む（localStorage はブラウザでしか使えないため）
+  useEffect(() => {
+    repository
+      .findAll()
+      .then((loaded) => setRecords(loaded))
+      .catch((error: unknown) => {
+        // 読めないときは、記録0件として遊べるようにする
+        setRecords([]);
+        handleStorageError(error);
+      });
+  }, [repository, handleStorageError]);
+
   // 子に渡す関数を使い回す（毎回作り直すと、子の useEffect が無駄に動くことがあるため）
   const start = useCallback(() => dispatch({ type: "start" }), []);
   const retry = useCallback(() => dispatch({ type: "retry" }), []);
@@ -30,6 +62,31 @@ export function TypingGame() {
   const changeSpeed = useCallback(() => dispatch({ type: "changeSpeed" }), []);
   // CPU の動き方も使い回す。毎回新しいオブジェクトを渡すと、盤面の CPU のタイマーが描き直しのたびにやり直しになるため
   const cpuPace = useMemo(() => cpuPaceOf(speed), [speed]);
+
+  const topic = state.phase === "ready" ? undefined : TOPICS[state.topicIndex];
+  const topicId = topic?.id ?? null;
+
+  // 打ち切った回を保存し、保存できたら記録を読み直す
+  const saveFinishedPlay = useCallback(
+    (play: FinishedPlay): void => {
+      if (topicId === null) {
+        return;
+      }
+      const record = buildSessionRecord(play, {
+        id: createSessionId(),
+        language: "ja",
+        topicId,
+        cpu: { kind: "fixed", speed, wpm: cpuPace.wpm, reactionMs: cpuPace.reactionMs },
+        playedAt: Date.now(),
+      });
+      repository
+        .save(record)
+        .then(() => repository.findAll())
+        .then((saved) => setRecords(saved))
+        .catch(handleStorageError);
+    },
+    [topicId, speed, cpuPace, repository, handleStorageError],
+  );
 
   if (TOPICS.length === 0) {
     // お題が0個のとき（データの作り間違い）。何も打てないことを伝える
@@ -40,7 +97,6 @@ export function TypingGame() {
     return <StartScreen m={m} onStart={start} speed={speed} onSpeedChange={setSpeed} />;
   }
 
-  const topic = TOPICS[state.topicIndex];
   if (topic === undefined) {
     // gameFlow が範囲内の番号しか返さないので、ここには来ない想定。来たらお題が無い扱いにする
     return <p role="alert">{m.noTopics}</p>;
@@ -58,6 +114,7 @@ export function TypingGame() {
       onChangeSpeed={changeSpeed}
       // 速さはスタート画面でしか変えられないので、盤面の途中で変わることはない
       cpuPace={cpuPace}
+      onFinished={saveFinishedPlay}
     />
   );
 }

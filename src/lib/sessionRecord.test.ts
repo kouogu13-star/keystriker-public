@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { SessionRecord } from "@/types/typing";
+import type { KeystrokeLog, SessionRecord } from "@/types/typing";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
-import { parseSessionRecord, typingWpm } from "./sessionRecord";
+import { buildSessionRecord, createSessionId, parseSessionRecord, typingWpm } from "./sessionRecord";
 
 const BASE: SessionRecord = {
   version: 1,
@@ -94,5 +94,53 @@ describe("parseSessionRecord", () => {
   it("ミスの形がおかしいと null", () => {
     expect(parseSessionRecord({ ...BASE, misses: "a" })).toBeNull();
     expect(parseSessionRecord({ ...BASE, misses: [{ expected: "a" }] })).toBeNull();
+  });
+});
+
+describe("buildSessionRecord", () => {
+  function log(expectedKey: string, pressedKey: string): KeystrokeLog {
+    return { expectedKey, pressedKey, isCorrect: expectedKey === pressedKey, intervalMs: null, timestamp: 0 };
+  }
+
+  const CONTEXT = {
+    id: "id-9",
+    language: "ja",
+    topicId: "it-04",
+    cpu: { kind: "fixed", speed: "fast", wpm: 70, reactionMs: 400 },
+    playedAt: 1_760_000_000_000,
+  } as const;
+
+  it("打鍵ログから、正しいキー数・ミス・最初のキーの正誤を数える", () => {
+    const logs = [log("k", "k"), log("u", "i"), log("u", "u")];
+    const built = buildSessionRecord({ durationMs: 1800, reactionMs: 450, logs }, CONTEXT);
+    expect(built).toEqual({
+      version: 1,
+      id: "id-9",
+      language: "ja",
+      topicId: "it-04",
+      cpu: { kind: "fixed", speed: "fast", wpm: 70, reactionMs: 400 },
+      playedAt: 1_760_000_000_000,
+      durationMs: 1800,
+      reactionMs: 450,
+      firstKeyCorrect: true,
+      correctKeys: 2,
+      misses: [{ expected: "u", pressed: "i" }],
+    });
+  });
+
+  it("最初のキーがミスなら firstKeyCorrect は false", () => {
+    const logs = [log("k", "j"), log("k", "k")];
+    expect(buildSessionRecord({ durationMs: 1000, reactionMs: 300, logs }, CONTEXT).firstKeyCorrect).toBe(false);
+  });
+
+  it("作った記録は、形の確認をそのまま通る（保存して読み直せる）", () => {
+    const built = buildSessionRecord({ durationMs: 1000, reactionMs: 300, logs: [log("a", "a")] }, CONTEXT);
+    expect(parseSessionRecord(JSON.parse(JSON.stringify(built)))).toEqual(built);
+  });
+});
+
+describe("createSessionId", () => {
+  it("毎回ちがう文字を返す", () => {
+    expect(createSessionId()).not.toBe(createSessionId());
   });
 });

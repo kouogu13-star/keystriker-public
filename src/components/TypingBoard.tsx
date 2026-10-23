@@ -15,7 +15,7 @@ import { createKeystrokeLog, shouldJudgeKey } from "@/lib/keystrokeLog";
 import { describeKey, getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, cpuMarker, type ReadingCell } from "@/lib/readingView";
 import { topMissedKeys } from "@/lib/missKeys";
-import { elapsedMsBetween, fromEventTime, perfNow } from "@/lib/raceClock";
+import { elapsedMsBetween, fromEventTime, perfNow, type PerfMs } from "@/lib/raceClock";
 import {
   advanceRace,
   canType,
@@ -29,6 +29,7 @@ import {
   type CountdownDisplay,
   type RaceState,
 } from "@/lib/raceFlow";
+import type { FinishedPlay } from "@/lib/sessionRecord";
 import { computeStats } from "@/lib/stats";
 import type { Topic } from "@/lib/topics";
 import type { KeystrokeLog } from "@/types/typing";
@@ -147,9 +148,11 @@ interface TypingBoardProps {
   readonly onChangeSpeed: () => void;
   /** CPU ライバルの動き方（速さと、1キー目を押すまでの時間）。親で useMemo して、同じ値なら同じものを渡す */
   readonly cpuPace: CpuPace;
+  /** 打ち切ったときに呼ぶ（記録の保存に使う）。キーを処理している最中に1回だけ呼ぶ */
+  readonly onFinished: (play: FinishedPlay) => void;
 }
 
-export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cpuPace }: TypingBoardProps) {
+export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cpuPace, onFinished }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // 最初の1回だけ作る。再描画のたびに作り直さない
@@ -157,6 +160,8 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
   const [view, setView] = useState<BoardView | null>(session.ok ? session.view : null);
   // 打鍵ログ。1打ごとに描き直す必要はないので、state ではなく ref（描き直しのきっかけにならない入れ物）に溜める
   const logsRef = useRef<KeystrokeLog[]>([]);
+  // 最初に判定に回したキーを押した時刻（反応時間を測る）。ミスのキーでも、ここに入れる
+  const firstKeyAtRef = useRef<PerfMs | null>(null);
   // 打ち切ったときにフォーカスを当てる「次のお題」ボタン
   const nextButtonRef = useRef<HTMLButtonElement>(null);
   const finished = view?.finished ?? false;
@@ -276,6 +281,10 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
       }
       // スペースでページが下に動くのを防ぐ
       event.preventDefault();
+      // 反応時間は、カウントダウンの 0 から最初に押したキーまで。打鍵ログの Date.now ではなく、event.timeStamp で測る
+      if (firstKeyAtRef.current === null) {
+        firstKeyAtRef.current = fromEventTime(event.timeStamp);
+      }
 
       // ミスは「いま打っているかな」のもの。キーを渡す前の位置を控えておく
       const indexBeforeKey = engine.getProgress().completedKana;
@@ -313,6 +322,13 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
             finishedRace.finishAt,
             cpuFinishMs(cpuPace, session.cpuStrokes.length),
           );
+          // 記録の保存は親に任せる。最初のキーの時刻は、打ち切ったキーより前に必ず入っている
+          const firstKeyAt = firstKeyAtRef.current ?? finishedRace.finishAt;
+          onFinished({
+            durationMs: elapsedMs,
+            reactionMs: elapsedMsBetween(finishedRace.zeroAt, firstKeyAt),
+            logs: [...logsRef.current],
+          });
         }
       }
 
@@ -347,7 +363,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [session, updateRace, cpuPace]);
+  }, [session, updateRace, cpuPace, onFinished]);
 
   if (!session.ok || view === null) {
     return (

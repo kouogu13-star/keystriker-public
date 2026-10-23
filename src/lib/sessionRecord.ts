@@ -1,9 +1,10 @@
 // 保存した1回分の記録（SessionRecord）を読むための関数たち。
 // - parseSessionRecord: 保存場所から読んだ値が、正しい形かを1件ずつ確かめる
 // - typingWpm: 「最初に押したキーから打ち切りまで」の打つ速さ（WPM）
+// - buildSessionRecord: 打ち切ったときの値と打鍵ログから、保存する1回分を作る
 // 画面に依存しない純粋な関数にして、単体テストで確かめる。
 
-import type { Language, SessionCpu, SessionMiss, SessionRecord } from "@/types/typing";
+import type { KeystrokeLog, Language, SessionCpu, SessionMiss, SessionRecord } from "@/types/typing";
 import { CPU_SPEEDS, type CpuSpeedId } from "./cpuSpeed";
 
 /** 1単語を5打と数える（stats.ts・cpuRival.ts と同じ物差し） */
@@ -126,4 +127,57 @@ export function typingWpm(record: SessionRecord): number | null {
   // ÷5 ÷(ミリ秒/60,000) と何回も割ると小数の誤差がたまり、52.5 が 52.4999… になって丸めがずれる。
   // 先に掛けてから、最後に1回だけ割る
   return (countedKeys * MS_PER_MINUTE) / (KEYS_PER_WORD * typingMs);
+}
+
+/** 打ち切ったときに、盤面が渡す値（時間は performance.now の時計で測ったミリ秒） */
+export interface FinishedPlay {
+  /** カウントダウンの 0 から打ち切りまで */
+  readonly durationMs: number;
+  /** カウントダウンの 0 から、最初に押したキーまで */
+  readonly reactionMs: number;
+  /** その回の打鍵ログ（判定に回したキーだけ。カウントダウン中のキーは入っていない） */
+  readonly logs: readonly KeystrokeLog[];
+}
+
+/** 記録に添える、盤面の外で決まる値 */
+export interface SessionContext {
+  readonly id: string;
+  readonly language: Language;
+  readonly topicId: string;
+  readonly cpu: SessionCpu;
+  /** いつ打ったか（Date.now、打ち切った時刻） */
+  readonly playedAt: number;
+}
+
+/** 打ち切ったときの値と打鍵ログから、保存する1回分を作る */
+export function buildSessionRecord(play: FinishedPlay, context: SessionContext): SessionRecord {
+  const misses: SessionMiss[] = play.logs
+    .filter((log) => !log.isCorrect)
+    .map((log) => ({ expected: log.expectedKey, pressed: log.pressedKey }));
+  return {
+    version: 1,
+    id: context.id,
+    language: context.language,
+    topicId: context.topicId,
+    cpu: context.cpu,
+    playedAt: context.playedAt,
+    durationMs: play.durationMs,
+    reactionMs: play.reactionMs,
+    // 打ち切っているので、ログは必ず1件以上ある。万一空なら「正しくなかった」扱いにして、1 を引かない
+    firstKeyCorrect: play.logs[0]?.isCorrect ?? false,
+    correctKeys: play.logs.length - misses.length,
+    misses,
+  };
+}
+
+/**
+ * 記録の id を作る。ふつうはブラウザの crypto.randomUUID（重ならない番号）を使う。
+ * これは https か localhost でしか使えないので、無いとき（LAN 内の別の PC から開いたときなど）は、
+ * 時刻と乱数から作る（この用途なら重なる心配はほぼない）
+ */
+export function createSessionId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
