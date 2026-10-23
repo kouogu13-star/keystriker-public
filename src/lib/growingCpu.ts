@@ -1,0 +1,88 @@
+// 成長する CPU の強さを、保存した記録から決める（おぐこう確定 2026-10-21・2026-10-23）。
+// - 最近5回の「反応時間」の中央値の時刻に1キー目を押し、最近5回の「打つ速さ（WPM）」の中央値で進む
+// - どの速さで遊んだ回も入れる。自分の速さは、相手の CPU の速さとは関係ないため
+// - 使える記録が3回より少ないうちは、まだ成長する CPU を作らない（呼ぶ側が「ふつう」で走らせる）
+// - WPM は整数、反応時間は 0.1秒単位に丸める。画面に出す値と、実際に走る値を同じにするため
+// 画面に依存しない純粋な関数にして、単体テストで確かめる。
+
+import type { SessionRecord } from "@/types/typing";
+import { msToTenths } from "./raceResult";
+import { typingWpm } from "./sessionRecord";
+
+/** 何回分の記録から決めるか */
+export const GROWING_RECENT_COUNT = 5;
+/** 成長する CPU を作るのに要る、使える記録の数 */
+export const GROWING_MIN_RECORDS = 3;
+/**
+ * 反応時間がこれ（ミリ秒）を超えた記録は、保存はするが計算には使わない。
+ * 競走中にタブを離れた回などで、CPU が極端に遅くなるのを防ぐため（おぐこう確定 2026-10-23）
+ */
+export const GROWING_MAX_REACTION_MS = 3000;
+
+export type GrowingCpu =
+  | {
+      readonly ready: true;
+      /** 打つ速さ（整数の WPM） */
+      readonly wpm: number;
+      /** 0 から1キー目を押すまでのミリ秒（0.1秒単位に丸めた値。400 など） */
+      readonly reactionMs: number;
+    }
+  | {
+      readonly ready: false;
+      /** あと何回遊べば作れるか */
+      readonly remaining: number;
+    };
+
+/** 成長する CPU の計算に使える記録か。打つ速さが測れて、反応時間が長すぎないもの */
+export function isUsableForGrowth(record: SessionRecord): boolean {
+  const wpm = typingWpm(record);
+  return wpm !== null && record.reactionMs <= GROWING_MAX_REACTION_MS;
+}
+
+/** 中央値。数が偶数なら、まん中の2つの平均。空なら null */
+export function median(values: readonly number[]): number | null {
+  if (values.length === 0) {
+    return null;
+  }
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  const upper = sorted[middle];
+  const lower = sorted[sorted.length % 2 === 0 ? middle - 1 : middle];
+  if (upper === undefined || lower === undefined) {
+    return null;
+  }
+  return (lower + upper) / 2;
+}
+
+/**
+ * 記録から、成長する CPU の強さを決める。
+ * @param records 保存した記録。古い順（後ろほど新しい）に並んでいること（SessionRepository の findAll の順）
+ */
+export function growingCpuFrom(records: readonly SessionRecord[]): GrowingCpu {
+  // 使える記録だけを残してから、新しい方の5回を取る。
+  // 先に5回を取ってから外すと、外れた分だけ回数が足りなくなるため
+  const usable = records.filter(isUsableForGrowth);
+  if (usable.length < GROWING_MIN_RECORDS) {
+    return { ready: false, remaining: GROWING_MIN_RECORDS - usable.length };
+  }
+  const recent = usable.slice(-GROWING_RECENT_COUNT);
+  const wpms: number[] = [];
+  for (const record of recent) {
+    const wpm = typingWpm(record);
+    if (wpm !== null) {
+      wpms.push(wpm);
+    }
+  }
+  const wpmMedian = median(wpms);
+  const reactionMedian = median(recent.map((record) => record.reactionMs));
+  if (wpmMedian === null || reactionMedian === null) {
+    // isUsableForGrowth で WPM が測れるものだけを残しているので、ここには来ない想定
+    return { ready: false, remaining: GROWING_MIN_RECORDS };
+  }
+  return {
+    ready: true,
+    // 0 WPM の CPU は走れないので、どんなに遅くても 1 にする
+    wpm: Math.max(1, Math.round(wpmMedian)),
+    reactionMs: msToTenths(reactionMedian) * 100,
+  };
+}

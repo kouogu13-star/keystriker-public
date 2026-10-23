@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import type { SessionRecord } from "@/types/typing";
+// テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
+import { parseSessionRecord, typingWpm } from "./sessionRecord";
+
+const BASE: SessionRecord = {
+  version: 1,
+  id: "id-1",
+  language: "ja",
+  topicId: "it-01",
+  cpu: { kind: "fixed", speed: "normal", wpm: 45, reactionMs: 400 },
+  playedAt: 1_760_000_000_000,
+  durationMs: 3000,
+  reactionMs: 500,
+  firstKeyCorrect: true,
+  correctKeys: 13,
+  misses: [{ expected: "a", pressed: "s" }],
+};
+
+describe("typingWpm", () => {
+  // 打っていた時間 = durationMs − reactionMs。60,000ミリ秒 = 1分、5キー = 1単語
+
+  it("最初のキーが正しければ 1 を引く（5キーを 1秒で → 4キー分 → 48 WPM）", () => {
+    const record: SessionRecord = { ...BASE, reactionMs: 0, durationMs: 1000, correctKeys: 5, firstKeyCorrect: true };
+    expect(typingWpm(record)).toBeCloseTo(48, 10);
+  });
+
+  it("最初のキーがミスなら引かない（正しい5キーは全部測り始めた後 → 60 WPM）", () => {
+    const record: SessionRecord = { ...BASE, reactionMs: 0, durationMs: 1000, correctKeys: 5, firstKeyCorrect: false };
+    expect(typingWpm(record)).toBeCloseTo(60, 10);
+  });
+
+  it("反応時間は打っていた時間に入れない（0.4秒 + 1秒 でも 1秒で測る）", () => {
+    const record: SessionRecord = { ...BASE, reactionMs: 400, durationMs: 1400, correctKeys: 5, firstKeyCorrect: true };
+    expect(typingWpm(record)).toBeCloseTo(48, 10);
+  });
+
+  it("数えるキーが 0（正しいキーが最初の1つだけ）なら null", () => {
+    expect(typingWpm({ ...BASE, correctKeys: 1, firstKeyCorrect: true })).toBeNull();
+  });
+
+  it("打っていた時間が 0 なら null（0 で割らない）", () => {
+    expect(typingWpm({ ...BASE, reactionMs: 3000, durationMs: 3000 })).toBeNull();
+  });
+});
+
+describe("parseSessionRecord", () => {
+  it("正しい形なら、そのまま読める（JSON にして戻しても同じ）", () => {
+    expect(parseSessionRecord(JSON.parse(JSON.stringify(BASE)))).toEqual(BASE);
+  });
+
+  it("成長する CPU の記録も読める", () => {
+    const record: SessionRecord = { ...BASE, cpu: { kind: "growing", wpm: 38, reactionMs: 500 } };
+    expect(parseSessionRecord(record)).toEqual(record);
+  });
+
+  it("オブジェクトでないものは null", () => {
+    expect(parseSessionRecord(null)).toBeNull();
+    expect(parseSessionRecord("text")).toBeNull();
+    expect(parseSessionRecord([BASE])).toBeNull();
+  });
+
+  it("版が違うと null", () => {
+    expect(parseSessionRecord({ ...BASE, version: 2 })).toBeNull();
+  });
+
+  it("項目が足りない・型が違うと null", () => {
+    const withoutTopic: Record<string, unknown> = { ...BASE };
+    delete withoutTopic.topicId;
+    expect(parseSessionRecord(withoutTopic)).toBeNull();
+    expect(parseSessionRecord({ ...BASE, durationMs: "3000" })).toBeNull();
+    expect(parseSessionRecord({ ...BASE, firstKeyCorrect: 1 })).toBeNull();
+    expect(parseSessionRecord({ ...BASE, language: "fr" })).toBeNull();
+  });
+
+  it("マイナス・数でない時間、小数のキー数は null", () => {
+    expect(parseSessionRecord({ ...BASE, reactionMs: -1 })).toBeNull();
+    expect(parseSessionRecord({ ...BASE, durationMs: Number.NaN })).toBeNull();
+    expect(parseSessionRecord({ ...BASE, correctKeys: 2.5 })).toBeNull();
+  });
+
+  it("最初のキーが、打ち切りより後なのは null", () => {
+    expect(parseSessionRecord({ ...BASE, reactionMs: 3001, durationMs: 3000 })).toBeNull();
+  });
+
+  it("CPU の形がおかしいと null（知らない種類、知らない速さ、速さ 0）", () => {
+    expect(parseSessionRecord({ ...BASE, cpu: { kind: "boss", wpm: 45, reactionMs: 400 } })).toBeNull();
+    expect(
+      parseSessionRecord({ ...BASE, cpu: { kind: "fixed", speed: "turbo", wpm: 45, reactionMs: 400 } }),
+    ).toBeNull();
+    expect(parseSessionRecord({ ...BASE, cpu: { kind: "growing", wpm: 0, reactionMs: 400 } })).toBeNull();
+  });
+
+  it("ミスの形がおかしいと null", () => {
+    expect(parseSessionRecord({ ...BASE, misses: "a" })).toBeNull();
+    expect(parseSessionRecord({ ...BASE, misses: [{ expected: "a" }] })).toBeNull();
+  });
+});

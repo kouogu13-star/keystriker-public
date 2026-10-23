@@ -1,6 +1,8 @@
 // 言語に依存しない「共通の型」を置く場所。
 // ここが固まっていれば、日本語・英語のエンジンも、保存・分析も、同じ形のデータでつながる。
 
+import type { CpuSpeedId } from "@/lib/cpuSpeed";
+
 /** 対応言語。増やすときは、ここに足すだけ。 */
 export type Language = "ja" | "en";
 
@@ -18,17 +20,59 @@ export interface KeystrokeLog {
   readonly timestamp: number;
 }
 
-/** 1回のプレイ結果 */
+/** そのとき競走した CPU。固定の3段階か、成長する CPU か */
+export type SessionCpu =
+  | {
+      readonly kind: "fixed";
+      readonly speed: CpuSpeedId;
+      /** 打つ速さ（WPM） */
+      readonly wpm: number;
+      /** 0 から1キー目を押すまでのミリ秒 */
+      readonly reactionMs: number;
+    }
+  | {
+      readonly kind: "growing";
+      readonly wpm: number;
+      readonly reactionMs: number;
+    };
+
+/** ミスした1打。押すべきだったキーと、実際に押したキー */
+export interface SessionMiss {
+  readonly expected: string;
+  readonly pressed: string;
+}
+
+/**
+ * 1回のプレイ結果（保存する形）。
+ * 時刻は2つの時計を分けて持つ（おぐこう確定 2026-10-21）。
+ * - いつ打ったか（playedAt）は Date.now
+ * - 何秒かかったか（durationMs・reactionMs）は performance.now の時計で測ったミリ秒
+ * 測ったままの値を保存し、丸めるのは使うときだけ。打つ速さの WPM などは、ここから計算で出す
+ */
 export interface SessionRecord {
+  /** データの形の版。形を変えるときに、古い記録を見分けるため */
+  readonly version: 1;
   readonly id: string;
   readonly language: Language;
-  readonly startedAt: number;
-  readonly logs: readonly KeystrokeLog[];
+  /** お題の id（topics.ts） */
+  readonly topicId: string;
+  readonly cpu: SessionCpu;
+  /** いつ打ったか（Date.now、打ち切った時刻） */
+  readonly playedAt: number;
+  /** カウントダウンの 0 から打ち切りまでのミリ秒。画面に出すタイム */
+  readonly durationMs: number;
+  /** カウントダウンの 0 から、最初に押したキーまでのミリ秒（反応時間）。ミスのキーでも数える */
+  readonly reactionMs: number;
+  /** 最初に押したキーが正しかったか。打つ速さの WPM で「1 を引くか」を決めるのに使う */
+  readonly firstKeyCorrect: boolean;
+  /** 正しく打ったキーの数 */
+  readonly correctKeys: number;
+  readonly misses: readonly SessionMiss[];
 }
 
 /**
  * 保存の窓口。
- * 最初はブラウザ内（IndexedDB）に保存し、後でDBに差し替えても、使う側のコードを変えずに済む。
+ * いまはブラウザ内（localStorage）に保存する。後でDBに差し替えても、使う側のコードを変えずに済む。
  */
 export interface SessionRepository {
   save(session: SessionRecord): Promise<void>;
