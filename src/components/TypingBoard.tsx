@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { basicStrokeProgress } from "@/engines/japanese/basicStrokes";
 import { JapaneseEngine } from "@/engines/japanese/japaneseEngine";
-import { cpuFinishMs, cpuKanaAt, cpuNextChangeMs } from "@/lib/cpuRival";
+import { cpuFinishMs, cpuKanaAt, cpuNextChangeMs, type CpuPace } from "@/lib/cpuRival";
 import { raceResult, type RaceResult } from "@/lib/raceResult";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
 import { createKeystrokeLog, shouldJudgeKey } from "@/lib/keystrokeLog";
@@ -145,11 +145,11 @@ interface TypingBoardProps {
   readonly onNext: () => void;
   /** 「速さを変える」ボタンが押されたときに呼ぶ（スタート画面に戻る） */
   readonly onChangeSpeed: () => void;
-  /** CPU ライバルの速さ（WPM） */
-  readonly cpuWpm: number;
+  /** CPU ライバルの動き方（速さと、1キー目を押すまでの時間）。親で useMemo して、同じ値なら同じものを渡す */
+  readonly cpuPace: CpuPace;
 }
 
-export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cpuWpm }: TypingBoardProps) {
+export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cpuPace }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // 最初の1回だけ作る。再描画のたびに作り直さない
@@ -217,8 +217,8 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
     let timerId: ReturnType<typeof setTimeout> | undefined;
     const tick = (): void => {
       const elapsedMs = elapsedMsBetween(racingZeroAt, perfNow());
-      setCpuKana(cpuKanaAt(elapsedMs, cpuWpm, cpuStrokes));
-      const wait = cpuNextChangeMs(elapsedMs, cpuWpm, cpuStrokes);
+      setCpuKana(cpuKanaAt(elapsedMs, cpuPace, cpuStrokes));
+      const wait = cpuNextChangeMs(elapsedMs, cpuPace, cpuStrokes);
       if (wait !== null) {
         timerId = setTimeout(tick, wait);
       }
@@ -227,7 +227,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
     return () => {
       clearTimeout(timerId);
     };
-  }, [racingZeroAt, cpuStrokes, cpuWpm]);
+  }, [racingZeroAt, cpuStrokes, cpuPace]);
 
   // タブを裏に回したとき。カウントダウン中なら止めて、表に戻ったら 3 からやり直す（競走中は止めない）
   useEffect(() => {
@@ -304,14 +304,14 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
         updateRace(finishedRace);
         elapsedMs = raceElapsedMs(finishedRace) ?? 0;
         // CPU のカーソルを、自分がゴールした瞬間の位置にそろえる（タイマーが少し遅れていても、ずれを残さない）
-        setCpuKana(cpuKanaAt(elapsedMs, cpuWpm, session.cpuStrokes));
+        setCpuKana(cpuKanaAt(elapsedMs, cpuPace, session.cpuStrokes));
         // 勝ち負けも、同じ時計（0 の時刻と event.timeStamp）から決める。
         // 打てるのは競走中だけなので、ここでは必ず finished になっている
         if (finishedRace.phase === "finished") {
           race = raceResult(
             finishedRace.zeroAt,
             finishedRace.finishAt,
-            cpuFinishMs(cpuWpm, session.cpuStrokes.length),
+            cpuFinishMs(cpuPace, session.cpuStrokes.length),
           );
         }
       }
@@ -347,7 +347,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [session, updateRace, cpuWpm]);
+  }, [session, updateRace, cpuPace]);
 
   if (!session.ok || view === null) {
     return (

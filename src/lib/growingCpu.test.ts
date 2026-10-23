@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SessionRecord } from "@/types/typing";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
+import { cpuFinishMs } from "./cpuRival";
 import {
   GROWING_MAX_REACTION_MS,
   GROWING_MIN_RECORDS,
@@ -134,14 +135,6 @@ describe("狙いの証明: お題の長さが違っても、成長する CPU は
   const LONG = 14;
 
   /**
-   * CPU のタイム。成長する CPU は「反応時間に1キー目を押し、その後は1キー 60,000 ÷ (WPM × 5) ミリ秒ずつ」で進む。
-   * タスク2 で cpuRival.ts の関数をこの形にそろえたら、そちらを呼ぶように置き換える
-   */
-  function cpuFinishMs(keys: number, wpm: number, reactionMs: number): number {
-    return reactionMs + (keys - 1) * (60_000 / (wpm * 5));
-  }
-
-  /**
    * 許してよい差（ミリ秒）の上限。丸めで生まれる誤差だけを、CPU 側の値から計算する。
    * - 反応時間: 0.1秒単位に四捨五入するので、ずれは最大 50ミリ秒
    * - 打つ速さ: 整数に四捨五入するので、本当の WPM（W）と丸めた WPM（W'）の差は最大 0.5。
@@ -167,7 +160,8 @@ describe("狙いの証明: お題の長さが違っても、成長する CPU は
       throw new Error("成長する CPU が作れていない");
     }
     const playerMs = steadyPlay(keys, PLAYER_WPM, PLAYER_REACTION_MS).durationMs;
-    const cpuMs = cpuFinishMs(keys, cpu.wpm, cpu.reactionMs);
+    // 画面で CPU を走らせるのと同じ関数（cpuRival.ts）でタイムを出す
+    const cpuMs = cpuFinishMs({ wpm: cpu.wpm, reactionMs: cpu.reactionMs }, keys);
     expect(Math.abs(cpuMs - playerMs)).toBeLessThanOrEqual(allowedGapMs(keys, cpu.wpm));
   });
 

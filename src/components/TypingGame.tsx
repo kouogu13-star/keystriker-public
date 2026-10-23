@@ -4,8 +4,8 @@
 // スタート画面か盤面（TypingBoard）のどちらかを出す。
 // 流れの決まりそのものは src/lib/gameFlow.ts の純粋関数にあり、ここはそれを呼ぶだけ。
 
-import { useCallback, useReducer, useState } from "react";
-import { cpuWpmOf, DEFAULT_CPU_SPEED, type CpuSpeedId } from "@/lib/cpuSpeed";
+import { useCallback, useMemo, useReducer, useState } from "react";
+import { cpuPaceOf, DEFAULT_CPU_SPEED, type CpuSpeedId } from "@/lib/cpuSpeed";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { getMessages } from "@/lib/messages";
 import { TOPICS } from "@/lib/topics";
@@ -28,6 +28,8 @@ export function TypingGame() {
   const retry = useCallback(() => dispatch({ type: "retry" }), []);
   const next = useCallback(() => dispatch({ type: "next" }), []);
   const changeSpeed = useCallback(() => dispatch({ type: "changeSpeed" }), []);
+  // CPU の動き方も使い回す。毎回新しいオブジェクトを渡すと、盤面の CPU のタイマーが描き直しのたびにやり直しになるため
+  const cpuPace = useMemo(() => cpuPaceOf(speed), [speed]);
 
   if (TOPICS.length === 0) {
     // お題が0個のとき（データの作り間違い）。何も打てないことを伝える
@@ -55,7 +57,7 @@ export function TypingGame() {
       onNext={next}
       onChangeSpeed={changeSpeed}
       // 速さはスタート画面でしか変えられないので、盤面の途中で変わることはない
-      cpuWpm={cpuWpmOf(speed)}
+      cpuPace={cpuPace}
     />
   );
 }
