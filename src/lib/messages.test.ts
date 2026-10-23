@@ -43,3 +43,11 @@ describe("cpuSpeedName", () => {
     expect(cpuSpeedName("fast", m)).toBe("はやい");
   });
 });
+
+describe("成長する CPU の文言", () => {
+  it("いまの速さと、あと何回で始まるか", () => {
+    const m = getMessages("ja");
+    expect(m.growingNow("38")).toBe("いま 38 WPM");
+    expect(m.growingRemaining("2")).toBe("あと 2 回で始まる（それまでは「ふつう」の速さ）");
+  });
+});

@@ -52,6 +52,13 @@
   outline-offset: 3px;
 }
 
+/* 成長する CPU。横の文が長いので、1行まるごと使って、3段階の下に置く */
+.growing {
+  flex-basis: 100%;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
 .speedName {
   font-weight: 700;
 }

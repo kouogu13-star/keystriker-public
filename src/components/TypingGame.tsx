@@ -6,7 +6,8 @@
 // 打ち切った回の記録も、ここで保存する（保存の窓口 SessionRepository を通す。中身は localStorage）。
 
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
-import { cpuPaceOf, DEFAULT_CPU_SPEED, type CpuSpeedId } from "@/lib/cpuSpeed";
+import { defaultCpuChoice, paceForChoice, sessionCpuFor, type CpuChoice } from "@/lib/cpuChoice";
+import { growingCpuFrom } from "@/lib/growingCpu";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { createBrowserSessionRepository, SessionStorageError } from "@/lib/localSessionRepository";
 import { getMessages } from "@/lib/messages";
@@ -24,13 +25,14 @@ function reducer(state: GameState, action: GameAction): GameState {
 export function TypingGame() {
   const m = getMessages();
   const [state, dispatch] = useReducer(reducer, INITIAL_GAME_STATE);
-  // CPU の速さ。ここ（スタート画面と盤面の親）で持つので、「速さを変える」で戻っても、選んだ速さを覚えている
-  const [speed, setSpeed] = useState<CpuSpeedId>(DEFAULT_CPU_SPEED);
+  // 選んだ CPU。ここ（スタート画面と盤面の親）で持つので、「速さを変える」で戻っても、選んだものを覚えている。
+  // null は「まだ自分で選んでいない」。そのあいだは、記録の数から決めたもの（defaultCpuChoice）を選んでおく
+  const [pickedChoice, setPickedChoice] = useState<CpuChoice | null>(null);
 
   // 保存の窓口は1回だけ作る。作るときにはまだ localStorage に触らない（サーバーで画面を作るときにも動くように）
   const [repository] = useState(createBrowserSessionRepository);
-  // 保存した記録（古い順）。null は読み込み中。画面で使うのはタスク4から（成長する CPU）
-  const [, setRecords] = useState<readonly SessionRecord[] | null>(null);
+  // 保存した記録（古い順）。null は読み込み中
+  const [records, setRecords] = useState<readonly SessionRecord[] | null>(null);
   // ブラウザ内に読み書きできなかったか（シークレットウィンドウの設定など）。画面に出すのはタスク5から
   const [, setStorageFailed] = useState(false);
 
@@ -56,12 +58,25 @@ export function TypingGame() {
   }, [repository, handleStorageError]);
 
   // 子に渡す関数を使い回す（毎回作り直すと、子の useEffect が無駄に動くことがあるため）
-  const start = useCallback(() => dispatch({ type: "start" }), []);
   const retry = useCallback(() => dispatch({ type: "retry" }), []);
   const next = useCallback(() => dispatch({ type: "next" }), []);
   const changeSpeed = useCallback(() => dispatch({ type: "changeSpeed" }), []);
-  // CPU の動き方も使い回す。毎回新しいオブジェクトを渡すと、盤面の CPU のタイマーが描き直しのたびにやり直しになるため
-  const cpuPace = useMemo(() => cpuPaceOf(speed), [speed]);
+  const choice: CpuChoice = pickedChoice ?? defaultCpuChoice(records);
+  // スタートを押したら、そのとき選ばれていたものを「自分で選んだもの」として固定する。
+  // 記録が増えて既定の選択が「成長する CPU」に変わっても、「速さを変える」で戻ったときは直前のままにするため
+  // （Phase 1.5 の決まりを変えない。おぐこう確定 2026-10-23）
+  const start = useCallback(() => {
+    setPickedChoice(choice);
+    dispatch({ type: "start" });
+  }, [choice]);
+  // 成長する CPU のいまの強さ（記録を読み込み中は null）。記録を保存するたびに計算し直す
+  const growing = useMemo(() => (records === null ? null : growingCpuFrom(records)), [records]);
+  // CPU の動き方も使い回す。毎回新しいオブジェクトを渡すと、盤面の CPU のタイマーが描き直しのたびにやり直しになるため。
+  // 記録が保存されて成長する CPU が強くなると、次に作る盤面（もう一度・次のお題）から新しい速さで走る
+  const cpuPace = useMemo(
+    () => paceForChoice(choice, growing ?? { ready: false, remaining: 0 }),
+    [choice, growing],
+  );
 
   const topic = state.phase === "ready" ? undefined : TOPICS[state.topicIndex];
   const topicId = topic?.id ?? null;
@@ -76,7 +91,7 @@ export function TypingGame() {
         id: createSessionId(),
         language: "ja",
         topicId,
-        cpu: { kind: "fixed", speed, wpm: cpuPace.wpm, reactionMs: cpuPace.reactionMs },
+        cpu: sessionCpuFor(choice, cpuPace),
         playedAt: Date.now(),
       });
       repository
@@ -85,7 +100,7 @@ export function TypingGame() {
         .then((saved) => setRecords(saved))
         .catch(handleStorageError);
     },
-    [topicId, speed, cpuPace, repository, handleStorageError],
+    [topicId, choice, cpuPace, repository, handleStorageError],
   );
 
   if (TOPICS.length === 0) {
@@ -94,7 +109,9 @@ export function TypingGame() {
   }
 
   if (state.phase === "ready") {
-    return <StartScreen m={m} onStart={start} speed={speed} onSpeedChange={setSpeed} />;
+    return (
+      <StartScreen m={m} onStart={start} choice={choice} onChoiceChange={setPickedChoice} growing={growing} />
+    );
   }
 
   if (topic === undefined) {
@@ -112,7 +129,7 @@ export function TypingGame() {
       onRetry={retry}
       onNext={next}
       onChangeSpeed={changeSpeed}
-      // 速さはスタート画面でしか変えられないので、盤面の途中で変わることはない
+      // CPU はスタート画面でしか選べない。成長する CPU の速さも、記録を保存した後（打ち切った後）にしか変わらない
       cpuPace={cpuPace}
       onFinished={saveFinishedPlay}
     />

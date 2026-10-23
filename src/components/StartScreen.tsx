@@ -1,10 +1,12 @@
 "use client";
 
-// スタート画面。説明、CPU の速さを選ぶ欄、開始ボタンを出す。
+// スタート画面。説明、CPU を選ぶ欄、開始ボタンを出す。
 // 開始ボタンには最初からフォーカスを当てる。マウスを使わなくても、Enter か Space で始められるようにするため。
 
 import { useEffect, useRef } from "react";
-import { CPU_SPEEDS, type CpuSpeedId } from "@/lib/cpuSpeed";
+import type { CpuChoice } from "@/lib/cpuChoice";
+import { CPU_SPEEDS } from "@/lib/cpuSpeed";
+import type { GrowingCpu } from "@/lib/growingCpu";
 import { cpuSpeedName, type Messages } from "@/lib/messages";
 import buttonStyles from "./GameButton.module.css";
 import styles from "./StartScreen.module.css";
@@ -12,13 +14,23 @@ import styles from "./StartScreen.module.css";
 interface StartScreenProps {
   readonly m: Messages;
   readonly onStart: () => void;
-  /** いま選ばれている CPU の速さ */
-  readonly speed: CpuSpeedId;
-  /** 速さを選び直したときに呼ぶ */
-  readonly onSpeedChange: (speed: CpuSpeedId) => void;
+  /** いま選ばれている CPU */
+  readonly choice: CpuChoice;
+  /** CPU を選び直したときに呼ぶ */
+  readonly onChoiceChange: (choice: CpuChoice) => void;
+  /** 成長する CPU のいまの強さ。記録を読み込み中なら null */
+  readonly growing: GrowingCpu | null;
 }
 
-export function StartScreen({ m, onStart, speed, onSpeedChange }: StartScreenProps) {
+/** 成長する CPU の選択肢の横に出す文。いまの WPM か、あと何回で始まるか */
+function growingDetail(growing: GrowingCpu | null, m: Messages): string {
+  if (growing === null) {
+    return m.growingLoading;
+  }
+  return growing.ready ? m.growingNow(String(growing.wpm)) : m.growingRemaining(String(growing.remaining));
+}
+
+export function StartScreen({ m, onStart, choice, onChoiceChange, growing }: StartScreenProps) {
   const startButtonRef = useRef<HTMLButtonElement>(null);
 
   // autoFocus 属性ではなく、表示した後に focus() を呼ぶ。
@@ -34,7 +46,7 @@ export function StartScreen({ m, onStart, speed, onSpeedChange }: StartScreenPro
       </h1>
       <p>{m.startDescription}</p>
       {/*
-        速さはラジオボタンで選ぶ。fieldset と legend で「CPU の速さ」のまとまりだと読み上げにも伝わる。
+        CPU はラジオボタンで選ぶ。fieldset と legend で「CPU の速さ」のまとまりだと読み上げにも伝わる。
         選んだものには丸い印が付くので、色が見えなくてもわかる。矢印キーでも選び直せる（ブラウザ標準の動き）
       */}
       <fieldset className={styles.speeds}>
@@ -45,13 +57,25 @@ export function StartScreen({ m, onStart, speed, onSpeedChange }: StartScreenPro
               type="radio"
               name="cpu-speed"
               value={option.id}
-              checked={option.id === speed}
-              onChange={() => onSpeedChange(option.id)}
+              checked={option.id === choice}
+              onChange={() => onChoiceChange(option.id)}
             />
             <span className={styles.speedName}>{cpuSpeedName(option.id, m)}</span>
             <span className={styles.speedWpm}>{m.wpmValue(String(option.wpm))}</span>
           </label>
         ))}
+        {/* 成長する CPU は、横の文が長いので1行を使う。いまの WPM を数字で見せて、強くなった実感につなげる */}
+        <label className={`${styles.speed} ${styles.growing}`}>
+          <input
+            type="radio"
+            name="cpu-speed"
+            value="growing"
+            checked={choice === "growing"}
+            onChange={() => onChoiceChange("growing")}
+          />
+          <span className={styles.speedName}>{m.speedGrowing}</span>
+          <span className={styles.speedWpm}>{growingDetail(growing, m)}</span>
+        </label>
       </fieldset>
       <button
         type="button"

@@ -91,6 +91,14 @@ export interface Messages {
   readonly speedSlow: string;
   readonly speedNormal: string;
   readonly speedFast: string;
+  /** 成長する CPU の名前（スタート画面の4つ目の選択肢） */
+  readonly speedGrowing: string;
+  /** 成長する CPU のいまの速さ。value は WPM の数 */
+  readonly growingNow: (value: string) => string;
+  /** 成長する CPU をまだ作れないとき。value はあと何回遊べばよいか */
+  readonly growingRemaining: (value: string) => string;
+  /** 記録を読み込み中で、成長する CPU の速さがまだわからないとき */
+  readonly growingLoading: string;
   /** 速さの値。value は WPM の数 */
   readonly wpmValue: (value: string) => string;
   /** お題が1つも無いとき（データの作り間違い） */
@@ -143,6 +151,10 @@ const ja: Messages = {
   speedSlow: "ゆっくり",
   speedNormal: "ふつう",
   speedFast: "はやい",
+  speedGrowing: "成長する CPU",
+  growingNow: (value) => `いま ${value} WPM`,
+  growingRemaining: (value) => `あと ${value} 回で始まる（それまでは「ふつう」の速さ）`,
+  growingLoading: "記録を読み込み中",
   wpmValue: (value) => `${value} WPM`,
   noTopics: "お題がありません",
 };
