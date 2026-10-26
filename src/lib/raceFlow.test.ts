@@ -9,6 +9,7 @@ import {
   onPageHidden,
   onPageVisible,
   raceElapsedMs,
+  raceStateAtKey,
   startCountdown,
   type RaceState,
 } from "./raceFlow";
@@ -128,6 +129,24 @@ describe("打てるかどうか", () => {
 
   it("打ち切った後は打てない", () => {
     expect(canType(finishRace(racing, t(8240)))).toBe(false);
+  });
+
+  it("タイマーが遅れてカウントダウン中のままでも、0 を過ぎて押したキーは打てる（見直しで見つけたバグ）", () => {
+    // 1000ミリ秒に始めたので 0 は 4000ミリ秒。表示のタイマーがまだ動いておらず、状態はカウントダウンのまま
+    const stale = startCountdown(t(1000));
+    expect(canType(stale)).toBe(false);
+    const atKey = raceStateAtKey(stale, t(4005));
+    expect(atKey).toEqual({ phase: "racing", zeroAt: t(4000) });
+    expect(canType(atKey)).toBe(true);
+  });
+
+  it("0 ちょうどに押したキーは打てる、0 より前は打てない", () => {
+    expect(canType(raceStateAtKey(startCountdown(t(1000)), t(4000)))).toBe(true);
+    expect(canType(raceStateAtKey(startCountdown(t(1000)), t(3999)))).toBe(false);
+  });
+
+  it("裏に回して止めている間（waiting）は、キーの時刻で進めても打てない", () => {
+    expect(canType(raceStateAtKey({ phase: "waiting" }, t(99_999)))).toBe(false);
   });
 });
 

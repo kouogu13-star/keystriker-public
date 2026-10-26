@@ -26,6 +26,7 @@ import {
   onPageHidden,
   onPageVisible,
   raceElapsedMs,
+  raceStateAtKey,
   startCountdown,
   type CountdownDisplay,
   type RaceState,
@@ -275,8 +276,14 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
       if (engine.isFinished()) {
         return;
       }
+      // 先に、キーを押した時刻で競走の状態を進める。表示のタイマーが遅れていても、
+      // 0 を過ぎて押したキーを取りこぼさないため（raceFlow.ts の raceStateAtKey）
+      const atKey = raceStateAtKey(raceRef.current, fromEventTime(event.timeStamp));
+      if (atKey !== raceRef.current) {
+        updateRace(atKey);
+      }
       // カウントダウン中のキーは、判定にもミスにも記録にも数えない（おぐこう確定 2026-10-17）
-      if (!canType(raceRef.current)) {
+      if (!canType(atKey)) {
         return;
       }
       // 名前付きのキー（Shift など）、押しっぱなし、IME の入力中は、判定にも記録にも数えない。

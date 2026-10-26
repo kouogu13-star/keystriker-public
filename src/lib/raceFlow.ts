@@ -60,6 +60,17 @@ export function finishRace(state: RaceState, finishAt: PerfMs): RaceState {
   return { phase: "finished", zeroAt: state.zeroAt, finishAt };
 }
 
+/**
+ * キーを押した時刻で、競走の状態を進める。
+ * カウントダウンの表示はタイマーで切り替えているので、PC が重くてタイマーが遅れると、
+ * 0 を過ぎてから押したキーなのに、まだカウントダウン中の扱いになって無視されてしまう。
+ * キーの時刻（event.timeStamp）で先に進めておけば、0 を過ぎて押したキーは必ず競走中として扱える。
+ * 0 より前に押したキーは、今までどおりカウントダウン中のまま（無視する）
+ */
+export function raceStateAtKey(state: RaceState, keyAt: PerfMs): RaceState {
+  return advanceRace(state, keyAt);
+}
+
 /** キーを判定に回してよいか。競走中だけ */
 export function canType(state: RaceState): boolean {
   return state.phase === "racing";
