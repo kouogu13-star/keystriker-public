@@ -55,6 +55,8 @@
 .reading {
   /* 上に出す目印のぶんの余白を取る。下から順に ✕ 印、CPU の ▼、「CPU」の文字 */
   padding-top: 3.6rem;
+  /* 下に出す弱点の印（◆）のぶんの余白 */
+  padding-bottom: 0.9rem;
   font-size: 1.5rem;
   letter-spacing: 0.1em;
 }
@@ -99,6 +101,25 @@
   font-weight: 700;
   letter-spacing: 0;
   color: var(--miss);
+}
+
+/*
+ * 弱点の印（C2）。かなの下、打てたかなの下線（文字の下 0.3em）よりさらに下に小さな ◆ を出す。
+ * 色ではなく形で伝える。色は文字と同じにして、赤と緑は使わない
+ */
+.weakMark {
+  position: absolute;
+  top: calc(100% + 0.15em);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.5em;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+/* 弱点の印の説明 */
+.weakLegend {
+  font-size: 0.875rem;
 }
 
 /*

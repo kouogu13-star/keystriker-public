@@ -32,6 +32,7 @@ import {
   type RaceState,
 } from "@/lib/raceFlow";
 import type { FinishedPlay } from "@/lib/sessionRecord";
+import { weakKanaIndexes } from "@/lib/weakPoints";
 import { computeStats } from "@/lib/stats";
 import type { Topic } from "@/lib/topics";
 import type { KeystrokeLog } from "@/types/typing";
@@ -156,14 +157,21 @@ interface TypingBoardProps {
   readonly growth: GrowthChange | null;
   /** ブラウザ内に記録を保存できなかったか */
   readonly storageFailed: boolean;
+  /** 苦手キー（多くて3つ。weakKeys.ts）。空なら弱点の印を出さない */
+  readonly weakKeys: readonly string[];
 }
 
-export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cpuPace, onFinished, growth, storageFailed }: TypingBoardProps) {
+export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cpuPace, onFinished, growth, storageFailed, weakKeys }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // 最初の1回だけ作る。再描画のたびに作り直さない
   const [session] = useState<Session>(() => createSession(topic, m));
   const [view, setView] = useState<BoardView | null>(session.ok ? session.view : null);
+  // 弱点のかなの位置。盤面を作ったときに1回だけ決める（打っている途中や、保存の後に印が変わらないように）
+  const [weakIndexes] = useState<ReadonlySet<number>>(() =>
+    session.ok ? weakKanaIndexes(topic.reading, weakKeys) : new Set<number>(),
+  );
+  const [shownWeakKeys] = useState<readonly string[]>(weakKeys);
   // 打鍵ログ。1打ごとに描き直す必要はないので、state ではなく ref（描き直しのきっかけにならない入れ物）に溜める
   const logsRef = useRef<KeystrokeLog[]>([]);
   // 最初に判定に回したキーを押した時刻（反応時間を測る）。ミスのキーでも、ここに入れる
@@ -412,6 +420,13 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
               className={cellClassName(cell, shaking)}
             >
               {cell.char}
+              {weakIndexes.has(index) ? (
+                // 弱点の印。かなの下（打てたかなの下線よりさらに下）に ◆ を置く。色ではなく形で伝える。
+                // 見た目の目印なので読み上げない。読み上げでは、下の説明の文で伝える
+                <span className={styles.weakMark} aria-hidden="true">
+                  ◆
+                </span>
+              ) : null}
               {cell.missed ? (
                 // ✕ は見た目の目印。読み上げでは、下の状態メッセージでミスを伝える
                 <span className={styles.missMark} aria-hidden="true">
@@ -431,6 +446,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
           );
         })}
       </p>
+      {weakIndexes.size > 0 ? <p className={styles.weakLegend}>{m.weakLegend(shownWeakKeys.join("・"))}</p> : null}
       <p className={styles.cpuStatus} aria-live="polite">
         {cpu.finished ? m.cpuFinished : ""}
       </p>

@@ -14,6 +14,7 @@ import { getMessages } from "@/lib/messages";
 import { classifyStorageError, nextStorageFailed } from "@/lib/storageStatus";
 import { buildSessionRecord, createSessionId, type FinishedPlay } from "@/lib/sessionRecord";
 import { TOPICS } from "@/lib/topics";
+import { weakKeysFrom } from "@/lib/weakKeys";
 import type { SessionRecord } from "@/types/typing";
 import { StartScreen } from "./StartScreen";
 import { TypingBoard } from "./TypingBoard";
@@ -86,6 +87,8 @@ export function TypingGame() {
   }, [choice]);
   // 成長する CPU のいまの強さ（記録を読み込み中は null）。記録を保存するたびに計算し直す
   const growing = useMemo(() => (records === null ? null : growingCpuFrom(records)), [records]);
+  // 苦手キー（最近20回の記録から。多くて3つ）。盤面は作ったときの値で弱点の印を決める
+  const weakKeys = useMemo(() => weakKeysFrom(records ?? []).map((weak) => weak.key), [records]);
   // CPU の動き方も使い回す。毎回新しいオブジェクトを渡すと、盤面の CPU のタイマーが描き直しのたびにやり直しになるため。
   // 記録が保存されて成長する CPU が強くなると、次に作る盤面（もう一度・次のお題）から新しい速さで走る
   const cpuPace = useMemo(
@@ -162,6 +165,7 @@ export function TypingGame() {
       onFinished={saveFinishedPlay}
       growth={growth}
       storageFailed={storageFailed}
+      weakKeys={weakKeys}
     />
   );
 }

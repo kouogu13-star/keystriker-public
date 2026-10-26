@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { basicStrokeProgress } from "./basicStrokes";
+import { basicStrokeKeysByKana, basicStrokeProgress } from "./basicStrokes";
 import { EmptyReadingError, UnsupportedCharacterError } from "./errors";
 
 describe("basicStrokeProgress", () => {
@@ -41,5 +41,24 @@ describe("basicStrokeProgress", () => {
 
   it("対応していない文字なら UnsupportedCharacterError", () => {
     expect(() => basicStrokeProgress("カナ")).toThrow(UnsupportedCharacterError);
+  });
+});
+
+describe("basicStrokeKeysByKana", () => {
+  it("かな1文字ごとに、基本の打ち方で押すキーを集める", () => {
+    expect(basicStrokeKeysByKana("かな")).toEqual([["k", "a"], ["n", "a"]]);
+  });
+
+  it("最後の「ん」は nn の2キーとも「ん」のキー", () => {
+    expect(basicStrokeKeysByKana("あん")).toEqual([["a"], ["n", "n"]]);
+  });
+
+  it("拗音は、前のかなに3キーとも入り、小さいかなにはキーが無い（1度に打ち切るため）", () => {
+    expect(basicStrokeKeysByKana("きゃ")).toEqual([["k", "y", "a"], []]);
+  });
+
+  it("全部のキーを並べると、基本の打ち方のキー数と同じ", () => {
+    const keys = basicStrokeKeysByKana("ぷろぐらみんぐ").flat();
+    expect(keys).toHaveLength(basicStrokeProgress("ぷろぐらみんぐ").length);
   });
 });

@@ -11,6 +11,38 @@ import { JapaneseEngine } from "./japaneseEngine";
 /** 1かなに付き、多くても4打（例: xtsu）で済む。無限ループを防ぐための上限の倍率 */
 const MAX_KEYS_PER_KANA = 4;
 
+/** 基本の打ち方で打ったときの、1キーごとの記録 */
+interface BasicStroke {
+  /** 押したキー */
+  readonly key: string;
+  /** そのキーを押した後の「打ち切ったかなの数」 */
+  readonly completedKana: number;
+}
+
+/**
+ * エンジンに基本の打ち方（peekExpectedKey の順）で打たせて、1キーごとに記録する。
+ * 判定の決まりはエンジンのまま（ここでは書き直さない）
+ */
+function typeBasicStrokes(reading: string): BasicStroke[] {
+  const engine = new JapaneseEngine();
+  engine.start(reading, reading);
+
+  const strokes: BasicStroke[] = [];
+  const limit = Array.from(reading).length * MAX_KEYS_PER_KANA;
+  while (!engine.isFinished()) {
+    const key = engine.peekExpectedKey();
+    if (key === null || strokes.length >= limit) {
+      throw new BasicStrokeError(reading);
+    }
+    const result = engine.handleKey(key);
+    if (!result.isCorrect) {
+      throw new BasicStrokeError(reading);
+    }
+    strokes.push({ key, completedKana: engine.getProgress().completedKana });
+  }
+  return strokes;
+}
+
 /**
  * 基本の打ち方で、1キー押すごとに「打ち切ったかなの数」がいくつになるかを並べる。
  * 返り値の長さが、基本の打ち方のキー数。最後の値は、お題のかなの数。
@@ -20,21 +52,23 @@ const MAX_KEYS_PER_KANA = 4;
  * @throws BasicStrokeError エンジンが示すキーで打ち切れなかったとき（エンジンの不具合）
  */
 export function basicStrokeProgress(reading: string): readonly number[] {
-  const engine = new JapaneseEngine();
-  engine.start(reading, reading);
+  return typeBasicStrokes(reading).map((stroke) => stroke.completedKana);
+}
 
-  const progress: number[] = [];
-  const limit = Array.from(reading).length * MAX_KEYS_PER_KANA;
-  while (!engine.isFinished()) {
-    const key = engine.peekExpectedKey();
-    if (key === null || progress.length >= limit) {
-      throw new BasicStrokeError(reading);
-    }
-    const result = engine.handleKey(key);
-    if (!result.isCorrect) {
-      throw new BasicStrokeError(reading);
-    }
-    progress.push(engine.getProgress().completedKana);
+/**
+ * 基本の打ち方で、かな1文字ごとに押すキーを集める（C2 の弱点の印に使う）。
+ * キーは、押す直前に「打っている途中だったかな」のものとして数える。
+ * 例: 「しか」→ [["s", "h", "i"], ["k", "a"]]
+ * @throws EmptyReadingError / UnsupportedCharacterError / BasicStrokeError（basicStrokeProgress と同じ）
+ */
+export function basicStrokeKeysByKana(reading: string): readonly (readonly string[])[] {
+  const kanaCount = Array.from(reading).length;
+  const keysByKana: string[][] = Array.from({ length: kanaCount }, () => []);
+  let typing = 0;
+  for (const stroke of typeBasicStrokes(reading)) {
+    // 押す直前に打っていたかな。打ち切った数を超えないよう、最後のかなで止める
+    keysByKana[Math.min(typing, kanaCount - 1)]?.push(stroke.key);
+    typing = stroke.completedKana;
   }
-  return progress;
+  return keysByKana;
 }
