@@ -56,3 +56,6 @@ docs/.obsidian/cache
 
 # AIにもgitにも渡さない個人メモ置き場
 docs/private/
+
+# Stop hook cache
+.claude/hooks/.last-verified
