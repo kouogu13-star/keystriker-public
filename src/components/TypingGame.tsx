@@ -11,6 +11,7 @@ import { growingCpuFrom, type GrowthChange } from "@/lib/growingCpu";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { createBrowserSessionRepository, SessionStorageError } from "@/lib/localSessionRepository";
 import { getMessages } from "@/lib/messages";
+import { nextStorageFailed } from "@/lib/storageStatus";
 import { buildSessionRecord, createSessionId, type FinishedPlay } from "@/lib/sessionRecord";
 import { TOPICS } from "@/lib/topics";
 import type { SessionRecord } from "@/types/typing";
@@ -41,7 +42,7 @@ export function TypingGame() {
   /** 保存・読み込みの失敗を受け取る。保存できない失敗だけを扱い、それ以外の想定外のエラーは投げ直す */
   const handleStorageError = useCallback((error: unknown): void => {
     if (error instanceof SessionStorageError) {
-      setStorageFailed(true);
+      setStorageFailed((current) => nextStorageFailed(current, "storageError"));
       return;
     }
     throw error;
@@ -109,6 +110,8 @@ export function TypingGame() {
         .save(record)
         .then(() => repository.findAll())
         .then((saved) => {
+          // 保存できたので、前に失敗して出していた「保存できない」の注意は消す
+          setStorageFailed((current) => nextStorageFailed(current, "succeeded"));
           setRecords(saved);
           setGrowth({ before, after: growingCpuFrom(saved) });
         })
