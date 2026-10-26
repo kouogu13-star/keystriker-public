@@ -20,6 +20,77 @@ export interface CpuPace {
   readonly reactionMs: number;
 }
 
+/**
+ * CPU が止まっている時間の区間（カウントダウンの 0 からのミリ秒。start 以上 end 未満）。
+ * C2「苦手キーが敵の弱点」で、弱点を正しく打つと CPU が少し止まる（おぐこう確定 2026-10-26）
+ */
+export interface StunInterval {
+  readonly startMs: number;
+  readonly endMs: number;
+}
+
+/**
+ * 弱点を打った時刻の一覧から、CPU が止まっている区間を作る。
+ * 止まっている途中にまた弱点を打ったら、その時点から stunMs に延ばし直す（足さない。おぐこう確定 2026-10-26）。
+ * つまり「打った時刻から stunMs の区間」を全部重ねて、つながったものは1つにまとめる。
+ * 例: 1000 と 1100 に打ち、stunMs が 200 なら、止まるのは 1000〜1300 の1区間（300ミリ秒。400 にはしない）
+ * @param stunStartsMs 弱点を打った時刻（0 からのミリ秒）。順番はばらばらでもよい
+ * @param stunMs 1回で止まる時間（cpuSpeed.ts の WEAK_POINT_STUN_MS）
+ */
+export function stunIntervals(stunStartsMs: readonly number[], stunMs: number): StunInterval[] {
+  const sorted = stunStartsMs.filter((start) => Number.isFinite(start)).sort((a, b) => a - b);
+  const intervals: StunInterval[] = [];
+  for (const start of sorted) {
+    const end = start + Math.max(0, stunMs);
+    const last = intervals[intervals.length - 1];
+    if (last !== undefined && start <= last.endMs) {
+      // 止まっている途中（か、止まり終わったちょうどその時）に打った。終わりを延ばし直す
+      intervals[intervals.length - 1] = { startMs: last.startMs, endMs: Math.max(last.endMs, end) };
+    } else if (end > start) {
+      intervals.push({ startMs: start, endMs: end });
+    }
+  }
+  return intervals;
+}
+
+/** 0 から elapsedMs までのうち、CPU が止まっていなかった（進めた）時間 */
+function activeMsAt(elapsedMs: number, stuns: readonly StunInterval[]): number {
+  let stopped = 0;
+  for (const stun of stuns) {
+    if (stun.startMs >= elapsedMs) {
+      break;
+    }
+    stopped += Math.min(stun.endMs, elapsedMs) - stun.startMs;
+  }
+  return elapsedMs - stopped;
+}
+
+/** CPU が進めた時間が activeMs になる、0 からの本当の時刻。止まっていた時間の分だけ後ろにずれる */
+function realMsForActive(activeMs: number, stuns: readonly StunInterval[]): number {
+  let real = 0;
+  let active = 0;
+  for (const stun of stuns) {
+    // 次に止まるまでに進める時間で足りるなら、そこで着く
+    if (activeMs - active <= stun.startMs - real) {
+      return real + (activeMs - active);
+    }
+    active += stun.startMs - real;
+    real = stun.endMs;
+  }
+  return real + (activeMs - active);
+}
+
+/** いま CPU が止まっているか（「ひるみ！」を出すのに使う） */
+export function isCpuStunnedAt(elapsedMs: number, stuns: readonly StunInterval[]): boolean {
+  return stuns.some((stun) => stun.startMs <= elapsedMs && elapsedMs < stun.endMs);
+}
+
+/** いま止まっているなら、止まり終わるまでのミリ秒（切り上げ）。止まっていなければ null */
+export function stunEndsInMs(elapsedMs: number, stuns: readonly StunInterval[]): number | null {
+  const current = stuns.find((stun) => stun.startMs <= elapsedMs && elapsedMs < stun.endMs);
+  return current === undefined ? null : Math.ceil(current.endMs - elapsedMs);
+}
+
 /** CPU の速さ（WPM）が、正の有限の数でないとき（使い方のミス） */
 export class InvalidWpmError extends Error {
   readonly wpm: number;
@@ -77,18 +148,26 @@ function keyPressedAtMs(pace: CpuPace, key: number): number {
  * @param elapsedMs カウントダウンの 0 からの経過ミリ秒。反応時間より前は 0かな
  * @param pace CPU の動き方
  * @param progress 基本の打ち方で、1キーごとの「打ち切ったかなの数」（basicStrokeProgress の返り値）
+ * @param stuns CPU が止まっている区間（stunIntervals）。止まっている間は進まない
  * @throws InvalidWpmError wpm が 0 以下、または数でないとき
  * @throws InvalidReactionError reactionMs がマイナス、または数でないとき
  */
-export function cpuKanaAt(elapsedMs: number, pace: CpuPace, progress: readonly number[]): number {
+export function cpuKanaAt(
+  elapsedMs: number,
+  pace: CpuPace,
+  progress: readonly number[],
+  stuns: readonly StunInterval[] = [],
+): number {
   assertValidPace(pace);
-  if (!(elapsedMs >= pace.reactionMs)) {
+  // 止まっていた時間を引いた「CPU が進めた時間」で、位置を計算する
+  const activeMs = activeMsAt(elapsedMs, stuns);
+  if (!(activeMs >= pace.reactionMs)) {
     // 反応時間より前（と、数でない時間）は、まだ1キーも押していない
     return 0;
   }
   // 反応時間に1キー目、その後は1キーの時間ごとに1キーずつ。
   // 小数の秒 × キー数/秒 にすると誤差が出るので、ミリ秒のまま掛けてから、最後に1回だけ割る
-  const typedKeys = 1 + Math.floor(((elapsedMs - pace.reactionMs) * pace.wpm * KEYS_PER_WORD) / MS_PER_MINUTE);
+  const typedKeys = 1 + Math.floor(((activeMs - pace.reactionMs) * pace.wpm * KEYS_PER_WORD) / MS_PER_MINUTE);
   const index = Math.min(typedKeys, progress.length) - 1;
   // お題が空なら、0かな
   return index < 0 ? 0 : (progress[index] ?? 0);
@@ -102,8 +181,13 @@ export function cpuKanaAt(elapsedMs: number, pace: CpuPace, progress: readonly n
  * @throws InvalidWpmError wpm が 0 以下、または数でないとき
  * @throws InvalidReactionError reactionMs がマイナス、または数でないとき
  */
-export function cpuNextChangeMs(elapsedMs: number, pace: CpuPace, progress: readonly number[]): number | null {
-  const current = cpuKanaAt(elapsedMs, pace, progress);
+export function cpuNextChangeMs(
+  elapsedMs: number,
+  pace: CpuPace,
+  progress: readonly number[],
+  stuns: readonly StunInterval[] = [],
+): number | null {
+  const current = cpuKanaAt(elapsedMs, pace, progress, stuns);
   // 「ん」の nn の1打目のように、キーを打ってもかなの数が増えないところは飛ばして、次に増えるキーを探す
   const nextIndex = progress.findIndex((kana) => kana > current);
   if (nextIndex < 0) {
@@ -111,19 +195,23 @@ export function cpuNextChangeMs(elapsedMs: number, pace: CpuPace, progress: read
   }
   // nextIndex 番目（0 始まり）のキーは、(nextIndex + 1) キー目。それを押す時刻まで待つ。
   // 切り上げて整数のミリ秒にし、待った後に確実に次の位置へ進んでいるようにする
-  const changeAtMs = keyPressedAtMs(pace, nextIndex + 1);
+  // 止まっている区間があれば、その分だけ後ろにずれた本当の時刻にする
+  const changeAtMs = realMsForActive(keyPressedAtMs(pace, nextIndex + 1), stuns);
   return Math.max(0, Math.ceil(changeAtMs - Math.max(0, elapsedMs)));
 }
 
 /**
  * CPU がお題を打ち切るまでの、カウントダウンの 0 からのミリ秒（CPU のタイム）。
- * 最後のキーを押す時刻 = 反応時間 + (キー数 − 1) × 1キーの時間
+ * 最後のキーを押す時刻 = 反応時間 + (キー数 − 1) × 1キーの時間 + CPU がゴールする前に実際に止まっていた時間の合計。
+ * 止まっていた時間は、重なった分を二重に数えない（stunIntervals でまとめてある）。
+ * ゴールした後に始まった区間は、足さない（おぐこう確定 2026-10-26）
  * @param pace CPU の動き方
  * @param totalKeys 基本の打ち方のキー数（basicStrokeProgress の返り値の長さ）
+ * @param stuns CPU が止まっている区間（stunIntervals）
  * @throws InvalidWpmError wpm が 0 以下、または数でないとき
  * @throws InvalidReactionError reactionMs がマイナス、または数でないとき
  */
-export function cpuFinishMs(pace: CpuPace, totalKeys: number): number {
+export function cpuFinishMs(pace: CpuPace, totalKeys: number, stuns: readonly StunInterval[] = []): number {
   assertValidPace(pace);
-  return keyPressedAtMs(pace, totalKeys);
+  return realMsForActive(keyPressedAtMs(pace, totalKeys), stuns);
 }

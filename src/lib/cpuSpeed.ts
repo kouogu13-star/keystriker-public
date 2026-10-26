@@ -28,6 +28,12 @@ export const CPU_SPEEDS: readonly CpuSpeed[] = [
  */
 export const CPU_REACTION_MS = 400;
 
+/**
+ * 弱点（苦手キーを含むかな）を正しく打ったときに、CPU が止まる時間（ミリ秒）。
+ * C2「苦手キーが敵の弱点」。値は仮置き（2026-10-26、おぐこう案）。変えるときは、ここだけ直す
+ */
+export const WEAK_POINT_STUN_MS = 200;
+
 /** 最初に選ばれている速さ（まん中の「ふつう」） */
 export const DEFAULT_CPU_SPEED: CpuSpeedId = "normal";
 

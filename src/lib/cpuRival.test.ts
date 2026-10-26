@@ -8,6 +8,9 @@ import {
   cpuNextChangeMs,
   InvalidReactionError,
   InvalidWpmError,
+  isCpuStunnedAt,
+  stunEndsInMs,
+  stunIntervals,
   type CpuPace,
 } from "./cpuRival";
 import { CPU_REACTION_MS } from "./cpuSpeed";
@@ -147,5 +150,101 @@ describe("cpuFinishMs", () => {
   it("速さが 0 なら InvalidWpmError、反応時間がマイナスなら InvalidReactionError", () => {
     expect(() => cpuFinishMs({ wpm: 0, reactionMs: R }, 3)).toThrow(InvalidWpmError);
     expect(() => cpuFinishMs({ wpm: 60, reactionMs: -1 }, 3)).toThrow(InvalidReactionError);
+  });
+});
+
+describe("CPU が止まる（C2 弱点）", () => {
+  // 60 WPM・反応 0.4秒の CPU は、「あん」（a・n・n）を 400・600・800ミリ秒に押す。止まらなければタイムは 800
+
+  it("止まる区間: 打った時刻から 200ミリ秒", () => {
+    expect(stunIntervals([1000], 200)).toEqual([{ startMs: 1000, endMs: 1200 }]);
+  });
+
+  it("止まっている途中にまた打ったら、その時点から延ばし直す（1000 と 1100 → 1000〜1300。足して 400 にしない）", () => {
+    expect(stunIntervals([1000, 1100], 200)).toEqual([{ startMs: 1000, endMs: 1300 }]);
+  });
+
+  it("止まり終わったちょうどその時に打っても、1つの区間につなげる", () => {
+    expect(stunIntervals([1000, 1200], 200)).toEqual([{ startMs: 1000, endMs: 1400 }]);
+  });
+
+  it("離れていれば別の区間。順番がばらばらでも並べ直す", () => {
+    expect(stunIntervals([2000, 1000], 200)).toEqual([
+      { startMs: 1000, endMs: 1200 },
+      { startMs: 2000, endMs: 2200 },
+    ]);
+    expect(stunIntervals([], 200)).toEqual([]);
+  });
+
+  it("止まっている間は、CPU の位置が進まない", () => {
+    // 450 に打って 450〜650 で止まる。止まらなければ 600 に押す2キー目（n）は 800 に、800 の3キー目は 1000 にずれる
+    const stuns = stunIntervals([450], 200);
+    expect(cpuKanaAt(600, PACE_60, AN, stuns)).toBe(1);
+    expect(cpuKanaAt(999, PACE_60, AN, stuns)).toBe(1);
+    expect(cpuKanaAt(1000, PACE_60, AN, stuns)).toBe(2);
+  });
+
+  it("CPU のタイムには、ゴールする前に止まっていた時間を足す（800 → 1000）", () => {
+    expect(cpuFinishMs(PACE_60, 3, stunIntervals([450], 200))).toBe(1000);
+  });
+
+  it("重なった分は二重に数えない（500 と 600 に打つ → 止まるのは 500〜800 の 300。タイムは 1100、1200 にしない）", () => {
+    expect(cpuFinishMs(PACE_60, 3, stunIntervals([500, 600], 200))).toBe(1100);
+  });
+
+  it("離れた2回なら、それぞれの 200 を足す（タイム 1200）", () => {
+    expect(cpuFinishMs(PACE_60, 3, stunIntervals([450, 700], 200))).toBe(1200);
+  });
+
+  it("CPU がゴールした後に打っても、タイムは変わらない", () => {
+    expect(cpuFinishMs(PACE_60, 3, stunIntervals([900], 200))).toBe(800);
+  });
+
+  it("ゴールの直前に止まったら、その 200 は全部足す（790 に打つ → 1000）", () => {
+    expect(cpuFinishMs(PACE_60, 3, stunIntervals([790], 200))).toBe(1000);
+  });
+
+  it("反応時間の間に止まっても、1キー目がずれる", () => {
+    // 100 に打って 100〜300 で止まる → 1キー目は 600、タイムは 1000
+    const stuns = stunIntervals([100], 200);
+    expect(cpuKanaAt(599, PACE_60, AN, stuns)).toBe(0);
+    expect(cpuKanaAt(600, PACE_60, AN, stuns)).toBe(1);
+    expect(cpuFinishMs(PACE_60, 3, stuns)).toBe(1000);
+  });
+
+  it("次に動くまでの時間も、止まっていた分だけ延びる", () => {
+    // 400 で1キー目（1かな）。次にかなが増えるのは3キー目（本来 800）。450〜650 で止まるので 1000 → 待ちは 600
+    expect(cpuNextChangeMs(400, PACE_60, AN, stunIntervals([450], 200))).toBe(600);
+  });
+
+  it("待ってから位置を計算し直すと、止まった分を入れても最後まで進み、タイムの時刻ちょうどで打ち切る", () => {
+    const progress = basicStrokeProgress("ぷろぐらみんぐ");
+    const stuns = stunIntervals([1000, 1150, 2500], 200);
+    const finish = cpuFinishMs(PACE_45, progress.length, stuns);
+    let elapsed = 0;
+    let kana = cpuKanaAt(elapsed, PACE_45, progress, stuns);
+    for (let step = 0; step < 50; step += 1) {
+      const wait = cpuNextChangeMs(elapsed, PACE_45, progress, stuns);
+      if (wait === null) {
+        break;
+      }
+      elapsed += wait;
+      const next = cpuKanaAt(elapsed, PACE_45, progress, stuns);
+      expect(next).toBeGreaterThan(kana);
+      kana = next;
+    }
+    expect(kana).toBe(7);
+    // 止まった時間は 1000〜1350（重なりで 350）と 2500〜2700（200）の合計 550
+    expect(finish).toBeCloseTo(3600 + 550, 6);
+    expect(cpuKanaAt(finish - 1, PACE_45, progress, stuns)).toBeLessThan(7);
+  });
+
+  it("止まっているか、あと何ミリ秒で止まり終わるか", () => {
+    const stuns = stunIntervals([450], 200);
+    expect(isCpuStunnedAt(449, stuns)).toBe(false);
+    expect(isCpuStunnedAt(450, stuns)).toBe(true);
+    expect(stunEndsInMs(500, stuns)).toBe(150);
+    expect(isCpuStunnedAt(650, stuns)).toBe(false);
+    expect(stunEndsInMs(650, stuns)).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CPU_REACTION_MS, CPU_SPEEDS, cpuPaceOf, cpuWpmOf, DEFAULT_CPU_SPEED } from "./cpuSpeed";
+import { CPU_REACTION_MS, CPU_SPEEDS, cpuPaceOf, cpuWpmOf, DEFAULT_CPU_SPEED, WEAK_POINT_STUN_MS } from "./cpuSpeed";
 
 describe("CPU の速さ", () => {
   it("3段階を、遅い順に並べる（仮の値: 25 / 45 / 70 WPM）", () => {
@@ -21,5 +21,9 @@ describe("CPU の速さ", () => {
     expect(cpuPaceOf("slow")).toEqual({ wpm: 25, reactionMs: 400 });
     expect(cpuPaceOf("normal")).toEqual({ wpm: 45, reactionMs: 400 });
     expect(cpuPaceOf("fast")).toEqual({ wpm: 70, reactionMs: CPU_REACTION_MS });
+  });
+
+  it("弱点を打ったときに CPU が止まる時間は 0.2秒（仮の値）", () => {
+    expect(WEAK_POINT_STUN_MS).toBe(200);
   });
 });
