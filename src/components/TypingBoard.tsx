@@ -418,6 +418,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
                 stats: computeStats(logsRef.current, elapsedMs, reactionMs),
                 topMissKeys: topMissedKeys(logsRef.current),
                 race,
+                weak: weakIndexes.size > 0 ? { hits: weakHitCountRef.current, keys: shownWeakKeys } : null,
               }
             : null,
       };
@@ -437,7 +438,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [session, updateRace, cpuPace, onFinished, weakIndexes]);
+  }, [session, updateRace, cpuPace, onFinished, weakIndexes, shownWeakKeys]);
 
   if (!session.ok || view === null) {
     return (

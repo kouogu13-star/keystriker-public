@@ -50,6 +50,10 @@ export interface Messages {
   readonly cpuStunnedLabel: string;
   /** CPU が止まったことを伝える文（読み上げにも伝わる） */
   readonly cpuStunnedStatus: string;
+  /** 結果の「弱点ヒット」の行の項目名（弱点のかなをミスなしで打ち終えた回数） */
+  readonly resultWeakHitsLabel: string;
+  /** 結果の、苦手キー（上位3つ）の見出し */
+  readonly resultWeakKeysHeading: string;
   /** 弱点の印（◆）の説明。value は苦手キーを「・」でつないだもの */
   readonly weakLegend: (value: string) => string;
   /** ブラウザ内に記録を保存できない・読み込めないとき */
@@ -141,6 +145,8 @@ const ja: Messages = {
   growthChange: (value) => `（${value}）`,
   growthStarted: (value) => `${value} WPM（ここから成長）`,
   storageFailed: "記録を保存できない（ブラウザの設定のため）。遊ぶのは続けられるよ",
+  resultWeakHitsLabel: "弱点ヒット",
+  resultWeakKeysHeading: "いまの苦手キー（CPU の弱点）",
   cpuStunnedLabel: "ひるみ！",
   cpuStunnedStatus: "CPU がひるんだ！",
   weakLegend: (value) => `◆ は CPU の弱点（あなたの苦手キー: ${value}）。ミスなしで打つと CPU がひるむ`,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getMessages } from "./messages";
 import { fromEventTime } from "./raceClock";
 import { raceResult } from "./raceResult";
-import { buildGrowthRow, buildRaceSummary, buildResultRows } from "./resultView";
+import { buildGrowthRow, buildRaceSummary, buildResultRows, buildWeakHitsRow } from "./resultView";
 import type { SessionStats } from "./stats";
 
 const m = getMessages("ja");
@@ -155,5 +155,16 @@ describe("buildGrowthRow", () => {
   it("まだ作れないときは「あと N 回」", () => {
     const row = buildGrowthRow({ before: { ready: false, remaining: 3 }, after: { ready: false, remaining: 2 } }, m);
     expect(row.value).toBe("あと 2 回で始まる（それまでは「ふつう」の速さ）");
+  });
+});
+
+describe("buildWeakHitsRow", () => {
+  it("弱点ヒットの回数を「N 回」で出す", () => {
+    const row = buildWeakHitsRow(3, m);
+    expect(`${row.label}: ${row.value}`).toBe("弱点ヒット: 3 回");
+  });
+
+  it("0回も「0 回」と出す（印が出ていた回は、打てなくても行を出す）", () => {
+    expect(buildWeakHitsRow(0, m).value).toBe("0 回");
   });
 });

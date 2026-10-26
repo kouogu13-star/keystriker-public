@@ -5,7 +5,13 @@ import type { GrowthChange } from "@/lib/growingCpu";
 import { describeKey, type Messages } from "@/lib/messages";
 import type { MissKeyCount } from "@/lib/missKeys";
 import type { RaceResult } from "@/lib/raceResult";
-import { buildGrowthRow, buildRaceSummary, buildResultRows, type ResultRow } from "@/lib/resultView";
+import {
+  buildGrowthRow,
+  buildRaceSummary,
+  buildResultRows,
+  buildWeakHitsRow,
+  type ResultRow,
+} from "@/lib/resultView";
 import type { SessionStats } from "@/lib/stats";
 import styles from "./ResultPanel.module.css";
 
@@ -16,6 +22,11 @@ export interface ResultData {
   readonly topMissKeys: readonly MissKeyCount[];
   /** CPU との勝ち負け */
   readonly race: RaceResult;
+  /**
+   * C2 の弱点。この盤面に弱点の印が出ていたときだけ入れる（印が無ければ null で、結果にも出さない）。
+   * hits は弱点ヒットの回数、keys はこの盤面で弱点にした苦手キー（上位3つ）
+   */
+  readonly weak: { readonly hits: number; readonly keys: readonly string[] } | null;
 }
 
 interface ResultPanelProps {
@@ -42,7 +53,8 @@ function Rows({ rows }: { readonly rows: readonly ResultRow[] }) {
 }
 
 export function ResultPanel({ result, m, growth, storageFailed }: ResultPanelProps) {
-  const rows = buildResultRows(result.stats, m);
+  const baseRows = buildResultRows(result.stats, m);
+  const rows = result.weak === null ? baseRows : [...baseRows, buildWeakHitsRow(result.weak.hits, m)];
   const race = buildRaceSummary(result.race, m);
   // 成長する CPU の行は、記録を保存できてから足す（保存できないときは、代わりに下の注意を出す）
   const raceRows = growth === null || storageFailed ? race.rows : [...race.rows, buildGrowthRow(growth, m)];
@@ -78,6 +90,21 @@ export function ResultPanel({ result, m, growth, storageFailed }: ResultPanelPro
           ))}
         </ol>
       )}
+
+      {result.weak !== null && result.weak.keys.length > 0 ? (
+        <>
+          <h3 className={styles.subheading}>{m.resultWeakKeysHeading}</h3>
+          {/* ミス率の高い順なので、順位として ol にする。◆ は弱点の印と同じ形（読み上げない） */}
+          <ol className={styles.missKeys}>
+            {result.weak.keys.map((key) => (
+              <li key={key} className={styles.missKey}>
+                <span aria-hidden="true">◆</span>
+                <kbd>{describeKey(key, m)}</kbd>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : null}
     </section>
   );
 }

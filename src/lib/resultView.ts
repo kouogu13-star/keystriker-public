@@ -8,7 +8,7 @@ import { formatOneDecimal, type SessionStats } from "./stats";
 
 export interface ResultRow {
   /** 行の識別子（React の key に使う） */
-  readonly id: "time" | "reaction" | "wpm" | "accuracy" | "miss" | "player" | "cpu" | "gap" | "growth";
+  readonly id: "time" | "reaction" | "wpm" | "accuracy" | "miss" | "weakHits" | "player" | "cpu" | "gap" | "growth";
   readonly label: string;
   readonly value: string;
 }
@@ -34,6 +34,14 @@ export function buildResultRows(stats: SessionStats, m: Messages): ResultRow[] {
     { id: "accuracy", label: m.resultAccuracyLabel, value: withUnit(accuracy, m.percent, m) },
     { id: "miss", label: m.resultMissLabel, value: m.times(String(stats.missKeys)) },
   ];
+}
+
+/**
+ * 結果の「弱点ヒット N 回」の行（C2）。弱点のかなをミスなしで打ち終えた回数。
+ * CPU がもうゴールしていて止まらなかった回も、打てたことには変わりないので数える
+ */
+export function buildWeakHitsRow(hits: number, m: Messages): ResultRow {
+  return { id: "weakHits", label: m.resultWeakHitsLabel, value: m.times(String(Math.max(0, Math.trunc(hits)))) };
 }
 
 /** CPU との勝負の欄に出すもの。勝ち負けの文と、タイム・差の行 */
