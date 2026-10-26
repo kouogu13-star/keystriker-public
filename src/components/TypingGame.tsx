@@ -9,9 +9,9 @@ import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { defaultCpuChoice, paceForChoice, sessionCpuFor, type CpuChoice } from "@/lib/cpuChoice";
 import { growingCpuFrom, type GrowthChange } from "@/lib/growingCpu";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
-import { createBrowserSessionRepository, SessionStorageError } from "@/lib/localSessionRepository";
+import { createBrowserSessionRepository } from "@/lib/localSessionRepository";
 import { getMessages } from "@/lib/messages";
-import { nextStorageFailed } from "@/lib/storageStatus";
+import { classifyStorageError, nextStorageFailed } from "@/lib/storageStatus";
 import { buildSessionRecord, createSessionId, type FinishedPlay } from "@/lib/sessionRecord";
 import { TOPICS } from "@/lib/topics";
 import type { SessionRecord } from "@/types/typing";
@@ -39,13 +39,17 @@ export function TypingGame() {
   // いまの盤面で打ち切った回の、成長する CPU の変わり方。保存し終えたら入れ、盤面が変わるときに空にする
   const [growth, setGrowth] = useState<GrowthChange | null>(null);
 
-  /** 保存・読み込みの失敗を受け取る。保存できない失敗だけを扱い、それ以外の想定外のエラーは投げ直す */
+  /**
+   * 保存・読み込みの失敗を受け取る。保存できない失敗なら「保存できない」の注意を出す。
+   * 想定外のエラーは、コンソールに出して残す。Promise（後で結果が出る処理）の中で投げ直しても、
+   * 画面にもどこにも出ずに消えてしまうため（見直しで見つけた点）
+   */
   const handleStorageError = useCallback((error: unknown): void => {
-    if (error instanceof SessionStorageError) {
-      setStorageFailed((current) => nextStorageFailed(current, "storageError"));
-      return;
+    const result = classifyStorageError(error);
+    setStorageFailed((current) => nextStorageFailed(current, result));
+    if (result === "unexpectedError") {
+      console.error("記録の保存・読み込みで、想定外のエラーが起きた", error);
     }
-    throw error;
   }, []);
 
   // 画面が出た後に、記録を読み込む（localStorage はブラウザでしか使えないため）

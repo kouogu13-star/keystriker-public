@@ -1,6 +1,8 @@
 // ブラウザ内への保存・読み込みがうまくいったかを、画面の「保存できない」の注意に結び付ける。
 // 画面に依存しない純粋な関数にして、単体テストで確かめる。
 
+import { SessionStorageError } from "./localSessionRepository";
+
 /** 保存・読み込みの結果 */
 export type StorageResult = "succeeded" | "storageError" | "unexpectedError";
 
@@ -19,4 +21,12 @@ export function nextStorageFailed(current: boolean, result: StorageResult): bool
     case "unexpectedError":
       return current;
   }
+}
+
+/**
+ * 保存・読み込みで起きたエラーを分ける。
+ * ブラウザが保存を許さない失敗（SessionStorageError）と、それ以外の想定外のエラー（作りのバグなど）
+ */
+export function classifyStorageError(error: unknown): Exclude<StorageResult, "succeeded"> {
+  return error instanceof SessionStorageError ? "storageError" : "unexpectedError";
 }
