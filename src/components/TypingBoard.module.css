@@ -146,6 +146,24 @@
   font-size: 0.85em;
 }
 
+/* CPU が弱点で止まっている間（C2）。文字が「ひるみ！」に変わり、小さく震える */
+.cpuStunned {
+  animation: cpu-stun 0.2s ease-in-out;
+}
+
+@keyframes cpu-stun {
+  0%,
+  100% {
+    transform: translateX(-50%);
+  }
+  33% {
+    transform: translateX(calc(-50% - 2px));
+  }
+  66% {
+    transform: translateX(calc(-50% + 2px));
+  }
+}
+
 /* CPU が次のかなへ進んだとき、左から少しだけ滑り込む */
 @keyframes cpu-step {
   from {
@@ -190,6 +208,11 @@
 
   /* CPU のカーソルは滑らせず、次のかなへパッと移す */
   .cpuMarker {
+    animation: none;
+  }
+
+  /* 弱点で止まったときも震わせない。「ひるみ！」の文字だけで伝える */
+  .cpuStunned {
     animation: none;
   }
 }

@@ -22,3 +22,27 @@ export function weakKanaIndexes(reading: string, weakKeys: readonly string[]): R
   });
   return indexes;
 }
+
+/**
+ * 1キーで打ち終えたかなのうち、「弱点を正しく打った」ことになる位置（0 始まり）。
+ * 弱点のかなを、ミスなしで打ち終えたときだけ数える（おぐこう確定 2026-10-26）。
+ * 1キーで2かな以上打ち終えることがある（拗音、「ん」の次のキーなど）ので、間のかなを全部見る
+ * @param completedBefore キーを押す前に打ち終えていたかなの数
+ * @param completedAfter キーを押した後に打ち終えていたかなの数
+ * @param weakIndexes 弱点のかなの位置（weakKanaIndexes）
+ * @param missedIndexes ミスしたかなの位置（このキーのミスも含めて渡す）
+ */
+export function weakHitsOnKey(
+  completedBefore: number,
+  completedAfter: number,
+  weakIndexes: ReadonlySet<number>,
+  missedIndexes: ReadonlySet<number>,
+): number[] {
+  const hits: number[] = [];
+  for (let index = completedBefore; index < completedAfter; index += 1) {
+    if (weakIndexes.has(index) && !missedIndexes.has(index)) {
+      hits.push(index);
+    }
+  }
+  return hits;
+}

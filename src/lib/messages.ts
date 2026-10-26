@@ -46,6 +46,10 @@ export interface Messages {
   readonly growthChange: (value: string) => string;
   /** この回で、成長する CPU が初めて作れたとき。value は WPM の数 */
   readonly growthStarted: (value: string) => string;
+  /** CPU が止まっている間、CPU のカーソルに添える文字 */
+  readonly cpuStunnedLabel: string;
+  /** CPU が止まったことを伝える文（読み上げにも伝わる） */
+  readonly cpuStunnedStatus: string;
   /** 弱点の印（◆）の説明。value は苦手キーを「・」でつないだもの */
   readonly weakLegend: (value: string) => string;
   /** ブラウザ内に記録を保存できない・読み込めないとき */
@@ -137,7 +141,9 @@ const ja: Messages = {
   growthChange: (value) => `（${value}）`,
   growthStarted: (value) => `${value} WPM（ここから成長）`,
   storageFailed: "記録を保存できない（ブラウザの設定のため）。遊ぶのは続けられるよ",
-  weakLegend: (value) => `◆ は CPU の弱点（あなたの苦手キー: ${value}）`,
+  cpuStunnedLabel: "ひるみ！",
+  cpuStunnedStatus: "CPU がひるんだ！",
+  weakLegend: (value) => `◆ は CPU の弱点（あなたの苦手キー: ${value}）。ミスなしで打つと CPU がひるむ`,
   raceWin: (gap) => `勝ち！ CPU より ${gap} 秒速かった`,
   raceDraw: "同着！ いい勝負",
   raceLoseClose: (gap) => `惜しい！ あと ${gap} 秒。もう一度で追いつこう`,

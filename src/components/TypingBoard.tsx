@@ -8,7 +8,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { basicStrokeProgress } from "@/engines/japanese/basicStrokes";
 import { JapaneseEngine } from "@/engines/japanese/japaneseEngine";
-import { cpuFinishMs, cpuKanaAt, cpuNextChangeMs, type CpuPace } from "@/lib/cpuRival";
+import {
+  cpuFinishMs,
+  cpuKanaAt,
+  cpuNextChangeMs,
+  isCpuStunnedAt,
+  stunEndsInMs,
+  stunIntervals,
+  type CpuPace,
+  type StunInterval,
+} from "@/lib/cpuRival";
+import { WEAK_POINT_STUN_MS } from "@/lib/cpuSpeed";
 import { raceResult, type RaceResult } from "@/lib/raceResult";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
 import { createKeystrokeLog, shouldJudgeKey } from "@/lib/keystrokeLog";
@@ -32,7 +42,7 @@ import {
   type RaceState,
 } from "@/lib/raceFlow";
 import type { FinishedPlay } from "@/lib/sessionRecord";
-import { weakKanaIndexes } from "@/lib/weakPoints";
+import { weakHitsOnKey, weakKanaIndexes } from "@/lib/weakPoints";
 import { computeStats } from "@/lib/stats";
 import type { Topic } from "@/lib/topics";
 import type { KeystrokeLog } from "@/types/typing";
@@ -225,6 +235,17 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
   // CPU が打ち切ったかなの数。カウントダウン中は 0（最初のかなにいる）
   const [cpuKana, setCpuKana] = useState(0);
   const cpuStrokes = session.ok ? session.cpuStrokes : null;
+  // C2: CPU が止まっている区間（弱点をミスなしで打つたびに増える）。キーの処理の中では ref の方を読む
+  const [stuns, setStuns] = useState<readonly StunInterval[]>([]);
+  const stunsRef = useRef<readonly StunInterval[]>([]);
+  // 弱点を打った時刻（0 からのミリ秒）。ここから stunIntervals で区間を作り直す
+  const stunStartsRef = useRef<number[]>([]);
+  // 弱点をミスなしで打ち終えた回数（結果の「弱点ヒット」）。CPU がもうゴールしていた後の分も数える
+  const weakHitCountRef = useRef(0);
+  // ミスしたかなの位置（キーの処理の中で「ミスなしで打ち終えたか」を見るため。表示用の view とは別に持つ）
+  const missedKanaRef = useRef<Set<number>>(new Set<number>());
+  // いま CPU が止まっているか（「ひるみ！」を出す）
+  const [cpuStunned, setCpuStunned] = useState(false);
   // 競走中だけ CPU を動かす。0 の時刻からの経過時間で位置を計算し、次に動く時刻まで待つ（cpuNextChangeMs）。
   // タブを裏に回してタイマーが遅れても、戻ったときの計算で正しい位置に飛ぶ。
   // 自分が打ち切ったら止める。CPU のカーソルは、自分がゴールした瞬間の位置のまま残る
@@ -236,17 +257,22 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
     let timerId: ReturnType<typeof setTimeout> | undefined;
     const tick = (): void => {
       const elapsedMs = elapsedMsBetween(racingZeroAt, perfNow());
-      setCpuKana(cpuKanaAt(elapsedMs, cpuPace, cpuStrokes));
-      const wait = cpuNextChangeMs(elapsedMs, cpuPace, cpuStrokes);
-      if (wait !== null) {
-        timerId = setTimeout(tick, wait);
+      setCpuKana(cpuKanaAt(elapsedMs, cpuPace, cpuStrokes, stuns));
+      setCpuStunned(isCpuStunnedAt(elapsedMs, stuns));
+      // 次にかなが進む時刻と、止まり終わる時刻（「ひるみ！」を消す）の、早い方まで待つ
+      const waits = [cpuNextChangeMs(elapsedMs, cpuPace, cpuStrokes, stuns), stunEndsInMs(elapsedMs, stuns)].filter(
+        (wait): wait is number => wait !== null,
+      );
+      if (waits.length > 0) {
+        timerId = setTimeout(tick, Math.min(...waits));
       }
     };
+    // 弱点を打って止まる区間が増えたときも、ここからやり直して、すぐに止める
     timerId = setTimeout(tick, 0);
     return () => {
       clearTimeout(timerId);
     };
-  }, [racingZeroAt, cpuStrokes, cpuPace]);
+  }, [racingZeroAt, cpuStrokes, cpuPace, stuns]);
 
   // タブを裏に回したとき。カウントダウン中なら止めて、表に戻ったら 3 からやり直す（競走中は止めない）
   useEffect(() => {
@@ -324,6 +350,30 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
         );
       }
 
+      // C2: 弱点のかなをミスなしで打ち終えたら、CPU を止める（おぐこう確定 2026-10-26）
+      if (!result.isCorrect) {
+        missedKanaRef.current.add(indexBeforeKey);
+      }
+      const hits = weakHitsOnKey(
+        indexBeforeKey,
+        engine.getProgress().completedKana,
+        weakIndexes,
+        missedKanaRef.current,
+      );
+      if (hits.length > 0 && atKey.phase === "racing") {
+        weakHitCountRef.current += hits.length;
+        // 止まり始める時刻も、キーを押した時刻（event.timeStamp）で決める。勝ち負けと同じ時計
+        const hitAtMs = elapsedMsBetween(atKey.zeroAt, fromEventTime(event.timeStamp));
+        const cpuTotalKana = session.cpuStrokes[session.cpuStrokes.length - 1] ?? 0;
+        // CPU がもうゴールしていたら、止めない（タイムも変わらない）
+        if (cpuKanaAt(hitAtMs, cpuPace, session.cpuStrokes, stunsRef.current) < cpuTotalKana) {
+          stunStartsRef.current.push(hitAtMs);
+          const nextStuns = stunIntervals(stunStartsRef.current, WEAK_POINT_STUN_MS);
+          stunsRef.current = nextStuns;
+          setStuns(nextStuns);
+        }
+      }
+
       // 打ち切ったら、タイムを決める。打ち切ったキーを押した時刻は event.timeStamp（performance.now と同じ時計）。
       // 打鍵ログの時刻（Date.now）は使わない。時計を混ぜないため（raceClock.ts の PerfMs 型で守る）
       let elapsedMs = 0;
@@ -334,14 +384,16 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
         updateRace(finishedRace);
         elapsedMs = raceElapsedMs(finishedRace) ?? 0;
         // CPU のカーソルを、自分がゴールした瞬間の位置にそろえる（タイマーが少し遅れていても、ずれを残さない）
-        setCpuKana(cpuKanaAt(elapsedMs, cpuPace, session.cpuStrokes));
+        setCpuKana(cpuKanaAt(elapsedMs, cpuPace, session.cpuStrokes, stunsRef.current));
+        setCpuStunned(false);
         // 勝ち負けも、同じ時計（0 の時刻と event.timeStamp）から決める。
         // 打てるのは競走中だけなので、ここでは必ず finished になっている
         if (finishedRace.phase === "finished") {
           race = raceResult(
             finishedRace.zeroAt,
             finishedRace.finishAt,
-            cpuFinishMs(cpuPace, session.cpuStrokes.length),
+            // CPU のタイムには、ゴール前に実際に止まっていた時間を足す（重なりは二重に数えない）
+            cpuFinishMs(cpuPace, session.cpuStrokes.length, stunsRef.current),
           );
           // 記録の保存は親に任せる。最初のキーの時刻は、打ち切ったキーより前に必ず入っている
           const firstKeyAt = firstKeyAtRef.current ?? finishedRace.finishAt;
@@ -385,7 +437,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [session, updateRace, cpuPace, onFinished]);
+  }, [session, updateRace, cpuPace, onFinished, weakIndexes]);
 
   if (!session.ok || view === null) {
     return (
@@ -438,8 +490,13 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
                 // 動くたびに key を変えて作り直し、横から入る小さな動きを毎回やり直す
                 // （動きを減らす設定のときは CSS 側で止め、パッと移る）。
                 // 見た目の目印なので読み上げない。読み上げでは、下の「CPU ゴール」の文で伝える
-                <span key={`cpu-${cpuKana}`} className={styles.cpuMarker} aria-hidden="true">
-                  <span className={styles.cpuName}>{m.cpuLabel}</span>▼
+                <span
+                  key={`cpu-${cpuKana}`}
+                  className={cpuStunned ? `${styles.cpuMarker} ${styles.cpuStunned}` : styles.cpuMarker}
+                  aria-hidden="true"
+                >
+                  {/* 止まっている間は「CPU」の代わりに「ひるみ！」と出す（色ではなく文字で伝える） */}
+                  <span className={styles.cpuName}>{cpuStunned ? m.cpuStunnedLabel : m.cpuLabel}</span>▼
                 </span>
               ) : null}
             </span>
@@ -448,7 +505,7 @@ export function TypingBoard({ topic, counter, onRetry, onNext, onChangeSpeed, cp
       </p>
       {weakIndexes.size > 0 ? <p className={styles.weakLegend}>{m.weakLegend(shownWeakKeys.join("・"))}</p> : null}
       <p className={styles.cpuStatus} aria-live="polite">
-        {cpu.finished ? m.cpuFinished : ""}
+        {cpu.finished ? m.cpuFinished : cpuStunned ? m.cpuStunnedStatus : ""}
       </p>
       <p className={styles.next}>
         {m.nextKeyLabel}
