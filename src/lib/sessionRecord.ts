@@ -4,7 +4,14 @@
 // - buildSessionRecord: 打ち切ったときの値と打鍵ログから、保存する1回分を作る
 // 画面に依存しない純粋な関数にして、単体テストで確かめる。
 
-import type { KeystrokeLog, Language, SessionCpu, SessionMiss, SessionRecord } from "@/types/typing";
+import type {
+  KeystrokeLog,
+  Language,
+  SessionCpu,
+  SessionMiss,
+  SessionRecord,
+  SessionRecordV2,
+} from "@/types/typing";
 import { CPU_SPEEDS, type CpuSpeedId } from "./cpuSpeed";
 
 /** 1単語を5打と数える（stats.ts・cpuRival.ts と同じ物差し） */
@@ -49,6 +56,21 @@ function parseCpu(value: unknown): SessionCpu | null {
   return null;
 }
 
+/** 押すべきキーごとの回数（版2）。キーは文字、値は 0 以上の整数 */
+function parseExpectedCounts(value: unknown): Record<string, number> | null {
+  if (!isObject(value)) {
+    return null;
+  }
+  const counts: Record<string, number> = {};
+  for (const [key, count] of Object.entries(value)) {
+    if (!isNonNegativeNumber(count) || !Number.isInteger(count)) {
+      return null;
+    }
+    counts[key] = count;
+  }
+  return counts;
+}
+
 function parseMisses(value: unknown): SessionMiss[] | null {
   if (!Array.isArray(value)) {
     return null;
@@ -74,7 +96,7 @@ export function parseSessionRecord(value: unknown): SessionRecord | null {
   }
   const { version, id, language, topicId, playedAt, durationMs, reactionMs, firstKeyCorrect, correctKeys } = value;
   if (
-    version !== 1 ||
+    (version !== 1 && version !== 2) ||
     typeof id !== "string" ||
     !isLanguage(language) ||
     typeof topicId !== "string" ||
@@ -96,19 +118,16 @@ export function parseSessionRecord(value: unknown): SessionRecord | null {
   if (cpu === null || misses === null) {
     return null;
   }
-  return {
-    version,
-    id,
-    language,
-    topicId,
-    cpu,
-    playedAt,
-    durationMs,
-    reactionMs,
-    firstKeyCorrect,
-    correctKeys,
-    misses,
-  };
+  const base = { id, language, topicId, cpu, playedAt, durationMs, reactionMs, firstKeyCorrect, correctKeys, misses };
+  if (version === 1) {
+    return { version, ...base };
+  }
+  // 版2は、押すべきキーごとの回数も確かめる
+  const expectedCounts = parseExpectedCounts(value.expectedCounts);
+  if (expectedCounts === null) {
+    return null;
+  }
+  return { version, ...base, expectedCounts };
 }
 
 /** 打つ速さを出すのに使う値。保存した記録（SessionRecord）は、そのまま渡せる */
@@ -154,12 +173,17 @@ export interface SessionContext {
 }
 
 /** 打ち切ったときの値と打鍵ログから、保存する1回分を作る */
-export function buildSessionRecord(play: FinishedPlay, context: SessionContext): SessionRecord {
+export function buildSessionRecord(play: FinishedPlay, context: SessionContext): SessionRecordV2 {
   const misses: SessionMiss[] = play.logs
     .filter((log) => !log.isCorrect)
     .map((log) => ({ expected: log.expectedKey, pressed: log.pressedKey }));
+  // 押すべきキーごとの回数。ミスした回も「押すべきだった回」に数える（苦手キーのミス率の分母）
+  const expectedCounts: Record<string, number> = {};
+  for (const log of play.logs) {
+    expectedCounts[log.expectedKey] = (expectedCounts[log.expectedKey] ?? 0) + 1;
+  }
   return {
-    version: 1,
+    version: 2,
     id: context.id,
     language: context.language,
     topicId: context.topicId,
@@ -171,6 +195,7 @@ export function buildSessionRecord(play: FinishedPlay, context: SessionContext):
     firstKeyCorrect: play.logs[0]?.isCorrect ?? false,
     correctKeys: play.logs.length - misses.length,
     misses,
+    expectedCounts,
   };
 }
 

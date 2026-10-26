@@ -1,0 +1,74 @@
+// 苦手キーを、保存した記録から決める（C2「苦手キーが敵の弱点」。おぐこう確定 2026-10-26）。
+// - 最近20回の記録を見る。どの速さで遊んだ回も入れる
+// - 5回以上「押すべきだった」キーのうち、2回以上ミスしたものが候補
+// - 候補のうち、ミス率（ミスした回数 ÷ 押すべきだった回数）の高い上位3つ
+// - 条件に届くキーが1つもなければ、空（弱点の印を出さない）
+// 最近5回ではなく20回にしたのは、5回だとキーごとの回数が少なすぎて、1回のミスで苦手扱いになるため。
+// 画面に依存しない純粋な関数にして、単体テストで確かめる。
+
+import type { SessionRecord, SessionRecordV2 } from "@/types/typing";
+
+/** 何回分の記録から決めるか */
+export const WEAK_RECENT_COUNT = 20;
+/** 候補になるのに要る「押すべきだった回数」 */
+export const WEAK_MIN_ATTEMPTS = 5;
+/** 候補になるのに要る「ミスした回数」 */
+export const WEAK_MIN_MISSES = 2;
+/** 苦手キーとして出す数 */
+export const WEAK_TOP_COUNT = 3;
+
+export interface WeakKey {
+  /** 押すべきだったキー */
+  readonly key: string;
+  /** 押すべきだった回数（ミスした回も含む） */
+  readonly attempts: number;
+  /** ミスした回数 */
+  readonly misses: number;
+  /** ミス率（0〜1） */
+  readonly missRate: number;
+}
+
+/**
+ * 記録から、苦手キー（多くて3つ、ミス率の高い順）を決める。
+ * 押すべきキーごとの回数を持つのは版2の記録だけなので、版1の記録は数えない。
+ * 「最近20回」は、版2の記録のうち新しい方の20回（版1が混ざっていても、数えられる回数を減らさないため）
+ * @param records 保存した記録。古い順（後ろほど新しい）に並んでいること（SessionRepository の findAll の順）
+ */
+export function weakKeysFrom(records: readonly SessionRecord[]): WeakKey[] {
+  const recent = records
+    .filter((record): record is SessionRecordV2 => record.version === 2)
+    .slice(-WEAK_RECENT_COUNT);
+
+  const attempts = new Map<string, number>();
+  const misses = new Map<string, number>();
+  for (const record of recent) {
+    for (const [key, count] of Object.entries(record.expectedCounts)) {
+      attempts.set(key, (attempts.get(key) ?? 0) + count);
+    }
+    for (const miss of record.misses) {
+      misses.set(miss.expected, (misses.get(miss.expected) ?? 0) + 1);
+    }
+  }
+
+  const candidates: WeakKey[] = [];
+  for (const [key, attemptCount] of attempts) {
+    const missCount = misses.get(key) ?? 0;
+    if (attemptCount >= WEAK_MIN_ATTEMPTS && missCount >= WEAK_MIN_MISSES) {
+      candidates.push({ key, attempts: attemptCount, misses: missCount, missRate: missCount / attemptCount });
+    }
+  }
+
+  // ミス率が高い順。同じなら、ミスした回数が多い順。それも同じなら、キーの文字の順（毎回同じ結果にするため）
+  candidates.sort((a, b) => {
+    // ミス率は割り算で小数の誤差が出るので、掛け算で比べる（a.misses / a.attempts と b.misses / b.attempts）
+    const byRate = b.misses * a.attempts - a.misses * b.attempts;
+    if (byRate !== 0) {
+      return byRate;
+    }
+    if (b.misses !== a.misses) {
+      return b.misses - a.misses;
+    }
+    return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+  });
+  return candidates.slice(0, WEAK_TOP_COUNT);
+}

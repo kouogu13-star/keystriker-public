@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import type { SessionMiss, SessionRecord, SessionRecordV2 } from "@/types/typing";
+// テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
+import { WEAK_RECENT_COUNT, weakKeysFrom } from "./weakKeys";
+
+/** 押すべきキーごとの回数と、ミスした押すべきキーの一覧から、版2の記録を作る */
+function play(expectedCounts: Record<string, number>, missedKeys: readonly string[] = []): SessionRecordV2 {
+  const misses: SessionMiss[] = missedKeys.map((expected) => ({ expected, pressed: "?" }));
+  return {
+    version: 2,
+    id: "id",
+    language: "ja",
+    topicId: "it-01",
+    cpu: { kind: "fixed", speed: "normal", wpm: 45, reactionMs: 400 },
+    playedAt: 1_760_000_000_000,
+    durationMs: 3000,
+    reactionMs: 400,
+    firstKeyCorrect: true,
+    correctKeys: 10,
+    misses,
+    expectedCounts,
+  };
+}
+
+describe("weakKeysFrom", () => {
+  it("記録が無ければ空（印を出さない）", () => {
+    expect(weakKeysFrom([])).toEqual([]);
+  });
+
+  it("5回以上打っていて2回以上ミスしたキーが候補。ミス率も返す", () => {
+    expect(weakKeysFrom([play({ h: 5 }, ["h", "h"])])).toEqual([{ key: "h", attempts: 5, misses: 2, missRate: 0.4 }]);
+  });
+
+  it("押すべきだった回数が 4回なら、2回ミスしても候補にしない（境目）", () => {
+    expect(weakKeysFrom([play({ h: 4 }, ["h", "h"])])).toEqual([]);
+  });
+
+  it("ミスが1回なら、ミス率が高くても候補にしない（境目）", () => {
+    expect(weakKeysFrom([play({ h: 5 }, ["h"])])).toEqual([]);
+  });
+
+  it("何回分かの記録を合わせて数える", () => {
+    const records = [play({ k: 3 }, ["k"]), play({ k: 3 }, ["k"])];
+    expect(weakKeysFrom(records)).toEqual([{ key: "k", attempts: 6, misses: 2, missRate: 2 / 6 }]);
+  });
+
+  it("候補が4つ以上なら、ミス率の高い上位3つ", () => {
+    const record = play({ a: 5, b: 5, c: 5, d: 5 }, ["a", "a", "b", "b", "b", "c", "c", "c", "c", "d", "d", "d", "d", "d"]);
+    expect(weakKeysFrom([record]).map((weak) => weak.key)).toEqual(["d", "c", "b"]);
+  });
+
+  it("ミス率が同じなら、ミスした回数が多い方。それも同じなら、キーの文字の順", () => {
+    // x: 2/5、y: 4/10（同じ 0.4、ミスは y が多い）、z と w: 2/5（x と同じ）
+    const record = play({ x: 5, y: 10, z: 5, w: 5 }, ["x", "x", "y", "y", "y", "y", "z", "z", "w", "w"]);
+    expect(weakKeysFrom([record]).map((weak) => weak.key)).toEqual(["y", "w", "x"]);
+  });
+
+  it(`新しい方の ${WEAK_RECENT_COUNT}回だけを見る（21回前のミスは数えない）`, () => {
+    const old = play({ h: 5 }, ["h", "h", "h"]);
+    const recent = Array.from({ length: WEAK_RECENT_COUNT }, () => play({ h: 5 }));
+    expect(weakKeysFrom([old, ...recent])).toEqual([]);
+    expect(weakKeysFrom([old, ...recent.slice(1)])).toEqual([
+      { key: "h", attempts: 100, misses: 3, missRate: 0.03 },
+    ]);
+  });
+
+  it("版1の記録（押すべきキーの回数が無い）は数えない", () => {
+    const v1: SessionRecord = {
+      version: 1,
+      id: "old",
+      language: "ja",
+      topicId: "it-01",
+      cpu: { kind: "fixed", speed: "normal", wpm: 45, reactionMs: 400 },
+      playedAt: 1_760_000_000_000,
+      durationMs: 3000,
+      reactionMs: 400,
+      firstKeyCorrect: true,
+      correctKeys: 10,
+      misses: [
+        { expected: "h", pressed: "j" },
+        { expected: "h", pressed: "j" },
+      ],
+    };
+    expect(weakKeysFrom([v1, play({ h: 5 })])).toEqual([]);
+  });
+
+  it("どの速さの CPU と遊んだ回も、同じように数える", () => {
+    const growing: SessionRecordV2 = { ...play({ h: 3 }, ["h"]), cpu: { kind: "growing", wpm: 40, reactionMs: 500 } };
+    const fast: SessionRecordV2 = { ...play({ h: 2 }, ["h"]), cpu: { kind: "fixed", speed: "fast", wpm: 70, reactionMs: 400 } };
+    expect(weakKeysFrom([growing, fast]).map((weak) => weak.key)).toEqual(["h"]);
+  });
+});

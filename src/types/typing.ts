@@ -47,11 +47,10 @@ export interface SessionMiss {
  * 時刻は2つの時計を分けて持つ（おぐこう確定 2026-10-21）。
  * - いつ打ったか（playedAt）は Date.now
  * - 何秒かかったか（durationMs・reactionMs）は performance.now の時計で測ったミリ秒
- * 測ったままの値を保存し、丸めるのは使うときだけ。打つ速さの WPM などは、ここから計算で出す
+ * 測ったままの値を保存し、丸めるのは使うときだけ。打つ速さの WPM などは、ここから計算で出す。
+ * 版（version）で形を見分ける。版1と版2の共通の部分がこれ
  */
-export interface SessionRecord {
-  /** データの形の版。形を変えるときに、古い記録を見分けるため */
-  readonly version: 1;
+interface SessionRecordBase {
   readonly id: string;
   readonly language: Language;
   /** お題の id（topics.ts） */
@@ -69,6 +68,23 @@ export interface SessionRecord {
   readonly correctKeys: number;
   readonly misses: readonly SessionMiss[];
 }
+
+/** 版1（2026-10-23〜）。押すべきキーごとの回数を持たない */
+export interface SessionRecordV1 extends SessionRecordBase {
+  readonly version: 1;
+}
+
+/**
+ * 版2（2026-10-26〜、C2 の苦手キーのため）。
+ * 押すべきキーごとに、何回押すべきだったか（ミスした回も含む）を持つ。例: { "a": 4, "k": 2 }
+ */
+export interface SessionRecordV2 extends SessionRecordBase {
+  readonly version: 2;
+  readonly expectedCounts: Readonly<Record<string, number>>;
+}
+
+/** 1回のプレイ結果。新しく保存するのは版2。版1は読めるようにしておく */
+export type SessionRecord = SessionRecordV1 | SessionRecordV2;
 
 /**
  * 保存の窓口。

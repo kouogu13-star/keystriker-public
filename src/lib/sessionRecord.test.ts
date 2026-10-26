@@ -110,11 +110,11 @@ describe("buildSessionRecord", () => {
     playedAt: 1_760_000_000_000,
   } as const;
 
-  it("打鍵ログから、正しいキー数・ミス・最初のキーの正誤を数える", () => {
+  it("打鍵ログから、正しいキー数・ミス・最初のキーの正誤・押すべきキーごとの回数を数える（版2）", () => {
     const logs = [log("k", "k"), log("u", "i"), log("u", "u")];
     const built = buildSessionRecord({ durationMs: 1800, reactionMs: 450, logs }, CONTEXT);
     expect(built).toEqual({
-      version: 1,
+      version: 2,
       id: "id-9",
       language: "ja",
       topicId: "it-04",
@@ -125,6 +125,8 @@ describe("buildSessionRecord", () => {
       firstKeyCorrect: true,
       correctKeys: 2,
       misses: [{ expected: "u", pressed: "i" }],
+      // u はミスした回も「押すべきだった回」に数えるので 2回
+      expectedCounts: { k: 1, u: 2 },
     });
   });
 
@@ -142,5 +144,26 @@ describe("buildSessionRecord", () => {
 describe("createSessionId", () => {
   it("毎回ちがう文字を返す", () => {
     expect(createSessionId()).not.toBe(createSessionId());
+  });
+});
+
+describe("parseSessionRecord（版2）", () => {
+  const V2: SessionRecord = { ...BASE, version: 2, expectedCounts: { a: 3, " ": 1 } };
+
+  it("版2の記録を、押すべきキーごとの回数ごと読める（JSON にして戻しても同じ）", () => {
+    expect(parseSessionRecord(JSON.parse(JSON.stringify(V2)))).toEqual(V2);
+  });
+
+  it("版1の記録も、今までどおり読める（回数は持たない）", () => {
+    const parsed = parseSessionRecord(JSON.parse(JSON.stringify(BASE)));
+    expect(parsed?.version).toBe(1);
+    expect(parsed).not.toHaveProperty("expectedCounts");
+  });
+
+  it("版2なのに回数が無い・形が違うと null", () => {
+    expect(parseSessionRecord({ ...BASE, version: 2 })).toBeNull();
+    expect(parseSessionRecord({ ...BASE, version: 2, expectedCounts: { a: -1 } })).toBeNull();
+    expect(parseSessionRecord({ ...BASE, version: 2, expectedCounts: { a: 1.5 } })).toBeNull();
+    expect(parseSessionRecord({ ...BASE, version: 2, expectedCounts: [1, 2] })).toBeNull();
   });
 });
