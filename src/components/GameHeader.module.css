@@ -1,0 +1,56 @@
+/* ヘッダー。高さ 56px、左右の余白 44px（README の寸法）。狭い画面では右側を下に折り返す */
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  min-height: 56px;
+  padding: 0.5rem 44px;
+}
+
+.side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+/* ロゴ: Dela Gothic One 24px、少し斜め（skewX(-10deg)）。光は飾りのロゴだけに付ける */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15em;
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  transform: skewX(-10deg);
+}
+
+.logoKey {
+  color: var(--color-text);
+}
+
+.logoStriker {
+  color: var(--color-accent);
+  text-shadow: var(--glow-accent);
+}
+
+/* 横の紫の短い斜線 */
+.logoSlash {
+  display: inline-block;
+  width: 6px;
+  height: 0.9em;
+  margin-right: 0.4em;
+  background: var(--color-cpu);
+  box-shadow: var(--glow-cpu);
+  transform: skewX(-20deg);
+}
+
+/* 狭い画面では左右の余白を減らす */
+@media (max-width: 720px) {
+  .header {
+    padding: 0.5rem 16px;
+  }
+}

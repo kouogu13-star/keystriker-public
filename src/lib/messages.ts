@@ -93,9 +93,22 @@ export interface Messages {
   /** いま何問目か。value は「3 / 25」のような形 */
   readonly topicCounter: (value: string) => string;
   /** スタート画面の見出し */
-  readonly startHeading: string;
-  /** スタート画面の説明 */
-  readonly startDescription: string;
+  /** ロゴの2つの部分（KEY は白、STRIKER は水色で出す） */
+  readonly logoKey: string;
+  readonly logoStriker: string;
+  /** スタート画面のヘッダーの右に出す注意 */
+  readonly imeBadge: string;
+  /** スタート画面の、大きなロゴの上の英字のラベル */
+  readonly startEyebrow: string;
+  /** スタート画面の副題 */
+  readonly startSubtitle: string;
+  /** CPU を選ぶ欄の、英字のラベル */
+  readonly rivalSelectLabel: string;
+  /** 選んでいるカードに付ける札（色だけに頼らず、文字でも伝える） */
+  readonly selectedTag: string;
+  /** スタート画面の説明（2行）。0 で同時にスタートすること、記録をブラウザに保存すること */
+  readonly startNoteSync: string;
+  readonly startNoteStorage: string;
   /** スタートボタン */
   readonly startButton: string;
   /** 「もう一度（同じお題）」ボタン */
@@ -170,13 +183,20 @@ const ja: Messages = {
   resultMissKeysHeading: "間違えやすいキー",
   noMissKeys: "ミスなし",
   topicCounter: (value) => `お題 ${value}`,
-  startHeading: "タイピング練習",
-  startDescription: "お題の読みを、ローマ字で打とう。3・2・1 のカウントダウンの 0 から、タイムを計るよ。",
+  logoKey: "KEY",
+  logoStriker: "STRIKER",
+  imeBadge: "IME OFF で遊んでね",
+  startEyebrow: "TYPING RACE",
+  startSubtitle: "あなたと同じ速さで強くなるライバル",
+  rivalSelectLabel: "RIVAL SELECT",
+  selectedTag: "選択中",
+  startNoteSync: "お題の読みをローマ字で打とう。3・2・1 の 0 で、あなたと CPU が同時にスタート",
+  startNoteStorage: "記録はこのブラウザの中に保存されて、成長する CPU の強さになるよ",
   startButton: "スタート",
   retryButton: "もう一度",
   nextButton: "次のお題",
   changeSpeedButton: "速さを変える",
-  speedLegend: "CPU の速さ",
+  speedLegend: "CPU の速さをえらぶ",
   speedSlow: "ゆっくり",
   speedNormal: "ふつう",
   speedFast: "はやい",

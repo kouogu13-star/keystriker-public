@@ -1,74 +1,195 @@
-/* スタート画面。見た目の作り込みはしない。盤面と同じく中央にそろえるだけ */
+/*
+ * スタート画面（README の「スタート」）。1280px 幅を基準に、狭い画面では折り返す。
+ * 左右の余白 60px。色・フォントは globals.css の変数だけを使う
+ */
 
 .screen {
   display: flex;
   flex-direction: column;
+  gap: 1.75rem;
+  min-height: 100vh;
+  padding-bottom: 2.5rem;
+}
+
+/* ヘッダーの右の「IME OFF で遊んでね」。枠で囲んだ札にする */
+.imeBadge {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--color-panel-border);
+  background: var(--color-panel-bg);
+  color: var(--color-text-sub);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+/* 中央: TYPING RACE、大きなロゴ、副題 */
+.hero {
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 1.25rem;
-  padding: 3rem 1.5rem;
+  gap: 0.75rem;
+  padding: 1rem 60px 0;
   text-align: center;
 }
 
-.heading {
-  font-size: 2rem;
+/* 英字のラベル（TYPING RACE、RIVAL SELECT）。Chakra Petch、字間を広く */
+.eyebrow {
+  color: var(--color-accent);
+  font-family: var(--font-label);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+}
+
+/* 大きなロゴ: Dela Gothic One 118px、斜め skewX(-8deg)、ずらした影 8px 8px 0（ぼかさない） */
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(56px, 9.2vw, 118px);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-shadow: var(--shadow-heading);
+  transform: skewX(-8deg);
+}
+
+.titleAccent {
+  color: var(--color-accent);
+}
+
+.subtitle {
+  color: var(--color-text-sub);
+  font-size: 1.3rem;
   font-weight: 700;
 }
 
-/* CPU の速さを選ぶ欄。3つを横に並べ、狭い画面では折り返す */
-.speeds {
+/* CPU を選ぶ欄 */
+.rivals {
+  min-width: 0; /* fieldset が中身の幅に広がって、はみ出さないようにする */
+  padding: 0 60px;
+  border: none;
+}
+
+/* legend を、ふつうの段落のように横いっぱいに並べる（float にすると、fieldset の枠の上に乗らない） */
+.rivalLegend {
+  float: left;
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.75rem;
-  padding: 0.75rem 1rem;
-  border: 2px solid currentColor;
-  border-radius: var(--radius-lg);
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+  width: 100%;
+  margin-bottom: 0.9rem;
 }
 
-.legend {
-  padding: 0 0.4rem;
-  font-weight: 700;
+.rivalTitle {
+  font-size: 1.2rem;
+  font-weight: 900;
 }
 
-/* 1つの選択肢。文字の部分を押しても選べるよう、label で囲む */
-.speed {
+/* 4枚のカード。4列、間 16px。狭い画面では2列、さらに狭いと1列 */
+.cards {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+/* カード1枚: 高さ 158px、角を 18px 切る（Frame.module.css の .frame と一緒に使う） */
+.card {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
   gap: 0.4rem;
-  padding: 0.3rem 0.6rem;
+  min-height: 158px;
+  padding: 1.1rem 1.4rem;
   cursor: pointer;
 }
 
-/* ラジオボタンを少し大きくして、押しやすく、選んだ印を見やすくする */
-.speed input {
+/* ラジオボタン。少し大きくして、選んだ印を見やすくする */
+.card input {
   width: 1.2rem;
   height: 1.2rem;
-  accent-color: var(--color-text);
+  accent-color: var(--color-accent);
 }
 
-/* フォーカスは、ボタンと同じく太い外枠で示す（色に頼らない） */
-.speed input:focus-visible {
+/* フォーカスは、色に頼らない太い枠で示す（カードの内側に入るよう、ラジオボタンのすぐ外に出す） */
+.card input:focus-visible {
   outline: 3px solid var(--color-text);
   outline-offset: 3px;
 }
 
-/* 成長する CPU。横の文が長いので、1行まるごと使って、3段階の下に置く */
-.growing {
-  flex-basis: 100%;
-  justify-content: center;
+.cardName {
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+
+.cardDetail {
+  color: var(--color-text-sub);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+
+/* 選んでいるカード: 白い 3px の枠＋内側に紫の 3px（色だけでなく、枠の太さと「選択中」の札でも伝える） */
+.cardSelected {
+  --frame-color: var(--color-text);
+  --frame-width: 3px;
+
+  box-shadow:
+    inset 0 0 0 3px var(--color-text),
+    inset 0 0 0 6px var(--color-cpu);
+}
+
+/* 「選択中」の札。紫の地に濃い文字 */
+.selectedTag {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  padding: 0.1rem 0.55rem;
+  background: var(--color-cpu);
+  color: var(--color-on-accent);
+  font-size: 0.8rem;
+  font-weight: 900;
+}
+
+.notice {
+  padding: 0 60px;
+  color: var(--color-text-sub);
+  font-size: 0.95rem;
+}
+
+/* 下: 説明2行と、塗りのスタートボタン。狭い画面では縦に並べる */
+.footer {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  padding: 0 60px;
 }
 
-.speedName {
-  font-weight: 700;
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--color-text-sub);
+  font-size: 1rem;
 }
 
-.speedWpm {
-  font-size: 0.875rem;
-  opacity: 0.8;
+@media (max-width: 1000px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
-.hint {
-  font-size: 0.875rem;
-  opacity: 0.8;
+@media (max-width: 720px) {
+  .hero,
+  .rivals,
+  .notice,
+  .footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

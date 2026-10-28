@@ -1,0 +1,41 @@
+/*
+ * 角を斜めに切った枠（パネル・カード）。README の「形」。
+ * clip-path の polygon で左上と右下の角を切る。
+ * ふつうの border は切った角で途切れるので、枠の線は次の2つで描く。
+ *   - まっすぐな辺: 内側の影（inset の box-shadow）
+ *   - 切った角の斜めの辺: 角の四角に、斜めの線のグラデーションを置く（線のまん中が、切った辺にちょうど重なる）
+ * 使う側は、--cut（切る大きさ）・--frame-color（線の色）・--frame-bg（地の色）・--frame-width（線の太さ）を上書きできる
+ */
+.frame {
+  --cut: var(--cut-card);
+  --frame-color: var(--color-panel-border);
+  --frame-bg: var(--color-panel-bg);
+  --frame-width: 1px;
+
+  position: relative;
+  clip-path: polygon(
+    var(--cut) 0,
+    100% 0,
+    100% calc(100% - var(--cut)),
+    calc(100% - var(--cut)) 100%,
+    0 100%,
+    0 var(--cut)
+  );
+  background:
+    linear-gradient(
+        to bottom right,
+        transparent calc(50% - var(--frame-width)),
+        var(--frame-color) calc(50% - var(--frame-width)) calc(50% + var(--frame-width)),
+        transparent calc(50% + var(--frame-width))
+      )
+      top left / var(--cut) var(--cut) no-repeat,
+    linear-gradient(
+        to bottom right,
+        transparent calc(50% - var(--frame-width)),
+        var(--frame-color) calc(50% - var(--frame-width)) calc(50% + var(--frame-width)),
+        transparent calc(50% + var(--frame-width))
+      )
+      bottom right / var(--cut) var(--cut) no-repeat,
+    var(--frame-bg);
+  box-shadow: inset 0 0 0 var(--frame-width) var(--frame-color);
+}

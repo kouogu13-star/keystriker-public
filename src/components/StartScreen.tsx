@@ -1,6 +1,6 @@
 "use client";
 
-// スタート画面。説明、CPU を選ぶ欄、開始ボタンを出す。
+// スタート画面。ロゴ、副題、CPU を選ぶ4枚のカード、説明、開始ボタンを出す（見た目は docs/design/keystriker-v4/README.md）。
 // 開始ボタンには最初からフォーカスを当てる。マウスを使わなくても、Enter か Space で始められるようにするため。
 
 import { useEffect, useRef } from "react";
@@ -8,7 +8,9 @@ import type { CpuChoice } from "@/lib/cpuChoice";
 import { CPU_SPEEDS } from "@/lib/cpuSpeed";
 import type { GrowingCpu } from "@/lib/growingCpu";
 import { cpuSpeedName, type Messages } from "@/lib/messages";
+import frameStyles from "./Frame.module.css";
 import buttonStyles from "./GameButton.module.css";
+import { GameHeader } from "./GameHeader";
 import styles from "./StartScreen.module.css";
 
 interface StartScreenProps {
@@ -32,6 +34,33 @@ function growingDetail(growing: GrowingCpu | null, m: Messages): string {
   return growing.ready ? m.growingNow(String(growing.wpm)) : m.growingRemaining(String(growing.remaining));
 }
 
+interface RivalCardProps {
+  readonly m: Messages;
+  readonly value: CpuChoice;
+  readonly selected: boolean;
+  readonly onSelect: () => void;
+  readonly name: string;
+  readonly detail: string;
+}
+
+/**
+ * CPU を選ぶカード1枚。中身は今までどおりのラジオボタン（矢印キーでも選び直せる。ブラウザ標準の動き）。
+ * 選んでいるカードは、白い太枠＋紫の内枠＋「選択中」の札で示す（色だけに頼らない）
+ */
+function RivalCard({ m, value, selected, onSelect, name, detail }: RivalCardProps) {
+  const className = [frameStyles.frame, styles.card, selected ? styles.cardSelected : undefined]
+    .filter((part): part is string => part !== undefined)
+    .join(" ");
+  return (
+    <label className={className}>
+      <input type="radio" name="cpu-speed" value={value} checked={selected} onChange={onSelect} />
+      <span className={styles.cardName}>{name}</span>
+      <span className={styles.cardDetail}>{detail}</span>
+      {selected ? <span className={styles.selectedTag}>{m.selectedTag}</span> : null}
+    </label>
+  );
+}
+
 export function StartScreen({ m, onStart, choice, onChoiceChange, growing, storageFailed }: StartScreenProps) {
   const startButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -42,57 +71,72 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing, stora
   }, []);
 
   return (
-    <section className={styles.screen} aria-labelledby="start-heading">
-      <h1 id="start-heading" className={styles.heading}>
-        {m.startHeading}
-      </h1>
-      <p>{m.startDescription}</p>
-      {/*
-        CPU はラジオボタンで選ぶ。fieldset と legend で「CPU の速さ」のまとまりだと読み上げにも伝わる。
-        選んだものには丸い印が付くので、色が見えなくてもわかる。矢印キーでも選び直せる（ブラウザ標準の動き）
-      */}
-      <fieldset className={styles.speeds}>
-        <legend className={styles.legend}>{m.speedLegend}</legend>
-        {CPU_SPEEDS.map((option) => (
-          <label key={option.id} className={styles.speed}>
-            <input
-              type="radio"
-              name="cpu-speed"
+    <div className={styles.screen}>
+      <GameHeader m={m}>
+        <p className={styles.imeBadge}>{m.imeBadge}</p>
+      </GameHeader>
+
+      <section className={styles.hero} aria-labelledby="start-heading">
+        <p className={styles.eyebrow}>{m.startEyebrow}</p>
+        {/* 大きなロゴ。読み上げでは、2つの部分をつなげず「KEY STRIKER」と読ませる */}
+        <h1 id="start-heading" className={styles.title} aria-label={`${m.logoKey} ${m.logoStriker}`}>
+          <span aria-hidden="true">{m.logoKey}</span>
+          <span className={styles.titleAccent} aria-hidden="true">
+            {m.logoStriker}
+          </span>
+        </h1>
+        <p className={styles.subtitle}>{m.startSubtitle}</p>
+      </section>
+
+      {/* fieldset と legend で「CPU の速さをえらぶ」のまとまりだと、読み上げにも伝わる */}
+      <fieldset className={styles.rivals}>
+        <legend className={styles.rivalLegend}>
+          <span className={styles.eyebrow}>{m.rivalSelectLabel}</span>
+          <span className={styles.rivalTitle}>{m.speedLegend}</span>
+        </legend>
+        <div className={styles.cards}>
+          {CPU_SPEEDS.map((option) => (
+            <RivalCard
+              key={option.id}
+              m={m}
               value={option.id}
-              checked={option.id === choice}
-              onChange={() => onChoiceChange(option.id)}
+              selected={option.id === choice}
+              onSelect={() => onChoiceChange(option.id)}
+              name={cpuSpeedName(option.id, m)}
+              detail={m.wpmValue(String(option.wpm))}
             />
-            <span className={styles.speedName}>{cpuSpeedName(option.id, m)}</span>
-            <span className={styles.speedWpm}>{m.wpmValue(String(option.wpm))}</span>
-          </label>
-        ))}
-        {/* 成長する CPU は、横の文が長いので1行を使う。いまの WPM を数字で見せて、強くなった実感につなげる */}
-        <label className={`${styles.speed} ${styles.growing}`}>
-          <input
-            type="radio"
-            name="cpu-speed"
+          ))}
+          <RivalCard
+            m={m}
             value="growing"
-            checked={choice === "growing"}
-            onChange={() => onChoiceChange("growing")}
+            selected={choice === "growing"}
+            onSelect={() => onChoiceChange("growing")}
+            name={m.speedGrowing}
+            detail={growingDetail(growing, m)}
           />
-          <span className={styles.speedName}>{m.speedGrowing}</span>
-          <span className={styles.speedWpm}>{growingDetail(growing, m)}</span>
-        </label>
+        </div>
       </fieldset>
+
       {storageFailed ? (
-        <p className={styles.hint} role="status">
+        <p className={styles.notice} role="status">
           {m.storageFailed}
         </p>
       ) : null}
-      <button
-        type="button"
-        ref={startButtonRef}
-        className={`${buttonStyles.button} ${buttonStyles.primary}`}
-        onClick={onStart}
-      >
-        {m.startButton}
-      </button>
-      <p className={styles.hint}>{m.imeHint}</p>
-    </section>
+
+      <div className={styles.footer}>
+        <div className={styles.notes}>
+          <p>{m.startNoteSync}</p>
+          <p>{m.startNoteStorage}</p>
+        </div>
+        <button
+          type="button"
+          ref={startButtonRef}
+          className={`${buttonStyles.button} ${buttonStyles.primary}`}
+          onClick={onStart}
+        >
+          {m.startButton}
+        </button>
+      </div>
+    </div>
   );
 }

@@ -49,6 +49,7 @@
   /* 角を斜めに切る大きさ（clip-path の polygon で使う） */
   --cut-card: 18px; /* パネル・カード */
   --cut-button: 14px; /* ボタン */
+  --cut-button-primary: 16px; /* 主なボタン（塗り） */
   --cut-key: 16px; /* NEXT KEY のキー */
 
   /* 影と光 */
