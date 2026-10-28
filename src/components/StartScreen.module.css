@@ -22,7 +22,7 @@
   gap: 0.75rem;
   padding: 0.75rem 1rem;
   border: 2px solid currentColor;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-lg);
 }
 
 .legend {
@@ -43,12 +43,12 @@
 .speed input {
   width: 1.2rem;
   height: 1.2rem;
-  accent-color: var(--foreground);
+  accent-color: var(--color-text);
 }
 
 /* フォーカスは、ボタンと同じく太い外枠で示す（色に頼らない） */
 .speed input:focus-visible {
-  outline: 3px solid var(--foreground);
+  outline: 3px solid var(--color-text);
   outline-offset: 3px;
 }
 

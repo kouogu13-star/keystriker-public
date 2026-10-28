@@ -15,7 +15,7 @@
   min-width: 8rem;
   padding: 0.6rem 1.4rem;
   border: 2px solid currentColor;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-lg);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -26,9 +26,9 @@
 
 /* 主なボタン（次のお題・スタート）。文字色と背景色を入れ替えて塗りつぶす */
 .primary {
-  background: var(--foreground);
-  color: var(--background);
-  border-color: var(--foreground);
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-color: var(--color-text);
 }
 
 /*
@@ -36,9 +36,9 @@
  * outline（外側の線）は文字色、その内側に背景色の隙間を空けるので、明るい背景でも暗い背景でも見える
  */
 .button:focus-visible {
-  outline: 3px solid var(--foreground);
+  outline: 3px solid var(--color-text);
   outline-offset: 4px;
-  box-shadow: 0 0 0 4px var(--background);
+  box-shadow: var(--shadow-focus-gap);
   text-decoration: underline;
   text-underline-offset: 0.25em;
 }

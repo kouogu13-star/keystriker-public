@@ -4,7 +4,7 @@
   min-width: 16rem;
   padding: 1rem 1.5rem;
   border: 2px solid currentColor;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-lg);
 }
 
 .heading {
@@ -69,6 +69,6 @@
   min-width: 2rem;
   padding: 0.05rem 0.5rem;
   border: 2px solid currentColor;
-  border-radius: 0.4rem;
-  font-family: var(--font-geist-mono), monospace;
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
 }

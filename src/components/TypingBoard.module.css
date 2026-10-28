@@ -8,28 +8,14 @@
  * 色は仮置き。デザインの方向性が決まったら、下の変数だけ差し替える。
  */
 
+/* 色の値は src/app/globals.css の CSS 変数にある（--color-correct・--color-miss・--color-cpu。ダークモードの値も） */
 .board {
-  /* 白背景で文字とのコントラスト比 4.5:1 以上になる濃さにしている */
-  --correct: #1d4ed8;
-  --miss: #c2410c;
-  /* CPU のカーソル。青（打てた）・橙（ミス）・赤・緑のどれとも被らない紫系（AI仮置き） */
-  --cpu: #7c3aed;
-
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1.25rem;
   padding: 3rem 1.5rem;
   text-align: center;
-}
-
-/* ダークモードでは、暗い背景で読める明るさに上げる */
-@media (prefers-color-scheme: dark) {
-  .board {
-    --correct: #60a5fa;
-    --miss: #fb923c;
-    --cpu: #a78bfa;
-  }
 }
 
 /* 何問目か。お題の邪魔にならないよう小さく */
@@ -70,14 +56,14 @@
   display: inline-block;
   padding: 0 0.1em;
   border: 2px solid transparent;
-  border-radius: 0.3em;
+  border-radius: var(--radius-cell);
   text-underline-offset: 0.3em;
   text-decoration-thickness: 2px;
 }
 
 /* 打てた: 青系 + 実線の下線 */
 .done {
-  color: var(--correct);
+  color: var(--color-correct);
   text-decoration-line: underline;
   text-decoration-style: solid;
 }
@@ -91,7 +77,7 @@
 .missed {
   text-decoration-line: underline;
   text-decoration-style: dotted;
-  text-decoration-color: var(--miss);
+  text-decoration-color: var(--color-miss);
 }
 
 /* ミスの ✕ 印。文字の上に小さく出す */
@@ -103,7 +89,7 @@
   font-size: 0.6em;
   font-weight: 700;
   letter-spacing: 0;
-  color: var(--miss);
+  color: var(--color-miss);
 }
 
 /*
@@ -143,7 +129,7 @@
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: 0;
-  color: var(--cpu);
+  color: var(--color-cpu);
   animation: cpu-step 0.12s ease-out;
 }
 
@@ -183,12 +169,12 @@
 .cpuStatus {
   min-height: 1.5rem;
   font-weight: 700;
-  color: var(--cpu);
+  color: var(--color-cpu);
 }
 
 /* ミスした瞬間: 橙系にして、左右に小さく揺らす */
 .shake {
-  color: var(--miss);
+  color: var(--color-miss);
   animation: shake 0.3s ease-in-out;
 }
 
@@ -231,8 +217,8 @@
   min-width: 2.5rem;
   padding: 0.1rem 0.6rem;
   border: 2px solid currentColor;
-  border-radius: 0.4rem;
-  font-family: var(--font-geist-mono), monospace;
+  border-radius: var(--radius-md);
+  font-family: var(--font-mono);
 }
 
 .status {
