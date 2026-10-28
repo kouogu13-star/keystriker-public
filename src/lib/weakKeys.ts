@@ -1,7 +1,11 @@
 // 苦手キーを、保存した記録から決める（C2「苦手キーが敵の弱点」。おぐこう確定 2026-10-26）。
 // - 最近20回の記録を見る。どの速さで遊んだ回も入れる
-// - 5回以上「押すべきだった」キーのうち、2回以上ミスしたものが候補
-// - 候補のうち、ミス率（ミスした回数 ÷ 押すべきだった回数）の高い上位3つ
+// - 5回以上「打った」キーのうち、2回以上ミスしたものが候補
+// - 候補のうち、ミス率（ミスした回数 ÷ 打った回数）の高い上位3つ
+// 「打った回数」は、打ち直しを数えない「お題にそのキーが出てきた回数」（おぐこう確定 2026-10-28）。
+//   記録の expectedCounts は、ミスして打ち直した回も「押すべきだった回」に数えているので、そこからミスの数を引く。
+//   例: u が3回出るお題で3回ミスすると、expectedCounts の u は 6。打ち直しを数えると「6回打って3回ミス」になり、
+//   1回遊んだだけで苦手キーになってしまう（「最近20回」にした狙いと合わない）。出てきた回数なら「3回打って3回ミス」で、まだ候補にしない
 // - 条件に届くキーが1つもなければ、空（弱点の印を出さない）
 // 最近5回ではなく20回にしたのは、5回だとキーごとの回数が少なすぎて、1回のミスで苦手扱いになるため。
 // 画面に依存しない純粋な関数にして、単体テストで確かめる。
@@ -10,7 +14,7 @@ import type { SessionRecord, SessionRecordV2 } from "@/types/typing";
 
 /** 何回分の記録から決めるか */
 export const WEAK_RECENT_COUNT = 20;
-/** 候補になるのに要る「押すべきだった回数」 */
+/** 候補になるのに要る「打った回数」（お題にそのキーが出てきた回数） */
 export const WEAK_MIN_ATTEMPTS = 5;
 /** 候補になるのに要る「ミスした回数」 */
 export const WEAK_MIN_MISSES = 2;
@@ -20,11 +24,11 @@ export const WEAK_TOP_COUNT = 3;
 export interface WeakKey {
   /** 押すべきだったキー */
   readonly key: string;
-  /** 押すべきだった回数（ミスした回も含む） */
+  /** 打った回数（お題にそのキーが出てきた回数。ミスして打ち直した回は数えない） */
   readonly attempts: number;
   /** ミスした回数 */
   readonly misses: number;
-  /** ミス率（0〜1） */
+  /** ミス率（ミスした回数 ÷ 打った回数）。1つの場所で何回もミスすると、1 を超えることがある */
   readonly missRate: number;
 }
 
@@ -39,11 +43,12 @@ export function weakKeysFrom(records: readonly SessionRecord[]): WeakKey[] {
     .filter((record): record is SessionRecordV2 => record.version === 2)
     .slice(-WEAK_RECENT_COUNT);
 
-  const attempts = new Map<string, number>();
+  // 押すべきだった回数（打ち直しも含む）と、ミスした回数を、キーごとに足し合わせる
+  const expected = new Map<string, number>();
   const misses = new Map<string, number>();
   for (const record of recent) {
     for (const [key, count] of Object.entries(record.expectedCounts)) {
-      attempts.set(key, (attempts.get(key) ?? 0) + count);
+      expected.set(key, (expected.get(key) ?? 0) + count);
     }
     for (const miss of record.misses) {
       misses.set(miss.expected, (misses.get(miss.expected) ?? 0) + 1);
@@ -51,8 +56,12 @@ export function weakKeysFrom(records: readonly SessionRecord[]): WeakKey[] {
   }
 
   const candidates: WeakKey[] = [];
-  for (const [key, attemptCount] of attempts) {
+  for (const [key, expectedCount] of expected) {
     const missCount = misses.get(key) ?? 0;
+    // 打った回数 = 押すべきだった回数 − ミスした回数（打ち直しの分を引く）。
+    // ミスのたびに同じキーを押し直すので、押すべきだった回数はミスの数だけ多くなっている。
+    // 手で書き換えた記録などで引き算がマイナスになっても、壊れた数にしないよう 0 で止める
+    const attemptCount = Math.max(0, expectedCount - missCount);
     if (attemptCount >= WEAK_MIN_ATTEMPTS && missCount >= WEAK_MIN_MISSES) {
       candidates.push({ key, attempts: attemptCount, misses: missCount, missRate: missCount / attemptCount });
     }

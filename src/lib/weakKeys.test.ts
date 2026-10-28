@@ -3,9 +3,16 @@ import type { SessionMiss, SessionRecord, SessionRecordV2 } from "@/types/typing
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
 import { WEAK_RECENT_COUNT, weakKeysFrom } from "./weakKeys";
 
-/** 押すべきキーごとの回数と、ミスした押すべきキーの一覧から、版2の記録を作る */
-function play(expectedCounts: Record<string, number>, missedKeys: readonly string[] = []): SessionRecordV2 {
+/**
+ * お題にキーが出てきた回数と、ミスした押すべきキーの一覧から、版2の記録を作る。
+ * 本物の記録と同じく、expectedCounts には打ち直しの分も入れる（出てきた回数 + そのキーのミスの数）
+ */
+function play(appearances: Record<string, number>, missedKeys: readonly string[] = []): SessionRecordV2 {
   const misses: SessionMiss[] = missedKeys.map((expected) => ({ expected, pressed: "?" }));
+  const expectedCounts: Record<string, number> = { ...appearances };
+  for (const key of missedKeys) {
+    expectedCounts[key] = (expectedCounts[key] ?? 0) + 1;
+  }
   return {
     version: 2,
     id: "id",
@@ -25,6 +32,25 @@ function play(expectedCounts: Record<string, number>, missedKeys: readonly strin
 describe("weakKeysFrom", () => {
   it("記録が無ければ空（印を出さない）", () => {
     expect(weakKeysFrom([])).toEqual([]);
+  });
+
+  it("打ち直しは「打った回数」に数えない: u が3回出るお題で3回ミスしても、3回打って3回ミスなので、まだ候補にしない（画面確認で見つけた点）", () => {
+    // 本物の記録では expectedCounts の u は 6（出てきた3回 + 打ち直し3回）。前は「6回打って3回ミス」で、1回で苦手キーになっていた
+    const record = play({ u: 3 }, ["u", "u", "u"]);
+    expect(record.expectedCounts.u).toBe(6);
+    expect(weakKeysFrom([record])).toEqual([]);
+  });
+
+  it("同じお題をもう1回遊ぶと、出てきた回数が 6回になり、候補になる", () => {
+    const record = play({ u: 3 }, ["u", "u", "u"]);
+    expect(weakKeysFrom([record, record])).toEqual([{ key: "u", attempts: 6, misses: 6, missRate: 1 }]);
+  });
+
+  it("1つの場所で何回もミスすると、ミス率は 1 を超えることがある", () => {
+    // 5回出てきて、そのうち1か所で6回ミスした
+    expect(weakKeysFrom([play({ k: 5 }, ["k", "k", "k", "k", "k", "k"])])).toEqual([
+      { key: "k", attempts: 5, misses: 6, missRate: 1.2 },
+    ]);
   });
 
   it("5回以上打っていて2回以上ミスしたキーが候補。ミス率も返す", () => {
