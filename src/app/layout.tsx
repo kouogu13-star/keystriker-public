@@ -1,26 +1,48 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Chakra_Petch, Dela_Gothic_One, Zen_Kaku_Gothic_New } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// フォントは3つ（docs/design/keystriker-v4/README.md）。next/font が自前で配信するので、表示のたびに Google へ取りに行かない。
+// どれも CSS 変数にして、globals.css の --font-display / --font-body / --font-label から使う。
+// 日本語の文字は数が多いので、先読み（preload）するのは英字（latin）だけにし、日本語は使う文字の分を後から読む
+
+/** ロゴ、お題の大きな文字、大きな数字、NEXT KEY */
+const dela = Dela_Gothic_One({
+  weight: "400",
   subsets: ["latin"],
+  variable: "--font-dela",
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+/** 本文、かなの列（900）、ボタン */
+const zen = Zen_Kaku_Gothic_New({
+  weight: ["500", "700", "900"],
   subsets: ["latin"],
+  variable: "--font-zen",
+  display: "swap",
+});
+
+/** 英字のラベル（TARGET、TIME、WPM など） */
+const chakra = Chakra_Petch({
+  weight: ["600", "700"],
+  subsets: ["latin"],
+  variable: "--font-chakra",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "タイピング練習",
-  description: "日本語と英語に対応した、Web のタイピング練習ゲーム",
+  title: "KEY STRIKER",
+  description: "あなたと同じ速さで強くなるライバル",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ja" className={`${geistSans.variable} ${geistMono.variable}`}>
-      <body>{children}</body>
+    <html lang="ja" className={`${dela.variable} ${zen.variable} ${chakra.variable}`}>
+      <body>
+        {/* 背景の横に流れる光（飾り。globals.css の .backdrop-light）。格子と走査線は body の疑似要素で描く */}
+        <div className="backdrop-light" aria-hidden="true" />
+        {children}
+      </body>
     </html>
   );
 }
