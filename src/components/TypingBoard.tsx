@@ -471,122 +471,129 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
         </span>
       </GameHeader>
 
-      <div className={styles.stage}>
-        {/* カウントダウン。数字が出ないときも高さを取っておき、下のお題が上下に動かないようにする。
-            動き（拡大・フェード）は付けていないので、「動きを減らす」設定でも見え方は同じ */}
-        <p className={styles.countdown} aria-live="polite">
-          {countdown === null ? "" : countdown === "go" ? m.countdownGo : countdown}
-        </p>
-        <p className={styles.targetTag}>{m.labelTarget}</p>
-        <p className={styles.text}>{topic.text}</p>
-        {/*
-          かなの列。かなごとに縦3段（README）。上の段に CPU の ▼ とミスの ✕、まん中にかな、下の段に弱点の ◆。
-          段を分けて、✕・▼・枠・下線・◆ が重ならないようにする。かなの文字は光らせない
-        */}
-        <p className={styles.reading}>
-          {cells.map((cell, index) => {
-            const shaking = justMissed && cell.state === "current";
-            return (
-              <span
-                // 揺れているかなは、ミスのたびに key を変えて作り直す。
-                // こうしないと、2回目以降のミスでアニメーションが再生されない
-                key={shaking ? `${index}-miss-${view.missCount}` : `${index}`}
-                className={styles.column}
+      {view.finished && view.result !== null ? (
+        // 打ち切ったら、盤面の代わりに結果の画面を出す（README の「結果」）。ボタンは右下に置く
+        <ResultPanel
+          result={view.result}
+          m={m}
+          growth={growth}
+          storageFailed={storageFailed}
+          actions={
+            <>
+              {/* README の並び: もう一度・速さを変える（枠だけ）、次のお題（塗り）。主なボタンは「次のお題」1つのまま */}
+              <button type="button" className={buttonStyles.button} onClick={onRetry}>
+                {m.retryButton}
+              </button>
+              <button type="button" className={buttonStyles.button} onClick={onChangeSpeed}>
+                {m.changeSpeedButton}
+              </button>
+              <button
+                type="button"
+                ref={nextButtonRef}
+                className={`${buttonStyles.button} ${buttonStyles.primary}`}
+                onClick={onNext}
               >
-                {/* 上の段。見た目の目印なので読み上げない（ミスは下の状態の文、CPU は「CPU ゴール」の文で伝える） */}
-                <span className={styles.laneTop} aria-hidden="true">
-                  <span className={styles.cpuSlot}>
-                    {index === cpu.index ? (
-                      // CPU のカーソル。「CPU」の文字と ▼（自分の枠とは形で見分ける）。
-                      // 動くたびに key を変えて作り直し、横から入る小さな動きを毎回やり直す
-                      // （動きを減らす設定のときは CSS 側で止め、パッと移る）
-                      <span
-                        key={`cpu-${cpuKana}`}
-                        className={cpuStunned ? `${styles.cpuMarker} ${styles.cpuStunned}` : styles.cpuMarker}
-                      >
-                        {/* 止まっている間は「CPU」の代わりに「ひるみ！」の札を出す（色ではなく文字で伝える） */}
-                        <span className={cpuStunned ? styles.cpuStunnedTag : styles.cpuName}>
-                          {cpuStunned ? m.cpuStunnedLabel : m.cpuLabel}
-                        </span>
-                        <span className={styles.cpuArrow}>▼</span>
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className={styles.missSlot}>{cell.missed ? "✕" : ""}</span>
-                </span>
-                <span className={cellClassName(cell, shaking)}>{cell.char}</span>
-                {/* 下の段。弱点の印 ◆（色ではなく形で伝える。読み上げでは、下の説明の文で伝える） */}
-                <span className={styles.laneBottom} aria-hidden="true">
-                  {weakIndexes.has(index) ? "◆" : ""}
-                </span>
-              </span>
-            );
-          })}
-        </p>
-        {weakIndexes.size > 0 ? (
-          <p className={styles.weakLegend}>
-            <span className={styles.weakLegendMark} aria-hidden="true">
-              ◆
-            </span>
-            {m.weakLegend(shownWeakKeys.map((key) => describeKey(key, m).toUpperCase()).join("・"))}
+                {m.nextButton}
+              </button>
+            </>
+          }
+        />
+      ) : (
+        <div className={styles.stage}>
+          {/* カウントダウン。数字が出ないときも高さを取っておき、下のお題が上下に動かないようにする。
+              動き（拡大・フェード）は付けていないので、「動きを減らす」設定でも見え方は同じ */}
+          <p className={styles.countdown} aria-live="polite">
+            {countdown === null ? "" : countdown === "go" ? m.countdownGo : countdown}
           </p>
-        ) : null}
-        <p className={styles.cpuStatus} aria-live="polite">
-          {cpu.finished ? m.cpuFinished : cpuStunned ? m.cpuStunnedStatus : ""}
-        </p>
-        <p className={styles.status} aria-live="polite">
-          {statusMessage(view, race, m)}
-        </p>
+          <p className={styles.targetTag}>{m.labelTarget}</p>
+          <p className={styles.text}>{topic.text}</p>
+          {/*
+            かなの列。かなごとに縦3段（README）。上の段に CPU の ▼ とミスの ✕、まん中にかな、下の段に弱点の ◆。
+            段を分けて、✕・▼・枠・下線・◆ が重ならないようにする。かなの文字は光らせない
+          */}
+          <p className={styles.reading}>
+            {cells.map((cell, index) => {
+              const shaking = justMissed && cell.state === "current";
+              return (
+                <span
+                  // 揺れているかなは、ミスのたびに key を変えて作り直す。
+                  // こうしないと、2回目以降のミスでアニメーションが再生されない
+                  key={shaking ? `${index}-miss-${view.missCount}` : `${index}`}
+                  className={styles.column}
+                >
+                  {/* 上の段。見た目の目印なので読み上げない（ミスは下の状態の文、CPU は「CPU ゴール」の文で伝える） */}
+                  <span className={styles.laneTop} aria-hidden="true">
+                    <span className={styles.cpuSlot}>
+                      {index === cpu.index ? (
+                        // CPU のカーソル。「CPU」の文字と ▼（自分の枠とは形で見分ける）。
+                        // 動くたびに key を変えて作り直し、横から入る小さな動きを毎回やり直す
+                        // （動きを減らす設定のときは CSS 側で止め、パッと移る）
+                        <span
+                          key={`cpu-${cpuKana}`}
+                          className={cpuStunned ? `${styles.cpuMarker} ${styles.cpuStunned}` : styles.cpuMarker}
+                        >
+                          {/* 止まっている間は「CPU」の代わりに「ひるみ！」の札を出す（色ではなく文字で伝える） */}
+                          <span className={cpuStunned ? styles.cpuStunnedTag : styles.cpuName}>
+                            {cpuStunned ? m.cpuStunnedLabel : m.cpuLabel}
+                          </span>
+                          <span className={styles.cpuArrow}>▼</span>
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className={styles.missSlot}>{cell.missed ? "✕" : ""}</span>
+                  </span>
+                  <span className={cellClassName(cell, shaking)}>{cell.char}</span>
+                  {/* 下の段。弱点の印 ◆（色ではなく形で伝える。読み上げでは、下の説明の文で伝える） */}
+                  <span className={styles.laneBottom} aria-hidden="true">
+                    {weakIndexes.has(index) ? "◆" : ""}
+                  </span>
+                </span>
+              );
+            })}
+          </p>
+          {weakIndexes.size > 0 ? (
+            <p className={styles.weakLegend}>
+              <span className={styles.weakLegendMark} aria-hidden="true">
+                ◆
+              </span>
+              {m.weakLegend(shownWeakKeys.map((key) => describeKey(key, m).toUpperCase()).join("・"))}
+            </p>
+          ) : null}
+          <p className={styles.cpuStatus} aria-live="polite">
+            {cpu.finished ? m.cpuFinished : cpuStunned ? m.cpuStunnedStatus : ""}
+          </p>
+          <p className={styles.status} aria-live="polite">
+            {statusMessage(view, race, m)}
+          </p>
 
-        {/* 下: 左に NEXT KEY（水色の塗りの大きなキー）、右に MISS と WEAK HIT の数 */}
-        <div className={styles.dock}>
-          <div className={styles.nextKey}>
-            <span className={styles.dockLabel}>{m.labelNextKey}</span>
-            {/* 読み上げでは「次のキー: k」と伝わるよう、見えない文字で項目名を添える */}
-            <span className={styles.visuallyHidden}>{m.nextKeyLabel}</span>
-            <kbd className={styles.nextKeyCap}>
-              {view.nextKey === null ? m.nextKeyNone : describeKey(view.nextKey, m)}
-            </kbd>
-            <span className={styles.typingInProgress}>
-              {view.typedInCurrentKana !== "" ? m.typingInProgress(view.typedInCurrentKana) : ""}
-            </span>
+          {/* 下: 左に NEXT KEY（水色の塗りの大きなキー）、右に MISS と WEAK HIT の数 */}
+          <div className={styles.dock}>
+            <div className={styles.nextKey}>
+              <span className={styles.dockLabel}>{m.labelNextKey}</span>
+              {/* 読み上げでは「次のキー: k」と伝わるよう、見えない文字で項目名を添える */}
+              <span className={styles.visuallyHidden}>{m.nextKeyLabel}</span>
+              <kbd className={styles.nextKeyCap}>
+                {view.nextKey === null ? m.nextKeyNone : describeKey(view.nextKey, m)}
+              </kbd>
+              <span className={styles.typingInProgress}>
+                {view.typedInCurrentKana !== "" ? m.typingInProgress(view.typedInCurrentKana) : ""}
+              </span>
+            </div>
+            <dl className={styles.counts}>
+              <div className={styles.count}>
+                <dt className={styles.dockLabel}>{m.labelMiss}</dt>
+                <dd className={styles.countValue}>{view.missCount}</dd>
+              </div>
+              <div className={styles.count}>
+                <dt className={styles.dockLabel}>{m.labelWeakHit}</dt>
+                <dd className={styles.countValue}>{weakHits}</dd>
+              </div>
+            </dl>
           </div>
-          <dl className={styles.counts}>
-            <div className={styles.count}>
-              <dt className={styles.dockLabel}>{m.labelMiss}</dt>
-              <dd className={styles.countValue}>{view.missCount}</dd>
-            </div>
-            <div className={styles.count}>
-              <dt className={styles.dockLabel}>{m.labelWeakHit}</dt>
-              <dd className={styles.countValue}>{weakHits}</dd>
-            </div>
-          </dl>
+
+          <p className={styles.hint}>{m.imeHint}</p>
         </div>
-
-        {view.result !== null ? (
-          <ResultPanel result={view.result} m={m} growth={growth} storageFailed={storageFailed} />
-        ) : null}
-        {view.finished ? (
-          <div className={buttonStyles.row}>
-            <button type="button" className={buttonStyles.button} onClick={onRetry}>
-              {m.retryButton}
-            </button>
-            <button
-              type="button"
-              ref={nextButtonRef}
-              className={`${buttonStyles.button} ${buttonStyles.primary}`}
-              onClick={onNext}
-            >
-              {m.nextButton}
-            </button>
-            {/* 主なボタンは「次のお題」1つのまま。「速さを変える」は「もう一度」と同じ枠だけの形 */}
-            <button type="button" className={buttonStyles.button} onClick={onChangeSpeed}>
-              {m.changeSpeedButton}
-            </button>
-          </div>
-        ) : null}
-        <p className={styles.hint}>{m.imeHint}</p>
-      </div>
+      )}
     </section>
   );
 }

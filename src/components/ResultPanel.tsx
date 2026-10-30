@@ -1,6 +1,8 @@
-// 打ち切ったときの結果の欄。値の整え方は src/lib/resultView.ts に任せ、ここは並べるだけ。
-// 色は使わず、項目名・値・記号（✕）の文字で伝える（色だけに頼らない表示）。
+// 打ち切ったときの結果の画面（docs/design/keystriker-v4/README.md の「結果」）。
+// 値の整え方は src/lib/resultView.ts に任せ、ここは並べるだけ。
+// 勝ち負けは色ではなく文で伝える。ミスは ✕、弱点は ◆ の記号も添える（色だけに頼らない表示）。
 
+import type { ReactNode } from "react";
 import type { GrowthChange } from "@/lib/growingCpu";
 import { describeKey, type Messages } from "@/lib/messages";
 import type { MissKeyCount } from "@/lib/missKeys";
@@ -13,6 +15,7 @@ import {
   type ResultRow,
 } from "@/lib/resultView";
 import type { SessionStats } from "@/lib/stats";
+import frameStyles from "./Frame.module.css";
 import styles from "./ResultPanel.module.css";
 
 /** 結果の欄に出すもの一式 */
@@ -36,6 +39,26 @@ interface ResultPanelProps {
   readonly growth: GrowthChange | null;
   /** ブラウザ内に記録を保存できなかったか */
   readonly storageFailed: boolean;
+  /** 右下に置くボタン（もう一度・速さを変える・次のお題）。フォーカスの扱いは盤面が持つ */
+  readonly actions: ReactNode;
+}
+
+/** 横一列の5つの数字の、英字の項目名（README）。行の id から引く */
+function statLabel(id: ResultRow["id"], m: Messages): string {
+  switch (id) {
+    case "time":
+      return m.labelTime;
+    case "reaction":
+      return m.labelReaction;
+    case "wpm":
+      return m.labelWpm;
+    case "accuracy":
+      return m.labelAccuracy;
+    case "miss":
+      return m.labelMiss;
+    default:
+      return "";
+  }
 }
 
 /** 項目名と値の組を並べる。dl（説明リスト）にすると、読み上げでも「項目名と値の組」として伝わる */
@@ -52,59 +75,122 @@ function Rows({ rows }: { readonly rows: readonly ResultRow[] }) {
   );
 }
 
-export function ResultPanel({ result, m, growth, storageFailed }: ResultPanelProps) {
-  const baseRows = buildResultRows(result.stats, m);
-  const rows = result.weak === null ? baseRows : [...baseRows, buildWeakHitsRow(result.weak.hits, m)];
+export function ResultPanel({ result, m, growth, storageFailed, actions }: ResultPanelProps) {
+  const statRows = buildResultRows(result.stats, m);
   const race = buildRaceSummary(result.race, m);
-  // 成長する CPU の行は、記録を保存できてから足す（保存できないときは、代わりに下の注意を出す）
-  const raceRows = growth === null || storageFailed ? race.rows : [...race.rows, buildGrowthRow(growth, m)];
+  const won = result.race.outcome === "win";
+  const playerRow = race.rows.find((row) => row.id === "player");
+  const cpuRow = race.rows.find((row) => row.id === "cpu");
+  // 差と、成長する CPU の変わり方。成長する CPU の行は、記録を保存できてから足す（保存できないときは、代わりに下の注意を出す）
+  const gapRows = race.rows.filter((row) => row.id === "gap");
+  const panelRows = growth === null || storageFailed ? gapRows : [...gapRows, buildGrowthRow(growth, m)];
+  const weakHitsRow = result.weak === null ? null : buildWeakHitsRow(result.weak.hits, m);
+
   return (
-    <section className={styles.panel} aria-label={m.resultHeading}>
-      <h2 className={styles.heading}>{m.raceHeading}</h2>
-      {/* 勝ち負けは、色ではなく文で伝える */}
-      <p className={styles.raceMessage}>{race.message}</p>
-      <Rows rows={raceRows} />
-      {storageFailed ? (
-        // 保存できなくても遊ぶのは続けられる。色ではなく文で伝える
-        <p className={styles.notice} role="status">
-          {m.storageFailed}
-        </p>
-      ) : null}
+    <section className={styles.screen} aria-label={m.resultHeading}>
+      <div className={styles.top}>
+        {/* 左: RESULT、大きな WIN!（負けや同着は今の文言を大きく出す）、勝ち負けの文 */}
+        <div className={styles.headline}>
+          <p className={styles.eyebrow}>{m.labelResult}</p>
+          <h2 className={won ? styles.bigWin : styles.bigMessage}>{won ? m.resultWinBig : race.message}</h2>
+          {won ? <p className={styles.message}>{race.message}</p> : null}
+        </div>
 
-      <h3 className={styles.subheading}>{m.resultHeading}</h3>
-      <Rows rows={rows} />
+        {/* 右のパネル: あなた / VS / CPU のタイム、差、成長する CPU の変わり方 */}
+        <div className={`${frameStyles.frame} ${styles.racePanel}`}>
+          <h3 className={styles.panelHeading}>{m.raceHeading}</h3>
+          <dl className={styles.versus}>
+            {playerRow === undefined ? null : (
+              <div className={styles.side}>
+                <dt>{playerRow.label}</dt>
+                <dd className={styles.sideTime}>{playerRow.value}</dd>
+              </div>
+            )}
+            {/* VS は見た目の区切り。読み上げでは、2つの組で伝わる */}
+            <span className={styles.vs} aria-hidden="true">
+              {m.labelVs}
+            </span>
+            {cpuRow === undefined ? null : (
+              <div className={`${styles.side} ${styles.sideCpu}`}>
+                <dt>{cpuRow.label}</dt>
+                <dd className={styles.sideTime}>{cpuRow.value}</dd>
+              </div>
+            )}
+          </dl>
+          <Rows rows={panelRows} />
+          {storageFailed ? (
+            // 保存できなくても遊ぶのは続けられる。色ではなく文で伝える
+            <p className={styles.notice} role="status">
+              {m.storageFailed}
+            </p>
+          ) : null}
+        </div>
+      </div>
 
-      <h3 className={styles.subheading}>{m.resultMissKeysHeading}</h3>
-      {result.topMissKeys.length === 0 ? (
-        <p>{m.noMissKeys}</p>
-      ) : (
-        // 順位に意味があるので、ol（番号つきリスト）にする
-        <ol className={styles.missKeys}>
-          {result.topMissKeys.map((item) => (
-            <li key={item.key} className={styles.missKey}>
-              <kbd>{describeKey(item.key, m)}</kbd>
-              {/* ✕ は見た目の目印。読み上げでは「◯ 回」の文で伝わる */}
-              <span aria-hidden="true">✕</span>
-              <span>{m.times(String(item.count))}</span>
-            </li>
-          ))}
-        </ol>
-      )}
+      {/* 横一列の5つ: TIME / REACTION / WPM（打つ速さ）/ ACCURACY / MISS */}
+      <h3 className={styles.visuallyHidden}>{m.resultHeading}</h3>
+      <dl className={styles.stats}>
+        {statRows.map((row) => (
+          <div key={row.id} className={styles.stat}>
+            <dt className={styles.statLabel}>
+              {statLabel(row.id, m)}
+              {row.id === "wpm" ? <span className={styles.statNote}>{m.labelWpmNote}</span> : null}
+            </dt>
+            <dd className={styles.statValue}>{row.value}</dd>
+          </div>
+        ))}
+      </dl>
 
-      {result.weak !== null && result.weak.keys.length > 0 ? (
-        <>
-          <h3 className={styles.subheading}>{m.resultWeakKeysHeading}</h3>
-          {/* ミス率の高い順なので、順位として ol にする。◆ は弱点の印と同じ形（読み上げない） */}
-          <ol className={styles.missKeys}>
-            {result.weak.keys.map((key) => (
-              <li key={key} className={styles.missKey}>
-                <span aria-hidden="true">◆</span>
-                <kbd>{describeKey(key, m)}</kbd>
-              </li>
-            ))}
-          </ol>
-        </>
-      ) : null}
+      {/* 下: 左に WEAK HIT・いまの苦手キー・間違えやすいキー、右にボタン3つ */}
+      <div className={styles.bottom}>
+        <div className={styles.extras}>
+          {weakHitsRow === null || result.weak === null ? null : (
+            <div className={styles.extra}>
+              <p className={styles.extraLabel}>
+                {m.labelWeakHit}
+                <span className={styles.weakHitValue}>{weakHitsRow.value}</span>
+              </p>
+              {result.weak.keys.length > 0 ? (
+                <>
+                  <h3 className={styles.extraHeading}>{m.resultWeakKeysHeading}</h3>
+                  {/* ミス率の高い順なので、順位として ol にする。◆ は弱点の印と同じ形（読み上げない） */}
+                  <ol className={styles.keys}>
+                    {result.weak.keys.map((key) => (
+                      <li key={key} className={styles.keyItem}>
+                        <span className={styles.weakMark} aria-hidden="true">
+                          ◆
+                        </span>
+                        <kbd>{describeKey(key, m)}</kbd>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : null}
+            </div>
+          )}
+          <div className={styles.extra}>
+            <h3 className={styles.extraHeading}>{m.resultMissKeysHeading}</h3>
+            {result.topMissKeys.length === 0 ? (
+              <p className={styles.noMiss}>{m.noMissKeys}</p>
+            ) : (
+              // 順位に意味があるので、ol（番号つきリスト）にする
+              <ol className={styles.keys}>
+                {result.topMissKeys.map((item) => (
+                  <li key={item.key} className={styles.keyItem}>
+                    <kbd>{describeKey(item.key, m)}</kbd>
+                    {/* ✕ は見た目の目印。読み上げでは「◯ 回」の文で伝わる */}
+                    <span className={styles.missMark} aria-hidden="true">
+                      ✕
+                    </span>
+                    <span>{m.times(String(item.count))}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </div>
+        <div className={styles.actions}>{actions}</div>
+      </div>
     </section>
   );
 }

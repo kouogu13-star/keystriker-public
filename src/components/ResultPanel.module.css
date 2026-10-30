@@ -1,74 +1,319 @@
-/* 結果の欄。見た目の作り込みはしない。枠で囲んで、盤面と区切るだけ */
+/*
+ * 結果の画面（README の「結果」）。色・フォントは globals.css の変数だけを使う。
+ * 1280px 幅を基準に、狭い画面では縦に並べ直す
+ */
 
-.panel {
-  min-width: 16rem;
-  padding: 1rem 1.5rem;
-  border: 2px solid currentColor;
-  border-radius: var(--radius-lg);
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1rem 60px 2.5rem;
 }
 
-.heading {
-  margin-bottom: 0.5rem;
-  font-size: 1.25rem;
+/* 上: 左に見出し、右にパネル */
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 1.5rem 2.5rem;
 }
 
-/* 勝ち負けの文。結果の中でいちばん先に読んでほしいので、太く大きめにする */
-.raceMessage {
-  margin-bottom: 0.5rem;
-  font-size: 1.1rem;
+.headline {
+  display: flex;
+  flex: 1 1 26rem;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+/* RESULT */
+.eyebrow {
+  color: var(--color-accent);
+  font-family: var(--font-label);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.42em;
+}
+
+/* 勝ったときの大きな WIN!（大きな見出しなので、ずらした影を付けてよい） */
+.bigWin {
+  font-family: var(--font-display);
+  font-size: clamp(64px, 9vw, 112px);
+  font-weight: 400;
+  line-height: 1;
+  text-shadow: var(--shadow-heading);
+  transform: skewX(-8deg);
+}
+
+/* 負け・同着は、今の文言をそのまま大きめに出す（長い文なので WIN! より小さく） */
+.bigMessage {
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3.2vw, 40px);
+  font-weight: 400;
+  line-height: 1.35;
+  text-shadow: var(--shadow-heading);
+}
+
+.message {
+  color: var(--color-text-sub);
+  font-size: 1.35rem;
+  font-weight: 900;
+}
+
+/* 右のパネル（Frame.module.css の .frame と一緒に使う） */
+.racePanel {
+  display: flex;
+  flex: 1 1 24rem;
+  flex-direction: column;
+  gap: 0.9rem;
+  max-width: 34rem;
+  padding: 1.4rem 1.8rem;
+}
+
+.panelHeading {
+  color: var(--color-text-sub);
+  font-size: 1rem;
   font-weight: 700;
 }
 
-.rows {
-  display: grid;
-  gap: 0.35rem;
+/* あなた / VS / CPU */
+.versus {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
 }
 
-/* 項目名は左、値は右にそろえて、数を見比べやすくする。
-   項目名と値は文字の太さが違うので、文字の下の線（ベースライン）で高さをそろえる */
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-weight: 700;
+}
+
+.sideCpu {
+  align-items: flex-end;
+  color: var(--color-cpu-light);
+}
+
+.sideTime {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.vs {
+  color: var(--color-cpu);
+  font-family: var(--font-label);
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+/* 差・成長する CPU の行。項目名は左、値は右。文字の下の線（ベースライン）で高さをそろえる */
+.rows {
+  display: grid;
+  gap: 0.4rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--color-panel-border);
+}
+
 .row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 2rem;
+  color: var(--color-text-sub);
 }
 
 .row dd {
-  font-weight: 700;
+  color: var(--color-text);
+  font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
 
 /* 記録を保存できないときの注意。文で伝え、小さめにして結果の邪魔をしない */
 .notice {
-  margin-top: 0.5rem;
+  color: var(--color-text-sub);
   font-size: 0.875rem;
 }
 
-.subheading {
-  margin-top: 1rem;
-  margin-bottom: 0.4rem;
-  font-size: 1rem;
+/* 横一列の5つの数字。上下に水色の 2px の線、列の間に水色の細い区切り線 */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-top: 2px solid var(--color-accent);
+  border-bottom: 2px solid var(--color-accent);
 }
 
-/* 間違えやすいキー。番号（1. 2. 3.）を付けたまま、横に並べる */
-.missKeys {
+.stat {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 1rem 0.5rem;
+  text-align: center;
+}
+
+.stat + .stat {
+  border-left: 1px solid var(--color-accent);
+}
+
+.statLabel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--color-text-muted);
+  font-family: var(--font-label);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+.statNote {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  letter-spacing: 0;
+}
+
+/* Dela Gothic One 50px */
+.statValue {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.9vw, 50px);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 下: 左に弱点と間違えやすいキー、右にボタン */
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem 2rem;
+}
+
+.extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 2.5rem;
+}
+
+.extra {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.extraLabel {
+  display: flex;
+  align-items: baseline;
+  gap: 0.8rem;
+  color: var(--color-text-muted);
+  font-family: var(--font-label);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+}
+
+.weakHitValue {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  letter-spacing: 0;
+}
+
+.extraHeading {
+  color: var(--color-text-sub);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.noMiss {
+  font-weight: 700;
+}
+
+/* キーの一覧（いまの苦手キー・間違えやすいキー）。番号（1. 2. 3.）を付けたまま、横に並べる */
+.keys {
+  display: flex;
+  flex-wrap: wrap;
   gap: 1.25rem;
   list-style-position: inside;
+  color: var(--color-text-sub);
 }
 
-.missKey {
+.keyItem {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.35rem;
 }
 
-.missKey kbd {
+.keyItem kbd {
   display: inline-block;
-  min-width: 2rem;
-  padding: 0.05rem 0.5rem;
-  border: 2px solid currentColor;
+  min-width: 2.2rem;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--color-accent);
   border-radius: var(--radius-md);
+  color: var(--color-text);
   font-family: var(--font-mono);
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.weakMark {
+  color: var(--color-weak);
+}
+
+.missMark {
+  color: var(--color-miss);
+  font-weight: 900;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 1rem;
+}
+
+/* 見た目には出さず、読み上げにだけ伝える文字 */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 狭い画面: 5つの数字を 3列 → 2列にし、区切り線は上の線に切りかえる */
+@media (max-width: 900px) {
+  .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .stat + .stat {
+    border-left: none;
+  }
+
+  .stat {
+    border-bottom: 1px solid var(--color-accent);
+  }
+}
+
+@media (max-width: 720px) {
+  .screen {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

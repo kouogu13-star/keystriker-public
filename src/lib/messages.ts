@@ -63,6 +63,15 @@ export interface Messages {
   readonly labelNextKey: string;
   readonly labelMiss: string;
   readonly labelWeakHit: string;
+  /** 結果の画面の英字のラベル（README）。RESULT、勝ったときの大きな文字、横一列の5つの数字の項目名 */
+  readonly labelResult: string;
+  readonly resultWinBig: string;
+  readonly labelTime: string;
+  readonly labelReaction: string;
+  readonly labelWpm: string;
+  /** WPM の項目名に添える説明（打つ速さで測っていること） */
+  readonly labelWpmNote: string;
+  readonly labelAccuracy: string;
   /** お題のカテゴリの名前（盤面の札）。どのカテゴリがどの名前かは、categoryName でまとめて引く */
   readonly categoryIt: string;
   readonly categoryJobHunting: string;
@@ -181,6 +190,13 @@ const ja: Messages = {
   labelNextKey: "NEXT KEY",
   labelMiss: "MISS",
   labelWeakHit: "WEAK HIT",
+  labelResult: "RESULT",
+  resultWinBig: "WIN!",
+  labelTime: "TIME",
+  labelReaction: "REACTION",
+  labelWpm: "WPM",
+  labelWpmNote: "打つ速さ",
+  labelAccuracy: "ACCURACY",
   categoryIt: "IT用語",
   categoryJobHunting: "就活",
   categorySports: "スポーツ",
