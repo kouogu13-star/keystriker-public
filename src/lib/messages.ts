@@ -4,6 +4,7 @@
 // - 画面側は getMessages() で辞書を受け取り、m.done のように引く。キーを書き間違えると型エラーになる
 
 import type { CpuSpeedId } from "./cpuSpeed";
+import type { TopicCategory } from "./topics";
 
 /** 画面の表示言語。いまは日本語だけ。英語を足すときは "en" をここに足し、下の dictionaries にも足す */
 export type Locale = "ja";
@@ -56,6 +57,18 @@ export interface Messages {
   readonly resultWeakKeysHeading: string;
   /** 弱点の印（◆）の説明。value は苦手キーを「・」でつないだもの */
   readonly weakLegend: (value: string) => string;
+  /** 盤面の英字のラベル（README）。お題の札、相手、次のキー、ミスの数、弱点ヒットの数 */
+  readonly labelTarget: string;
+  readonly labelVs: string;
+  readonly labelNextKey: string;
+  readonly labelMiss: string;
+  readonly labelWeakHit: string;
+  /** お題のカテゴリの名前（盤面の札）。どのカテゴリがどの名前かは、categoryName でまとめて引く */
+  readonly categoryIt: string;
+  readonly categoryJobHunting: string;
+  readonly categorySports: string;
+  readonly categoryGames: string;
+  readonly categoryEntertainment: string;
   /** ブラウザ内に記録を保存できない・読み込めないとき */
   readonly storageFailed: string;
   /** 勝ったとき。gap は差の秒数（「0.7」など） */
@@ -90,7 +103,7 @@ export interface Messages {
   readonly resultMissKeysHeading: string;
   /** キー別ミス集計で、ミスが1つも無いとき */
   readonly noMissKeys: string;
-  /** いま何問目か。value は「3 / 25」のような形 */
+  /** いま何問目か。value は「03 / 25」のような形（README の「ROUND 01 / 25」） */
   readonly topicCounter: (value: string) => string;
   /** スタート画面の見出し */
   /** ロゴの2つの部分（KEY は白、STRIKER は水色で出す） */
@@ -162,7 +175,17 @@ const ja: Messages = {
   resultWeakKeysHeading: "いまの苦手キー（CPU の弱点）",
   cpuStunnedLabel: "ひるみ！",
   cpuStunnedStatus: "CPU がひるんだ！",
-  weakLegend: (value) => `◆ は CPU の弱点（あなたの苦手キー: ${value}）。ミスなしで打つと CPU がひるむ`,
+  weakLegend: (value) => `CPU の弱点（あなたの苦手キー：${value}）　ミスなしで打つと CPU がひるむ`,
+  labelTarget: "TARGET",
+  labelVs: "VS",
+  labelNextKey: "NEXT KEY",
+  labelMiss: "MISS",
+  labelWeakHit: "WEAK HIT",
+  categoryIt: "IT用語",
+  categoryJobHunting: "就活",
+  categorySports: "スポーツ",
+  categoryGames: "ゲーム",
+  categoryEntertainment: "娯楽",
   raceWin: (gap) => `勝ち！ CPU より ${gap} 秒速かった`,
   raceDraw: "同着！ いい勝負",
   raceLoseClose: (gap) => `惜しい！ あと ${gap} 秒。もう一度で追いつこう`,
@@ -182,7 +205,7 @@ const ja: Messages = {
   notAvailable: "—",
   resultMissKeysHeading: "間違えやすいキー",
   noMissKeys: "ミスなし",
-  topicCounter: (value) => `お題 ${value}`,
+  topicCounter: (value) => `ROUND ${value}`,
   logoKey: "KEY",
   logoStriker: "STRIKER",
   imeBadge: "IME OFF で遊んでね",
@@ -222,6 +245,22 @@ export function getMessages(locale: Locale = DEFAULT_LOCALE): Messages {
 }
 
 /** CPU の速さの名前。switch で全部の種類を書くので、種類を足して書き忘れると型エラーになる */
+/** お題のカテゴリの名前。switch で全部の種類を書くので、種類を足して書き忘れると型エラーになる */
+export function categoryName(category: TopicCategory, m: Messages): string {
+  switch (category) {
+    case "it":
+      return m.categoryIt;
+    case "jobHunting":
+      return m.categoryJobHunting;
+    case "sports":
+      return m.categorySports;
+    case "games":
+      return m.categoryGames;
+    case "entertainment":
+      return m.categoryEntertainment;
+  }
+}
+
 export function cpuSpeedName(id: CpuSpeedId, m: Messages): string {
   switch (id) {
     case "slow":

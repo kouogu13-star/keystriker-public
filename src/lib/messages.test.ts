@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cpuSpeedName, describeKey, getMessages, type Messages } from "./messages";
+import { categoryName, cpuSpeedName, describeKey, getMessages, type Messages } from "./messages";
 
 describe("describeKey", () => {
   it("スペースは名前に置きかえ、ほかのキーはそのまま", () => {
@@ -49,5 +49,18 @@ describe("成長する CPU の文言", () => {
     const m = getMessages("ja");
     expect(m.growingNow("38")).toBe("いま 38 WPM");
     expect(m.growingRemaining("2")).toBe("あと 2 回で始まる（それまでは「ふつう」の速さ）");
+  });
+});
+
+describe("categoryName", () => {
+  it("カテゴリごとの名前（盤面の札）", () => {
+    const m = getMessages("ja");
+    expect(categoryName("it", m)).toBe("IT用語");
+    expect(categoryName("jobHunting", m)).toBe("就活");
+    expect(categoryName("entertainment", m)).toBe("娯楽");
+  });
+
+  it("何問目かは ROUND の形", () => {
+    expect(getMessages("ja").topicCounter("01 / 25")).toBe("ROUND 01 / 25");
   });
 });

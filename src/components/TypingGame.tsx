@@ -10,7 +10,7 @@ import { defaultCpuChoice, paceForChoice, sessionCpuFor, type CpuChoice } from "
 import { growingCpuFrom, type GrowthChange } from "@/lib/growingCpu";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { createBrowserSessionRepository } from "@/lib/localSessionRepository";
-import { getMessages } from "@/lib/messages";
+import { cpuSpeedName, getMessages } from "@/lib/messages";
 import { classifyStorageError, nextStorageFailed } from "@/lib/storageStatus";
 import { buildSessionRecord, createSessionId, type FinishedPlay } from "@/lib/sessionRecord";
 import { TOPICS } from "@/lib/topics";
@@ -156,7 +156,10 @@ export function TypingGame() {
       // 「もう一度」でも、エンジン・打鍵の記録・ミスの跡が前の回から持ち越されないようにするため
       key={`${topic.id}-${state.attempt}`}
       topic={topic}
-      counter={m.topicCounter(`${state.topicIndex + 1} / ${TOPICS.length}`)}
+      // 「ROUND 01 / 25」の形。番号は2桁にそろえる（README の見本）
+      counter={m.topicCounter(`${String(state.topicIndex + 1).padStart(2, "0")} / ${TOPICS.length}`)}
+      // ヘッダーの右に出す「VS 成長する CPU 58 WPM」。選んだ相手の名前と、実際に走る速さ
+      rivalName={choice === "growing" ? m.speedGrowing : cpuSpeedName(choice, m)}
       onRetry={retry}
       onNext={next}
       onChangeSpeed={changeSpeed}

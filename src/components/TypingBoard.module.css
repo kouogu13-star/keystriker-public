@@ -1,143 +1,238 @@
 /*
- * 盤面の見た目。
+ * プレイ中の盤面（docs/design/keystriker-v4/README.md の「プレイ中」）。色・フォントは globals.css の変数だけを使う。
  * 正誤は色だけに頼らない。色が見分けにくい人でもわかるよう、形の目印を必ず併用する。
- *   打てた   : 青系 + 実線の下線
- *   いま打つ : 枠で囲む（色は文字と同じ）
- *   ミス     : 橙系 + 点線の下線 + 上に小さな ✕
- * 赤と緑は使わない（赤緑の色覚の違いで、最も見分けにくい組み合わせのため）。
- * 色は仮置き。デザインの方向性が決まったら、下の変数だけ差し替える。
+ *   打てた   : 水色 + 実線の下線（太さ 5px、かなから 12px 下）
+ *   いま打つ : 白い 3px の枠 + うすい水色の地
+ *   ミス     : 橙 + 点線の下線 + 上の段に ✕
+ *   弱点     : 下の段に黄色の ◆
+ * 赤と緑は使わない。打つお題の文字（かなの列）は光らせない・影を付けない（光や影は枠・ロゴ・大きな見出しだけ）。
  */
 
-/* 色の値は src/app/globals.css の CSS 変数にある（--color-correct・--color-miss・--color-cpu。ダークモードの値も） */
 .board {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1.25rem;
-  padding: 3rem 1.5rem;
-  text-align: center;
+  min-height: 100vh;
 }
 
-/* 何問目か。お題の邪魔にならないよう小さく */
-.counter {
-  font-size: 0.875rem;
-  opacity: 0.8;
+/* ヘッダーの右: ROUND 01 / 25、カテゴリの札、VS 相手 */
+.round {
+  color: var(--color-text-sub);
+  font-family: var(--font-label);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+.categoryTag {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--color-panel-border);
+  background: var(--color-panel-bg);
+  color: var(--color-text-sub);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.rival {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem;
+  color: var(--color-cpu-light);
+  font-weight: 700;
+}
+
+.vs {
+  color: var(--color-cpu);
+  font-family: var(--font-label);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+.rivalWpm {
+  font-family: var(--font-label);
+  color: var(--color-cpu-pale);
+}
+
+/* お題・かなの列・下の段をまとめた所。左右の余白 60px */
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.5rem 60px 2.5rem;
+  text-align: center;
 }
 
 /* カウントダウンの数字（3・2・1・スタート！）。数字が消えても高さが残るよう、最小の高さを取る */
 .countdown {
   min-height: 3.5rem;
-  font-size: 2.5rem;
-  font-weight: 700;
+  color: var(--color-accent);
+  font-family: var(--font-display);
+  font-size: 2.6rem;
   line-height: 3.5rem;
+  text-shadow: var(--glow-accent);
   font-variant-numeric: tabular-nums;
 }
 
-.text {
-  font-size: 2.5rem;
+/* TARGET の札 */
+.targetTag {
+  padding: 0.2rem 0.8rem;
+  border: 1px solid var(--color-accent);
+  color: var(--color-accent);
+  font-family: var(--font-label);
+  font-size: 15px;
   font-weight: 700;
+  letter-spacing: 0.42em;
 }
 
+/* お題の大きな文字: Dela Gothic One 124px、行の高さ 1.1、ずらした影（大きな見出しなので影を付けてよい） */
+.text {
+  font-family: var(--font-display);
+  font-size: clamp(48px, 9.7vw, 124px);
+  font-weight: 400;
+  line-height: 1.1;
+  text-shadow: var(--shadow-heading);
+  overflow-wrap: anywhere;
+}
+
+/* かなの列。1マス幅 84px、マスの間 10px。狭い画面では折り返す */
 .reading {
-  /* 上に出す目印のぶんの余白を取る。下から順に ✕ 印、CPU の ▼、「CPU」の文字 */
-  padding-top: 3.6rem;
-  /*
-   * 下に出す弱点の印（◆）のぶんの余白。◆ があってもなくても同じだけ取るので、印が出てもお題の位置は動かない。
-   * ◆ の位置（かなの下端から 0.5rem）+ ◆ の高さ（0.75rem）+ 少しのゆとり
-   */
-  padding-bottom: 1.5rem;
-  font-size: 1.5rem;
-  letter-spacing: 0.1em;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 0.5rem;
 }
 
-/* かな1文字。枠が付いたときに文字がずれないよう、最初から透明の枠を持たせておく */
+/* かな1文字ぶんの縦3段: 上の段 56px、かな 96px、下の段 34px */
+.column {
+  display: grid;
+  grid-template-rows: 56px 96px 34px;
+  justify-items: center;
+  width: 84px;
+}
+
+/* 上の段: CPU の ▼ を上、✕ をかなのすぐ上に置く（段を分けて重ならないようにする） */
+.laneTop {
+  display: grid;
+  grid-template-rows: 32px 24px;
+  align-items: end;
+  justify-items: center;
+  width: 100%;
+}
+
+.cpuSlot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 32px;
+}
+
+/* ミスの ✕: 24px、橙 */
+.missSlot {
+  color: var(--color-miss);
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+/* かな1文字: 64px・太さ 900。枠が付いたときに文字がずれないよう、最初から透明の 3px の枠を持たせておく */
 .cell {
-  position: relative;
-  display: inline-block;
-  padding: 0 0.1em;
-  border: 2px solid transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 96px;
+  border: 3px solid transparent;
   border-radius: var(--radius-cell);
-  text-underline-offset: 0.3em;
-  text-decoration-thickness: 2px;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 64px;
+  font-weight: 900;
+  line-height: 1;
+  text-decoration-thickness: 5px;
+  text-underline-offset: 12px;
+  text-decoration-skip-ink: none;
 }
 
-/* 打てた: 青系 + 実線の下線 */
+/* まだ打っていないかな */
+.rest {
+  color: var(--color-text-sub);
+}
+
+/* 打てた: 水色 + 実線の下線 */
 .done {
   color: var(--color-correct);
   text-decoration-line: underline;
   text-decoration-style: solid;
 }
 
-/* いま打つ: 枠で囲む */
+/* いま打つ: 白い 3px の枠 + うすい水色の地 */
 .current {
-  border-color: currentColor;
+  border-color: var(--color-text);
+  background: var(--color-accent-wash);
 }
 
-/* ミスした跡: 点線の下線（.done より後に書いて、実線を上書きする） */
+/* ミスした跡: 橙の点線の下線（.done より後に書いて、実線を上書きする） */
 .missed {
   text-decoration-line: underline;
   text-decoration-style: dotted;
   text-decoration-color: var(--color-miss);
 }
 
-/* ミスの ✕ 印。文字の上に小さく出す */
-.missMark {
-  position: absolute;
-  top: -0.9em;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 0.6em;
-  font-weight: 700;
-  letter-spacing: 0;
-  color: var(--color-miss);
-}
-
-/*
- * 弱点の印（C2）。かなの下、打てたかなの下線（文字の下 0.3em）よりさらに下に小さな ◆ を出す。
- * 色ではなく形で伝える。色は文字と同じにして、赤と緑は使わない。
- * 下線は、かなの枠の下端より少しはみ出すことがある。前は下端から 0.15em（約2px）で、
- * 下線と、いま打つかなの枠にくっついて見えた（2026-10-28 の画面確認）。rem（文字の大きさに左右されない単位）で 0.5rem 離す
- */
-.weakMark {
-  position: absolute;
-  top: calc(100% + 0.5rem);
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 0.5em;
+/* 下の段: 弱点の ◆（18px、黄色） */
+.laneBottom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-weak);
+  font-size: 18px;
   line-height: 1;
-  letter-spacing: 0;
 }
 
-/* 弱点の印の説明 */
-.weakLegend {
-  font-size: 0.875rem;
-}
-
-/*
- * CPU のカーソル。かなの上、✕ 印よりさらに上に「CPU」の文字と ▼ を縦に並べる。
- * 自分のカーソル（かなを囲む枠）とは形が違うので、色が見分けにくくても区別できる
- */
+/* CPU のカーソル。「CPU」の文字（14px）と ▼（18px）を縦に並べる。自分の枠とは形が違うので、色に頼らず区別できる */
 .cpuMarker {
-  position: absolute;
-  bottom: calc(100% + 1.6em);
-  left: 50%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  transform: translateX(-50%);
-  font-size: 0.6em;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: 0;
   color: var(--color-cpu);
+  font-weight: 900;
+  line-height: 1;
   animation: cpu-step 0.12s ease-out;
 }
 
 .cpuName {
-  font-size: 0.85em;
+  font-family: var(--font-label);
+  font-size: 14px;
+  letter-spacing: 0.08em;
 }
 
-/* CPU が弱点で止まっている間（C2）。文字が「ひるみ！」に変わり、小さく震える */
+/* 止まっている間の「ひるみ！」の札。紫の地に濃い文字 */
+.cpuStunnedTag {
+  padding: 1px 4px;
+  background: var(--color-cpu);
+  color: var(--color-on-accent);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* ▼ は飾りなので、光らせてよい */
+.cpuArrow {
+  font-size: 18px;
+  text-shadow: var(--glow-cpu);
+}
+
+/* CPU が次のかなへ進んだとき、左から少しだけ滑り込む */
+@keyframes cpu-step {
+  from {
+    transform: translateX(-0.6em);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+/* CPU が弱点で止まっている間（C2）。文字が「ひるみ！」の札に変わり、小さく震える */
 .cpuStunned {
   animation: cpu-stun 0.2s ease-in-out;
 }
@@ -145,37 +240,38 @@
 @keyframes cpu-stun {
   0%,
   100% {
-    transform: translateX(-50%);
+    transform: translateX(0);
   }
   33% {
-    transform: translateX(calc(-50% - 2px));
+    transform: translateX(-2px);
   }
   66% {
-    transform: translateX(calc(-50% + 2px));
+    transform: translateX(2px);
   }
 }
 
-/* CPU が次のかなへ進んだとき、左から少しだけ滑り込む */
-@keyframes cpu-step {
-  from {
-    transform: translateX(calc(-50% - 0.6em));
-  }
-  to {
-    transform: translateX(-50%);
-  }
+/* 弱点の説明 */
+.weakLegend {
+  color: var(--color-text-sub);
+  font-size: 1rem;
+  font-weight: 700;
 }
 
-/* 「CPU ゴール」の文。出ないときも高さを取り、下の行が上下に動かないようにする */
+.weakLegendMark {
+  margin-right: 0.4em;
+  color: var(--color-weak);
+}
+
+/* CPU ゴール・ひるんだ、を伝える文。高さを取っておき、文が出ても下が動かないようにする */
 .cpuStatus {
   min-height: 1.5rem;
+  color: var(--color-cpu-light);
   font-weight: 700;
-  color: var(--color-cpu);
 }
 
-/* ミスした瞬間: 橙系にして、左右に小さく揺らす */
+/* ミスしたときの揺れ（いま打つかな）。目印は ✕ と点線で、揺れは補助 */
 .shake {
-  color: var(--color-miss);
-  animation: shake 0.3s ease-in-out;
+  animation: shake 0.25s ease-in-out;
 }
 
 @keyframes shake {
@@ -191,42 +287,118 @@
   }
 }
 
-/* 動きを減らす設定（OS の視差効果を減らす など）のときは揺らさない。✕ 印と文だけで伝える */
+/* 動きを減らす設定のときは、揺れ・滑り込み・震えを全部止める。✕ 印・札・文だけで伝える */
 @media (prefers-reduced-motion: reduce) {
-  .shake {
-    animation: none;
-  }
-
-  /* CPU のカーソルは滑らせず、次のかなへパッと移す */
-  .cpuMarker {
-    animation: none;
-  }
-
-  /* 弱点で止まったときも震わせない。「ひるみ！」の文字だけで伝える */
+  .shake,
+  .cpuMarker,
   .cpuStunned {
     animation: none;
   }
 }
 
-.next {
-  font-size: 1.25rem;
-}
-
-.next kbd {
-  display: inline-block;
-  min-width: 2.5rem;
-  padding: 0.1rem 0.6rem;
-  border: 2px solid currentColor;
-  border-radius: var(--radius-md);
-  font-family: var(--font-mono);
-}
-
+/* いまのキーの状態の文（OK・ミス・カウントダウン中）。読み上げにも伝わる */
 .status {
   min-height: 1.5rem;
-  font-size: 1.25rem;
+  color: var(--color-text-sub);
+  font-size: 1rem;
+}
+
+/* 下の段: 左に NEXT KEY、右に MISS と WEAK HIT。狭い画面では折り返す */
+.dock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem 2rem;
+  width: 100%;
+  max-width: 1160px;
+  margin-top: 0.5rem;
+}
+
+.nextKey {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+
+/* 英字のラベル（NEXT KEY、MISS、WEAK HIT） */
+.dockLabel {
+  color: var(--color-text-muted);
+  font-family: var(--font-label);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+}
+
+/* NEXT KEY のキー: 84×84px、水色の塗り、Dela Gothic One 46px、右上と左下の角を 16px 斜めに切る */
+.nextKeyCap {
+  --cut: var(--cut-key);
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 84px;
+  height: 84px;
+  padding: 0 14px;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut))
+  );
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-deep));
+  color: var(--color-on-accent);
+  font-family: var(--font-display);
+  font-size: 46px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+/* 「（打ちかけ: k）」 */
+.typingInProgress {
+  color: var(--color-text-sub);
+  font-size: 1rem;
+}
+
+.counts {
+  display: flex;
+  gap: 2.5rem;
+}
+
+.count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+}
+
+.countValue {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+}
+
+/* 見た目には出さず、読み上げにだけ伝える文字 */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .hint {
+  color: var(--color-text-muted);
   font-size: 0.875rem;
-  opacity: 0.8;
+}
+
+@media (max-width: 720px) {
+  .stage {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
 }
