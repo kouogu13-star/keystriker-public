@@ -11,6 +11,7 @@ import { cpuSpeedName, type Messages } from "@/lib/messages";
 import frameStyles from "./Frame.module.css";
 import buttonStyles from "./GameButton.module.css";
 import { GameHeader } from "./GameHeader";
+import { SoundToggle } from "./SoundToggle";
 import styles from "./StartScreen.module.css";
 
 interface StartScreenProps {
@@ -41,21 +42,57 @@ interface RivalCardProps {
   readonly onSelect: () => void;
   readonly name: string;
   readonly detail: string;
+  /** 英字の札（SLOW など） */
+  readonly en: string;
+  /** 一言の説明（「まずは慣れたい人に」など） */
+  readonly note: string;
+}
+
+/** 速さごとの英字の札と一言の説明（見本のカード）。switch で全部書くので、速さを足して書き忘れると型エラーになる */
+function rivalLabels(choice: CpuChoice, m: Messages): { readonly en: string; readonly note: string } {
+  switch (choice) {
+    case "slow":
+      return { en: m.speedSlowEn, note: m.speedSlowNote };
+    case "normal":
+      return { en: m.speedNormalEn, note: m.speedNormalNote };
+    case "fast":
+      return { en: m.speedFastEn, note: m.speedFastNote };
+    case "growing":
+      return { en: m.speedGrowingEn, note: m.speedGrowingNote };
+  }
 }
 
 /**
  * CPU を選ぶカード1枚。中身は今までどおりのラジオボタン（矢印キーでも選び直せる。ブラウザ標準の動き）。
  * 選んでいるカードは、白い太枠＋紫の内枠＋「選択中」の札で示す（色だけに頼らない）
  */
-function RivalCard({ m, value, selected, onSelect, name, detail }: RivalCardProps) {
-  const className = [frameStyles.frame, styles.card, selected ? styles.cardSelected : undefined]
+function RivalCard({ m, value, selected, onSelect, name, detail, en, note }: RivalCardProps) {
+  const className = [
+    frameStyles.frame,
+    styles.card,
+    value === "growing" ? styles.cardGrowing : undefined,
+    selected ? styles.cardSelected : undefined,
+  ]
     .filter((part): part is string => part !== undefined)
     .join(" ");
   return (
     <label className={className}>
-      <input type="radio" name="cpu-speed" value={value} checked={selected} onChange={onSelect} />
+      {/* ラジオボタンは見た目からは隠し、カード全体の枠と「選択中」の札で選んでいることを示す。
+          中身は本物のラジオボタンのままなので、矢印キーでの選び直しと読み上げはそのまま使える */}
+      <input
+        type="radio"
+        className={styles.radio}
+        name="cpu-speed"
+        value={value}
+        checked={selected}
+        onChange={onSelect}
+      />
+      <span className={styles.cardEn} aria-hidden="true">
+        {en}
+      </span>
       <span className={styles.cardName}>{name}</span>
       <span className={styles.cardDetail}>{detail}</span>
+      <span className={styles.cardNote}>{note}</span>
       {selected ? <span className={styles.selectedTag}>{m.selectedTag}</span> : null}
     </label>
   );
@@ -73,6 +110,7 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing, stora
   return (
     <div className={styles.screen}>
       <GameHeader m={m}>
+        <SoundToggle m={m} />
         <p className={styles.imeBadge}>{m.imeBadge}</p>
       </GameHeader>
 
@@ -104,6 +142,7 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing, stora
               onSelect={() => onChoiceChange(option.id)}
               name={cpuSpeedName(option.id, m)}
               detail={m.wpmValue(String(option.wpm))}
+              {...rivalLabels(option.id, m)}
             />
           ))}
           <RivalCard
@@ -113,6 +152,7 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing, stora
             onSelect={() => onChoiceChange("growing")}
             name={m.speedGrowing}
             detail={growingDetail(growing, m)}
+            {...rivalLabels("growing", m)}
           />
         </div>
       </fieldset>

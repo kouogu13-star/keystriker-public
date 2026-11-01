@@ -1,0 +1,24 @@
+/* 効果音の切り替えボタン。ヘッダーの札（IME OFF）と同じ形の小さな枠。色は globals.css の変数だけを使う */
+.toggle {
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--color-panel-border);
+  background: var(--color-panel-bg);
+  color: var(--color-text-sub);
+  font-family: var(--font-label);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+}
+
+/* 鳴らしているときは、枠と文字を水色にする（文字の ON / OFF でも伝わる） */
+.toggle[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* フォーカスは、色に頼らない太い枠で示す */
+.toggle:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}

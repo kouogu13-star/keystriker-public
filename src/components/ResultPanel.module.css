@@ -49,15 +49,6 @@
   transform: skewX(-8deg);
 }
 
-/* 負け・同着は、今の文言をそのまま大きめに出す（長い文なので WIN! より小さく） */
-.bigMessage {
-  font-family: var(--font-display);
-  font-size: clamp(26px, 3.2vw, 40px);
-  font-weight: 400;
-  line-height: 1.35;
-  text-shadow: var(--shadow-heading);
-}
-
 .message {
   color: var(--color-text-sub);
   font-size: 1.35rem;

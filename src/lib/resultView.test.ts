@@ -154,7 +154,7 @@ describe("buildGrowthRow", () => {
 
   it("まだ作れないときは「あと N 回」", () => {
     const row = buildGrowthRow({ before: { ready: false, remaining: 3 }, after: { ready: false, remaining: 2 } }, m);
-    expect(row.value).toBe("あと 2 回で始まる（それまでは「ふつう」の速さ）");
+    expect(row.value).toBe("あと 2 回で解放");
   });
 });
 

@@ -48,7 +48,8 @@ describe("成長する CPU の文言", () => {
   it("いまの速さと、あと何回で始まるか", () => {
     const m = getMessages("ja");
     expect(m.growingNow("38")).toBe("いま 38 WPM");
-    expect(m.growingRemaining("2")).toBe("あと 2 回で始まる（それまでは「ふつう」の速さ）");
+    // カードに収まるよう短くした（2026-11-01）。それまでの速さは、カードの説明と「ふつう」の動きで伝わる
+    expect(m.growingRemaining("2")).toBe("あと 2 回で解放");
   });
 });
 
@@ -60,7 +61,8 @@ describe("categoryName", () => {
     expect(categoryName("entertainment", m)).toBe("娯楽");
   });
 
-  it("何問目かは ROUND の形", () => {
-    expect(getMessages("ja").topicCounter("01 / 25")).toBe("ROUND 01 / 25");
+  // 1試合（10語）の何語目か（2026-11-01 から。前は25問の何問目かを ROUND で出していた）
+  it("試合の何語目かは WORD の形", () => {
+    expect(getMessages("ja").topicCounter("03 / 10")).toBe("WORD 03 / 10");
   });
 });

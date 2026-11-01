@@ -78,7 +78,12 @@ function Rows({ rows }: { readonly rows: readonly ResultRow[] }) {
 export function ResultPanel({ result, m, growth, storageFailed, actions }: ResultPanelProps) {
   const statRows = buildResultRows(result.stats, m);
   const race = buildRaceSummary(result.race, m);
-  const won = result.race.outcome === "win";
+  const bigWord =
+    result.race.outcome === "win"
+      ? m.resultWinBig
+      : result.race.outcome === "draw"
+        ? m.resultDrawBig
+        : m.resultLoseBig;
   const playerRow = race.rows.find((row) => row.id === "player");
   const cpuRow = race.rows.find((row) => row.id === "cpu");
   // 差と、成長する CPU の変わり方。成長する CPU の行は、記録を保存できてから足す（保存できないときは、代わりに下の注意を出す）
@@ -92,8 +97,10 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
         {/* 左: RESULT、大きな WIN!（負けや同着は今の文言を大きく出す）、勝ち負けの文 */}
         <div className={styles.headline}>
           <p className={styles.eyebrow}>{m.labelResult}</p>
-          <h2 className={won ? styles.bigWin : styles.bigMessage}>{won ? m.resultWinBig : race.message}</h2>
-          {won ? <p className={styles.message}>{race.message}</p> : null}
+          {/* 大きく出すのは短い言葉だけ（WIN! / DRAW / LOSE）。勝ち負けの文は、どの結果でも下に小さく出す。
+              長い文を大きな文字で出すと、何行にも折り返して重たく見えたため（2026-11-01 の画面確認） */}
+          <h2 className={styles.bigWin}>{bigWord}</h2>
+          <p className={styles.message}>{race.message}</p>
         </div>
 
         {/* 右のパネル: あなた / VS / CPU のタイム、差、成長する CPU の変わり方 */}

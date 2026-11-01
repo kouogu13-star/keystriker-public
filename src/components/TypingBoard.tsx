@@ -42,11 +42,14 @@ import {
   type RaceState,
 } from "@/lib/raceFlow";
 import type { FinishedPlay } from "@/lib/sessionRecord";
+import { buildMatchCourse, locateKana, type MatchCourse } from "@/lib/match";
+import { playSound } from "@/lib/sound";
 import { weakHitsOnKey, weakKanaIndexes } from "@/lib/weakPoints";
 import { computeStats } from "@/lib/stats";
 import type { Topic } from "@/lib/topics";
 import type { KeystrokeLog } from "@/types/typing";
 import { GameHeader } from "./GameHeader";
+import { SoundToggle } from "./SoundToggle";
 import { ResultPanel, type ResultData } from "./ResultPanel";
 import buttonStyles from "./GameButton.module.css";
 import styles from "./TypingBoard.module.css";
@@ -74,10 +77,14 @@ interface BoardView {
 type Session =
   | {
       readonly ok: true;
-      readonly engine: JapaneseEngine;
+      /** 試合の語ごとのエンジン（1語目から順に使う）。最初に全部作って、お題が使えるかを確かめておく */
+      readonly engines: readonly JapaneseEngine[];
       readonly view: BoardView;
-      /** CPU が進む道筋。基本の打ち方で、1キーごとの「打ち切ったかなの数」（basicStrokes.ts） */
-      readonly cpuStrokes: readonly number[];
+      /**
+       * CPU が進む道筋。各語の基本の打ち方をつなげた、1キーごとの「試合の最初から数えて打ち切ったかなの数」
+       * （match.ts の buildMatchCourse）。CPU は10語を止まらずに打つ
+       */
+      readonly course: MatchCourse;
     }
   | { readonly ok: false; readonly message: string };
 
@@ -103,22 +110,33 @@ function snapshot(engine: JapaneseEngine, lastKey: LastKey | null, misses: MissR
   };
 }
 
-/** エンジンを作ってお題をセットする。お題が悪いときは、型のあるエラーを画面用の文に直す */
-function createSession(topic: Topic, m: Messages): Session {
-  const engine = new JapaneseEngine();
-  try {
-    engine.start(topic.text, topic.reading);
-  } catch (error: unknown) {
-    if (error instanceof EmptyReadingError || error instanceof UnsupportedCharacterError) {
-      return { ok: false, message: m.topicUnusable(error.message) };
+/**
+ * 試合の語ごとにエンジンを作ってお題をセットする。お題が悪いときは、型のあるエラーを画面用の文に直す。
+ * 試合の途中で「この語は使えない」と止まらないよう、最初に全部の語を確かめる
+ */
+function createSession(topics: readonly Topic[], m: Messages): Session {
+  const engines: JapaneseEngine[] = [];
+  for (const topic of topics) {
+    const engine = new JapaneseEngine();
+    try {
+      engine.start(topic.text, topic.reading);
+    } catch (error: unknown) {
+      if (error instanceof EmptyReadingError || error instanceof UnsupportedCharacterError) {
+        return { ok: false, message: m.topicUnusable(error.message) };
+      }
+      // 想定外のエラーは握りつぶさず、そのまま投げる
+      throw error;
     }
-    // 想定外のエラーは握りつぶさず、そのまま投げる
-    throw error;
+    engines.push(engine);
+  }
+  const first = engines[0];
+  if (first === undefined) {
+    return { ok: false, message: m.noTopics };
   }
   // エンジンがお題を受け付けた後なので、ここで読みのエラーは起きない。
   // 起きるのはエンジンの不具合（BasicStrokeError）だけなので、握りつぶさずにそのまま投げる
-  const cpuStrokes = basicStrokeProgress(topic.reading);
-  return { ok: true, engine, view: snapshot(engine, null, NO_MISSES), cpuStrokes };
+  const course = buildMatchCourse(topics.map((topic) => basicStrokeProgress(topic.reading)));
+  return { ok: true, engines, view: snapshot(first, null, NO_MISSES), course };
 }
 
 /** かな1文字に付ける CSS クラスを決める。状態ごとに、色以外の目印（下線・枠・点線）も付く */
@@ -151,9 +169,8 @@ function statusMessage(view: BoardView, race: RaceState, m: Messages): string {
 }
 
 interface TypingBoardProps {
-  readonly topic: Topic;
-  /** いま何問目かの表示（「ROUND 03 / 25」など） */
-  readonly counter: string;
+  /** 1試合で打つ語（match.ts の pickMatchItems で選んだ10語）。この順に打つ */
+  readonly topics: readonly Topic[];
   /** 相手の CPU の名前（「ふつう」「成長する CPU」など。ヘッダーの「VS …」に出す） */
   readonly rivalName: string;
   /** 「もう一度（同じお題）」ボタンが押されたときに呼ぶ */
@@ -174,16 +191,22 @@ interface TypingBoardProps {
   readonly weakKeys: readonly string[];
 }
 
-export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChangeSpeed, cpuPace, onFinished, growth, storageFailed, weakKeys }: TypingBoardProps) {
+export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed, cpuPace, onFinished, growth, storageFailed, weakKeys }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // 最初の1回だけ作る。再描画のたびに作り直さない
-  const [session] = useState<Session>(() => createSession(topic, m));
+  const [session] = useState<Session>(() => createSession(topics, m));
   const [view, setView] = useState<BoardView | null>(session.ok ? session.view : null);
-  // 弱点のかなの位置。盤面を作ったときに1回だけ決める（打っている途中や、保存の後に印が変わらないように）
-  const [weakIndexes] = useState<ReadonlySet<number>>(() =>
-    session.ok ? weakKanaIndexes(topic.reading, weakKeys) : new Set<number>(),
+  // いま何語目を打っているか（0 始まり）。画面には state を、キーの処理の中では ref を使う
+  const [wordIndex, setWordIndex] = useState(0);
+  const wordIndexRef = useRef(0);
+  // 語ごとの弱点のかなの位置。盤面を作ったときに1回だけ決める（打っている途中や、保存の後に印が変わらないように）
+  const [weakByWord] = useState<readonly ReadonlySet<number>[]>(() =>
+    topics.map((topic) => (session.ok ? weakKanaIndexes(topic.reading, weakKeys) : new Set<number>())),
   );
+  const weakIndexes = weakByWord[wordIndex] ?? new Set<number>();
+  // この試合に弱点の印が1つでも出るか（結果に弱点ヒットを出すかどうか）
+  const hasWeakPoints = weakByWord.some((indexes) => indexes.size > 0);
   const [shownWeakKeys] = useState<readonly string[]>(weakKeys);
   // 打鍵ログ。1打ごとに描き直す必要はないので、state ではなく ref（描き直しのきっかけにならない入れ物）に溜める
   const logsRef = useRef<KeystrokeLog[]>([]);
@@ -204,6 +227,8 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
   }, []);
   // 盤面を作った直後は、カウントダウンの「3」
   const [countdown, setCountdown] = useState<CountdownDisplay>(3);
+  // 「スタート！」の音を鳴らしたか（タイマーが何回呼ばれても、1回だけ鳴らす）
+  const goSoundPlayedRef = useRef(false);
 
   // カウントダウンの表示を進める。表示が次に変わる時刻（nextDisplayChangeMs）まで待って更新する。
   // 画面の描き直しの合図（requestAnimationFrame）に任せると、ブラウザが間引いたときに
@@ -222,7 +247,13 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
         updateRace(next);
       }
       // 値が変わらないときの setCountdown は、React が描き直しを省く
-      setCountdown(countdownDisplay(next, now));
+      const display = countdownDisplay(next, now);
+      setCountdown(display);
+      // 0 になった瞬間に、1回だけ「スタート！」の音を鳴らす
+      if (display === "go" && !goSoundPlayedRef.current) {
+        goSoundPlayedRef.current = true;
+        playSound("go");
+      }
       const wait = nextDisplayChangeMs(next, now);
       if (wait !== null) {
         timerId = setTimeout(tick, wait);
@@ -237,7 +268,7 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
 
   // CPU が打ち切ったかなの数。カウントダウン中は 0（最初のかなにいる）
   const [cpuKana, setCpuKana] = useState(0);
-  const cpuStrokes = session.ok ? session.cpuStrokes : null;
+  const cpuStrokes = session.ok ? session.course.strokes : null;
   // C2: CPU が止まっている区間（弱点をミスなしで打つたびに増える）。キーの処理の中では ref の方を読む
   const [stuns, setStuns] = useState<readonly StunInterval[]>([]);
   const stunsRef = useRef<readonly StunInterval[]>([]);
@@ -304,10 +335,17 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
     if (!session.ok) {
       return;
     }
-    const { engine } = session;
+    const { engines, course } = session;
+    const lastWord = engines.length - 1;
     const onKeyDown = (event: KeyboardEvent): void => {
       // ショートカット（Ctrl+C など）は邪魔しない
       if (event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      // いま打っている語のエンジン。語を打ち切ったら、待たずに次の語のエンジンに切り替える
+      const currentWord = wordIndexRef.current;
+      const engine = engines[currentWord];
+      if (engine === undefined) {
         return;
       }
       // 打ち切った後のキーは、ミスにも記録にも数えない（エンジンの注意点）。
@@ -362,22 +400,43 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
       const hits = weakHitsOnKey(
         indexBeforeKey,
         engine.getProgress().completedKana,
-        weakIndexes,
+        weakByWord[currentWord] ?? new Set<number>(),
         missedKanaRef.current,
       );
+      let stunned = false;
       if (hits.length > 0 && atKey.phase === "racing") {
         weakHitCountRef.current += hits.length;
         setWeakHits(weakHitCountRef.current);
         // 止まり始める時刻も、キーを押した時刻（event.timeStamp）で決める。勝ち負けと同じ時計
         const hitAtMs = elapsedMsBetween(atKey.zeroAt, fromEventTime(event.timeStamp));
-        const cpuTotalKana = session.cpuStrokes[session.cpuStrokes.length - 1] ?? 0;
-        // CPU がもうゴールしていたら、止めない（タイムも変わらない）
-        if (cpuKanaAt(hitAtMs, cpuPace, session.cpuStrokes, stunsRef.current) < cpuTotalKana) {
+        // CPU がもう試合を打ち切っていたら、止めない（タイムも変わらない）
+        if (cpuKanaAt(hitAtMs, cpuPace, course.strokes, stunsRef.current) < course.totalKana) {
           stunStartsRef.current.push(hitAtMs);
           const nextStuns = stunIntervals(stunStartsRef.current, WEAK_POINT_STUN_MS);
           stunsRef.current = nextStuns;
           setStuns(nextStuns);
+          stunned = true;
         }
+      }
+
+      // 語を打ち切ったが、まだ次の語がある。待たずに次の語へ進む（カウントダウンは試合の最初の1回だけ）
+      if (result.isFinished && currentWord < lastWord) {
+        const nextWord = currentWord + 1;
+        const nextEngine = engines[nextWord];
+        if (nextEngine !== undefined) {
+          wordIndexRef.current = nextWord;
+          setWordIndex(nextWord);
+          // ミスの跡は語ごと。次の語は、まっさらな状態から
+          missedKanaRef.current = new Set<number>();
+          playSound(stunned ? "stun" : "word");
+          // ミスの跡（どのかなでミスしたか）は語ごとに消すが、ミスの回数（MISS）は試合を通して数える
+          const nextView = snapshot(nextEngine, { key: event.key, isCorrect: result.isCorrect }, NO_MISSES);
+          setView((prev) => ({ ...nextView, missCount: prev?.missCount ?? 0 }));
+          return;
+        }
+      }
+      if (!result.isFinished) {
+        playSound(stunned ? "stun" : result.isCorrect ? "key" : "miss");
       }
 
       // 打ち切ったら、タイムを決める。打ち切ったキーを押した時刻は event.timeStamp（performance.now と同じ時計）。
@@ -390,7 +449,7 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
         updateRace(finishedRace);
         elapsedMs = raceElapsedMs(finishedRace) ?? 0;
         // CPU のカーソルを、自分がゴールした瞬間の位置にそろえる（タイマーが少し遅れていても、ずれを残さない）
-        setCpuKana(cpuKanaAt(elapsedMs, cpuPace, session.cpuStrokes, stunsRef.current));
+        setCpuKana(cpuKanaAt(elapsedMs, cpuPace, course.strokes, stunsRef.current));
         setCpuStunned(false);
         // 勝ち負けも、同じ時計（0 の時刻と event.timeStamp）から決める。
         // 打てるのは競走中だけなので、ここでは必ず finished になっている
@@ -399,8 +458,9 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
             finishedRace.zeroAt,
             finishedRace.finishAt,
             // CPU のタイムには、ゴール前に実際に止まっていた時間を足す（重なりは二重に数えない）
-            cpuFinishMs(cpuPace, session.cpuStrokes.length, stunsRef.current),
+            cpuFinishMs(cpuPace, course.strokes.length, stunsRef.current),
           );
+          playSound(race.outcome === "win" ? "win" : "lose");
           // 記録の保存は親に任せる。最初のキーの時刻は、打ち切ったキーより前に必ず入っている
           const firstKeyAt = firstKeyAtRef.current ?? finishedRace.finishAt;
           reactionMs = elapsedMsBetween(finishedRace.zeroAt, firstKeyAt);
@@ -424,7 +484,9 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
                 stats: computeStats(logsRef.current, elapsedMs, reactionMs),
                 topMissKeys: topMissedKeys(logsRef.current),
                 race,
-                weak: weakIndexes.size > 0 ? { hits: weakHitCountRef.current, keys: shownWeakKeys } : null,
+                weak: weakByWord.some((indexes) => indexes.size > 0)
+                  ? { hits: weakHitCountRef.current, keys: shownWeakKeys }
+                  : null,
               }
             : null,
       };
@@ -444,7 +506,7 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [session, updateRace, cpuPace, onFinished, weakIndexes, shownWeakKeys]);
+  }, [session, updateRace, cpuPace, onFinished, weakByWord, shownWeakKeys]);
 
   if (!session.ok || view === null) {
     return (
@@ -454,14 +516,47 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
     );
   }
 
+  // いま打っている語。createSession が全部の語を確かめているので、ふつうは必ずある
+  const topic = topics[wordIndex] ?? topics[0];
+  if (topic === undefined) {
+    return (
+      <section className={styles.board}>
+        <p role="alert">{m.noTopics}</p>
+      </section>
+    );
+  }
   const cells = buildReadingCells(topic.reading, view.completedKana, view.missedIndexes);
   // 直前のキーがミスなら、いま打つかなを揺らす（動きを減らす設定のときは CSS 側で止める）
   const justMissed = view.lastKey !== null && !view.lastKey.isCorrect;
-  const cpu = cpuMarker(cpuKana, cells.length);
+  // CPU が試合のどこにいるか。自分と同じ語にいるときだけ、かなの上に ▼ を出す。
+  // 違う語にいるときは、「CPU は 4 / 10 語目」の文で伝える
+  const cpuAt = locateKana(cpuKana, session.course);
+  const cpuOnThisWord = cpuAt.word === wordIndex;
+  const cpu = cpuMarker(cpuAt.kana, cells.length);
+  const cpuStatusText = cpuAt.finished
+    ? m.cpuFinished
+    : cpuStunned
+      ? m.cpuStunnedStatus
+      : cpuOnThisWord
+        ? ""
+        : m.cpuWordStatus(`${cpuAt.word + 1} / ${topics.length}`);
+  // レースの進み具合の2行。done は打ち終えた語の数、current はいま打っている語（打ち切ったら -1）
+  const trackRows = [
+    { id: "you", label: m.racePlayerLabel, done: wordIndex, current: wordIndex },
+    {
+      id: "cpu",
+      label: m.cpuLabel,
+      done: cpuAt.finished ? topics.length : cpuAt.word,
+      current: cpuAt.finished ? -1 : cpuAt.word,
+    },
+  ] as const;
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  const counter = m.topicCounter(`${pad(wordIndex + 1)} / ${pad(topics.length)}`);
 
   return (
     <section className={styles.board} aria-label={m.boardLabel}>
       <GameHeader m={m}>
+        <SoundToggle m={m} />
         <span className={styles.round}>{counter}</span>
         <span className={styles.categoryTag}>{categoryName(topic.category, m)}</span>
         <span className={styles.rival}>
@@ -505,6 +600,27 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
           <p className={styles.countdown} aria-live="polite">
             {countdown === null ? "" : countdown === "go" ? m.countdownGo : countdown}
           </p>
+          {/*
+            レースの進み具合。上があなた、下が CPU。10語を10マスで見せ、打ち終えた語は塗り、いま打っている語は枠にする。
+            色だけでなく「塗り / 枠 / 空き」の形でも見分けられる。読み上げでは、下の状態の文（CPU は ◯ 語目）で伝える
+          */}
+          <div className={styles.track} aria-hidden="true">
+            {trackRows.map((row) => (
+              <div key={row.id} className={`${styles.trackRow} ${row.id === "cpu" ? styles.trackCpu : styles.trackYou}`}>
+                <span className={styles.trackLabel}>{row.label}</span>
+                <span className={styles.trackCells}>
+                  {topics.map((item, index) => (
+                    <span
+                      key={item.id}
+                      className={
+                        index < row.done ? styles.trackDone : index === row.current ? styles.trackCurrent : styles.trackRest
+                      }
+                    />
+                  ))}
+                </span>
+              </div>
+            ))}
+          </div>
           <p className={styles.targetTag}>{m.labelTarget}</p>
           <p className={styles.text}>{topic.text}</p>
           {/*
@@ -524,7 +640,7 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
                   {/* 上の段。見た目の目印なので読み上げない（ミスは下の状態の文、CPU は「CPU ゴール」の文で伝える） */}
                   <span className={styles.laneTop} aria-hidden="true">
                     <span className={styles.cpuSlot}>
-                      {index === cpu.index ? (
+                      {cpuOnThisWord && index === cpu.index ? (
                         // CPU のカーソル。「CPU」の文字と ▼（自分の枠とは形で見分ける）。
                         // 動くたびに key を変えて作り直し、横から入る小さな動きを毎回やり直す
                         // （動きを減らす設定のときは CSS 側で止め、パッと移る）
@@ -551,7 +667,8 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
               );
             })}
           </p>
-          {weakIndexes.size > 0 ? (
+          {/* 説明は、試合のどこかに弱点があれば、語が変わっても出したままにする（文の出し入れで画面が上下に動かないように） */}
+          {hasWeakPoints ? (
             <p className={styles.weakLegend}>
               <span className={styles.weakLegendMark} aria-hidden="true">
                 ◆
@@ -560,7 +677,7 @@ export function TypingBoard({ topic, counter, rivalName, onRetry, onNext, onChan
             </p>
           ) : null}
           <p className={styles.cpuStatus} aria-live="polite">
-            {cpu.finished ? m.cpuFinished : cpuStunned ? m.cpuStunnedStatus : ""}
+            {cpuStatusText}
           </p>
           <p className={styles.status} aria-live="polite">
             {statusMessage(view, race, m)}

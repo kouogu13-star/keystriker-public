@@ -1,0 +1,113 @@
+// 1試合（連続した10語）の組み立て。
+// 決まり（おぐこう了承 2026-11-01）
+// - 1試合は10語。お題の中から試合ごとにランダムに選ぶ（同じ試合番号なら同じ並び。「もう一度」で同じ10語になる）
+// - 1語打ち切ったら、待たずに次の語へ進む。カウントダウンは試合の最初の1回だけ
+// - CPU も10語を止まらずに打つ。CPU の道筋は、各語の「基本の打ち方」をつなげたもの
+// 画面に依存しない純粋な関数にして、単体テストで確かめる。
+
+/** 1試合の語数 */
+export const MATCH_WORDS = 10;
+
+/**
+ * 決まった種（seed）から、毎回同じ並びの乱数を出す関数を作る（mulberry32 という小さな乱数の作り方）。
+ * Math.random と違い、同じ種なら同じ結果になるので、「もう一度」で同じ10語を出せて、テストもできる
+ */
+export function seededRandom(seed: number): () => number {
+  let state = Math.trunc(seed) >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * 試合で打つ語を選ぶ。重ならないように選び、並びもばらばらにする。
+ * お題が count より少なければ、ある分だけ（全部）を並べ替えて返す。元の配列は変えない
+ * @param items お題の一覧
+ * @param seed 種。同じ種なら同じ結果
+ * @param count 選ぶ数
+ */
+export function pickMatchItems<T>(items: readonly T[], seed: number, count: number = MATCH_WORDS): T[] {
+  const random = seededRandom(seed);
+  const shuffled = [...items];
+  // フィッシャー–イェーツの並べ替え（どの並びも同じ確率で出る）
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    const a = shuffled[i];
+    const b = shuffled[j];
+    if (a !== undefined && b !== undefined) {
+      shuffled[i] = b;
+      shuffled[j] = a;
+    }
+  }
+  return shuffled.slice(0, Math.max(0, Math.trunc(count)));
+}
+
+/** 試合全体を、CPU が続けて走るための道筋 */
+export interface MatchCourse {
+  /** 1キーごとの「試合の最初から数えて、打ち切ったかなの数」。長さが、試合全体の基本の打ち方のキー数 */
+  readonly strokes: readonly number[];
+  /** 各語の最初のかなが、試合全体で何かな目か（0 始まり）。[0, 7, 13, …] */
+  readonly wordStartKana: readonly number[];
+  /** 試合全体のかなの数 */
+  readonly totalKana: number;
+}
+
+/**
+ * 各語の基本の打ち方（basicStrokeProgress の返り値）をつなげて、試合全体の道筋を作る。
+ * 2語目からは、それまでの語のかなの数を足して、試合全体の数にする
+ * @param wordStrokes 語ごとの basicStrokeProgress の返り値（最後の値が、その語のかなの数）
+ */
+export function buildMatchCourse(wordStrokes: readonly (readonly number[])[]): MatchCourse {
+  const strokes: number[] = [];
+  const wordStartKana: number[] = [];
+  let offset = 0;
+  for (const progress of wordStrokes) {
+    wordStartKana.push(offset);
+    for (const kana of progress) {
+      strokes.push(offset + kana);
+    }
+    offset += progress[progress.length - 1] ?? 0;
+  }
+  return { strokes, wordStartKana, totalKana: offset };
+}
+
+/** 試合全体で何かな目かを、「何語目の何かな目か」に直したもの */
+export interface KanaLocation {
+  /** 何語目か（0 始まり） */
+  readonly word: number;
+  /** その語の中で、打ち切ったかなの数 */
+  readonly kana: number;
+  /** 試合を全部打ち切ったか */
+  readonly finished: boolean;
+}
+
+/**
+ * 試合全体で打ち切ったかなの数を、「いま何語目を打っていて、その語の何かなまで打ったか」に直す。
+ * ちょうど語の切れ目にいるときは、次の語の 0 かな目として返す（最後の語を打ち切ったときだけは、最後の語のまま）
+ * @param globalKana 試合全体で打ち切ったかなの数（cpuKanaAt の返り値）
+ * @param course 試合の道筋
+ */
+export function locateKana(globalKana: number, course: MatchCourse): KanaLocation {
+  const words = course.wordStartKana.length;
+  if (words === 0) {
+    return { word: 0, kana: 0, finished: true };
+  }
+  const total = course.totalKana;
+  const kana = Math.min(Math.max(0, Math.trunc(globalKana)), total);
+  if (kana >= total) {
+    const lastStart = course.wordStartKana[words - 1] ?? 0;
+    return { word: words - 1, kana: total - lastStart, finished: true };
+  }
+  // 最初のかなが kana 以下の、いちばん後ろの語
+  let word = 0;
+  for (let i = 0; i < words; i += 1) {
+    if ((course.wordStartKana[i] ?? 0) <= kana) {
+      word = i;
+    }
+  }
+  return { word, kana: kana - (course.wordStartKana[word] ?? 0), finished: false };
+}

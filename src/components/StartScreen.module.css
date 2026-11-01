@@ -103,17 +103,45 @@
   cursor: pointer;
 }
 
-/* ラジオボタン。少し大きくして、選んだ印を見やすくする */
-.card input {
-  width: 1.2rem;
-  height: 1.2rem;
-  accent-color: var(--color-accent);
+/*
+ * ラジオボタンは見た目からは隠す（読み上げとキー操作では、そのまま使える）。
+ * 選んでいることは、カードの枠と「選択中」の札で示す（見本のカード）
+ */
+.radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
-/* フォーカスは、色に頼らない太い枠で示す（カードの内側に入るよう、ラジオボタンのすぐ外に出す） */
-.card input:focus-visible {
+/* フォーカスは、色に頼らない太い枠で示す。ラジオボタンは隠しているので、カード全体の内側に出す */
+.card:has(.radio:focus-visible) {
   outline: 3px solid var(--color-text);
-  outline-offset: 3px;
+  outline-offset: -9px;
+}
+
+/* 英字の札（SLOW など）。Chakra Petch、字間を広く */
+.cardEn {
+  color: var(--color-accent);
+  font-family: var(--font-label);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+}
+
+/* 成長する CPU のカードは、英字の札と速さを紫にして、ほかの3枚と見分けやすくする（名前の文字でも見分けられる） */
+.cardGrowing .cardEn,
+.cardGrowing .cardDetail {
+  color: var(--color-cpu-pale);
+}
+
+/* 一言の説明 */
+.cardNote {
+  color: var(--color-text-sub);
+  font-size: 0.85rem;
+  font-weight: 700;
 }
 
 .cardName {

@@ -10,6 +10,7 @@ import { defaultCpuChoice, paceForChoice, sessionCpuFor, type CpuChoice } from "
 import { growingCpuFrom, type GrowthChange } from "@/lib/growingCpu";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { createBrowserSessionRepository } from "@/lib/localSessionRepository";
+import { pickMatchItems } from "@/lib/match";
 import { cpuSpeedName, getMessages } from "@/lib/messages";
 import { classifyStorageError, nextStorageFailed } from "@/lib/storageStatus";
 import { buildSessionRecord, createSessionId, type FinishedPlay } from "@/lib/sessionRecord";
@@ -96,8 +97,15 @@ export function TypingGame() {
     [choice, growing],
   );
 
-  const topic = state.phase === "ready" ? undefined : TOPICS[state.topicIndex];
-  const topicId = topic?.id ?? null;
+  // 1試合の10語。試合の番号（gameFlow の topicIndex を試合の番号として使う）と、画面を開いたときに決めた種から選ぶ。
+  // 「もう一度」は番号が同じなので同じ10語、「次の試合」は番号が進むので別の10語になる
+  const [seedBase] = useState(() => Math.floor(Math.random() * 1_000_000_000));
+  const matchTopics = useMemo(
+    () => pickMatchItems(TOPICS, seedBase + state.topicIndex),
+    [seedBase, state.topicIndex],
+  );
+  // 記録に残す「何を打ったか」。試合の10語の id をつないだもの
+  const topicId = state.phase === "ready" ? null : matchTopics.map((item) => item.id).join(",");
 
   // 打ち切った回を保存し、保存できたら記録を読み直す。前と後の成長する CPU を比べて、結果の欄に渡す
   const saveFinishedPlay = useCallback(
@@ -145,19 +153,12 @@ export function TypingGame() {
     );
   }
 
-  if (topic === undefined) {
-    // gameFlow が範囲内の番号しか返さないので、ここには来ない想定。来たらお題が無い扱いにする
-    return <p role="alert">{m.noTopics}</p>;
-  }
-
   return (
     <TypingBoard
-      // key に「何問目」と「何回目」を入れる。どちらかが変わると、盤面を丸ごと作り直す。
+      // key に「何試合目」と「何回目」を入れる。どちらかが変わると、盤面を丸ごと作り直す。
       // 「もう一度」でも、エンジン・打鍵の記録・ミスの跡が前の回から持ち越されないようにするため
-      key={`${topic.id}-${state.attempt}`}
-      topic={topic}
-      // 「ROUND 01 / 25」の形。番号は2桁にそろえる（README の見本）
-      counter={m.topicCounter(`${String(state.topicIndex + 1).padStart(2, "0")} / ${TOPICS.length}`)}
+      key={`${state.topicIndex}-${state.attempt}`}
+      topics={matchTopics}
       // ヘッダーの右に出す「VS 成長する CPU 58 WPM」。選んだ相手の名前と、実際に走る速さ
       rivalName={choice === "growing" ? m.speedGrowing : cpuSpeedName(choice, m)}
       onRetry={retry}

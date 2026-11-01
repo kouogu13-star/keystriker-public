@@ -157,6 +157,24 @@ export interface Messages {
   readonly wpmValue: (value: string) => string;
   /** お題が1つも無いとき（データの作り間違い） */
   readonly noTopics: string;
+  /** 1試合の中で、CPU がいま何語目を打っているか（CPU が自分と違う語にいるとき）。value は「4 / 10」 */
+  readonly cpuWordStatus: (value: string) => string;
+  /** 結果の大きな文字（勝ち以外）。勝ちは resultWinBig */
+  readonly resultDrawBig: string;
+  readonly resultLoseBig: string;
+  /** 効果音の切り替えボタン。ボタンの名前（読み上げ）と、いまの状態の表示 */
+  readonly soundToggleLabel: string;
+  readonly soundOn: string;
+  readonly soundOff: string;
+  /** スタート画面のカードの英字の札（SLOW など）と、一言の説明 */
+  readonly speedSlowEn: string;
+  readonly speedNormalEn: string;
+  readonly speedFastEn: string;
+  readonly speedGrowingEn: string;
+  readonly speedSlowNote: string;
+  readonly speedNormalNote: string;
+  readonly speedFastNote: string;
+  readonly speedGrowingNote: string;
 }
 
 const ja: Messages = {
@@ -221,7 +239,7 @@ const ja: Messages = {
   notAvailable: "—",
   resultMissKeysHeading: "間違えやすいキー",
   noMissKeys: "ミスなし",
-  topicCounter: (value) => `ROUND ${value}`,
+  topicCounter: (value) => `WORD ${value}`,
   logoKey: "KEY",
   logoStriker: "STRIKER",
   imeBadge: "IME OFF で遊んでね",
@@ -229,11 +247,11 @@ const ja: Messages = {
   startSubtitle: "あなたと同じ速さで強くなるライバル",
   rivalSelectLabel: "RIVAL SELECT",
   selectedTag: "選択中",
-  startNoteSync: "お題の読みをローマ字で打とう。3・2・1 の 0 で、あなたと CPU が同時にスタート",
+  startNoteSync: "1試合は10語。3・2・1 の 0 で、あなたと CPU が同時にスタート。止まらずに打ち切れ",
   startNoteStorage: "記録はこのブラウザの中に保存されて、成長する CPU の強さになるよ",
   startButton: "スタート",
   retryButton: "もう一度",
-  nextButton: "次のお題",
+  nextButton: "次の試合",
   changeSpeedButton: "速さを変える",
   speedLegend: "CPU の速さをえらぶ",
   speedSlow: "ゆっくり",
@@ -241,10 +259,24 @@ const ja: Messages = {
   speedFast: "はやい",
   speedGrowing: "成長する CPU",
   growingNow: (value) => `いま ${value} WPM`,
-  growingRemaining: (value) => `あと ${value} 回で始まる（それまでは「ふつう」の速さ）`,
+  growingRemaining: (value) => `あと ${value} 回で解放`,
   growingLoading: "記録を読み込み中",
   wpmValue: (value) => `${value} WPM`,
   noTopics: "お題がありません",
+  cpuWordStatus: (value) => `CPU は ${value} 語目`,
+  resultDrawBig: "DRAW",
+  resultLoseBig: "LOSE",
+  soundToggleLabel: "効果音",
+  soundOn: "SOUND ON",
+  soundOff: "SOUND OFF",
+  speedSlowEn: "SLOW",
+  speedNormalEn: "NORMAL",
+  speedFastEn: "FAST",
+  speedGrowingEn: "GROWING",
+  speedSlowNote: "まずは慣れたい人に",
+  speedNormalNote: "いちばん標準の相手",
+  speedFastNote: "腕に自信がある人に",
+  speedGrowingNote: "あなたの記録に合わせて強くなる",
 };
 
 /**

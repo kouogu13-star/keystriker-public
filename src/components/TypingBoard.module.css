@@ -58,20 +58,86 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
-  padding: 0.5rem 60px 2.5rem;
+  /* レースの進み具合を足した分、すき間を少し詰めて、ノートPCの画面（高さ 730px 前後）でも下まで収める */
+  gap: 0.7rem;
+  padding: 0.25rem 60px 1.5rem;
   text-align: center;
 }
 
 /* カウントダウンの数字（3・2・1・スタート！）。数字が消えても高さが残るよう、最小の高さを取る */
 .countdown {
-  min-height: 3.5rem;
+  min-height: 2.8rem;
   color: var(--color-accent);
   font-family: var(--font-display);
-  font-size: 2.6rem;
-  line-height: 3.5rem;
+  font-size: 2.3rem;
+  line-height: 2.8rem;
   text-shadow: var(--glow-accent);
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * レースの進み具合（1試合10語を10マスで）。上があなた（水色）、下が CPU（紫）。
+ * 打ち終えた語は塗り、いま打っている語は高い枠、まだの語はうすい空き。色だけでなく形でも見分けられる
+ */
+.track {
+  display: grid;
+  gap: 6px;
+  width: min(36rem, 100%);
+}
+
+.trackRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.trackYou {
+  --track-color: var(--color-accent);
+}
+
+.trackCpu {
+  --track-color: var(--color-cpu);
+}
+
+.trackLabel {
+  flex: none;
+  width: 4rem;
+  color: var(--track-color);
+  font-family: var(--font-label);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-align: right;
+}
+
+.trackCells {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 5px;
+}
+
+.trackDone,
+.trackCurrent,
+.trackRest {
+  flex: 1;
+  transform: skewX(-20deg);
+}
+
+.trackDone {
+  height: 10px;
+  background: var(--track-color);
+}
+
+.trackCurrent {
+  height: 16px;
+  border: 2px solid var(--track-color);
+  background: transparent;
+}
+
+.trackRest {
+  height: 10px;
+  background: rgba(255, 255, 255, 0.12);
 }
 
 /* TARGET の札 */
