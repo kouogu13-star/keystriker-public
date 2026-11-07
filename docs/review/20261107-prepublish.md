@@ -95,3 +95,93 @@ localStorage が使えないとき（コードを読んだ推測 + 既存の単�
   2. 使い切りの判定の小数の誤差（3-1）。小さな修正とテスト1件
   3. 共有したときの表示（4-1）
 - 後でよいもの: 3-2、4-2、4-3、1-1
+
+## 追記: 69ba37c の確認（2026-11-07、Claude Code）
+
+対象: 69ba37c（2-1・3-1・4-1・4-2 への対応）。src/ と docs/progress.md は書いていない。
+
+### 調べ方
+
+- 実行した: 前回の一時コピーを 69ba37c に入れ替え（package.json・package-lock.json は b4d1e5f から変わっていないので、入れたライブラリはそのまま使った）、NODE_ENV を消して npm run build → next start -p 3200。プロジェクトの .next と tsconfig.json には触れていない
+- 実行した: プロジェクトで npm test（650件通過）・npm run typecheck・npm run lint（どちらも通過）
+- 実行した: 前回の 2000 通りの再現テストを、69ba37c の stunIntervals / totalStunMs に向けてもう一度
+- 実行した: Chrome で http://localhost:3200/ を開き、ページの中に幅 320・360・390・720・1000・1280px の iframe を作って、スタート画面のロゴの位置と横のはみ出しを測った（窓の大きさを変える操作は前回効かなかったため）
+- 実行した: curl で head の og: / twitter: のタグと、/icon.svg・/opengraph-image.png・/favicon.ico の応答を見た
+- コードを読んだ: 69ba37c の差分、node_modules/next の metadataBase を決める処理（resolve-url.js・resolve-opengraph.js）
+- やっていない: 指で操作する端末（スマホ・タブレット・タッチ画面付きノート PC）での実機確認。下の 2 の端末ごとの出方は、CSS の決まりから読んだ推測
+- 一時コピーは確認の後に消した
+
+### 1. 3-1 の直し方（mergeStuns で時刻を整数に丸めた）
+
+問題なし（実行して確認）
+- 前回の再現テスト 2000 通り: 5回の合計が 1000 未満になったのは 0 通り、6回目で合計が増えたのも 0 通り（前回は 105 通り・13 通り）
+- コミットにも、2000 通りで「5回でちょうど 1000、6回目で増えない」を確かめるテストが入っている（見つけたバグをテストとして残す、の決まりに合う）
+- 丸めは「並び順を変えない」形（Math.round は大きい時刻ほど大きいか同じ値になる）なので、「後から打っても前の区間は変わらない」約束は保たれる
+- CPU の位置とタイムのずれは、止まり始めが最大 0.5ミリ秒前後にずれるだけ。画面の更新や遊ぶ人には分からない
+
+#### 1-a. 低 / src/lib/cpuRival.ts の mergeStuns と src/components/TypingBoard.tsx / 丸めで、ゴールの直後に止まり始める区間ができることがある
+
+- 何が起きるか: TypingBoard は「打った瞬間（hitAtMs）に CPU がまだゴールしていなければ止める」と判定してから区間を足す。区間の始まりは四捨五入で最大 0.5ミリ秒後ろにずれるので、CPU がその 0.5ミリ秒の間にゴールすると、区間はゴールの後から始まる。CPU のタイムは変わらない（ゴール後の区間は足さない作り）が、合計は増えるので、ひるみの音が鳴り、上限も 0.2秒分減る
+- 根拠: コードを読んだ推測。起きるには、CPU のゴールと弱点の打鍵が 0.5ミリ秒以内に重なる必要があり、実際にはほぼ起きない
+- 対処案: 直さなくてよい。気になるなら、判定に使う時刻も Math.round(hitAtMs) にそろえる
+
+#### 1-b. 低 / src/lib/cpuRival.test.ts / 小数の時刻での CPU の位置とタイムのテストが無い
+
+- 何が起きるか: 足されたテストは合計（totalStunMs）だけを見ている。小数の時刻で打ったときの cpuKanaAt・cpuFinishMs が、丸めた区間どおりに動くことは、テストで確かめていない
+- 根拠: コードを読んだ（前からある位置・タイムのテストは、どれも整数の時刻）
+- 対処案: 公開を止める理由にはならない。後で「1234.6 に打つ → 止まるのは 1235〜1435」のように、位置とタイムを1件ずつ確かめるテストを足す
+
+### 2. スマホ向けの注意（StartScreen の touchNotice）
+
+問題なし（PC は実行して確認、指の端末はコードからの推測）
+- PC（マウス）: matchMedia('(hover: none) and (pointer: coarse)') は false、注意の display は none で出ない（実行して確認）
+- 出し分けは CSS だけなので、最初に配る HTML とブラウザの表示が食い違わない。display: none のときは読み上げにも出ない
+- スマホ（iPhone・Android）: いちばん主な入力が指なので、hover: none かつ pointer: coarse になり、出る（推測。実機では未確認）
+- タッチ画面付きのノート PC: hover と pointer は「いちばん主な入力」で決まる。タッチパッドかマウスがあれば、主な入力はそちらなので出ない（推測。any-pointer: coarse は使っていないので、タッチ画面があるだけでは出ない）
+
+#### 2-a. 低 / src/lib/messages.ts の startTouchNotice / キーボードを付けたタブレットでは、文が事実と合わない
+
+- 何が起きるか: iPad に物理キーボードだけを付けた場合や、Windows のタブレットモード（キーボードを外した Surface など）では、主な入力が指のままなので注意が出る。物理キーボードがあれば keydown は届くので実際には打てるが、文は「タブレットでは文字を打てない」と言い切っている
+- 根拠: CSS の決まりから読んだ推測。実機では未確認
+- 対処案: 文を「スマホやタブレットだけでは文字を打てないよ。PC か、キーボードをつないだ端末で開いてね」のように、キーボードがあれば遊べることが分かる言い方にする。表示の条件は今のままでよい
+
+### 3. スタート画面のロゴの文字の下限（56px → 32px）
+
+問題なし（実行して確認）
+- iframe の幅ごとの、ロゴの文字の大きさと左右の端（iframe の中の座標）。縦のスクロールバーの分（約18px）だけ中身の幅は狭い。どの幅でも横のはみ出しは無かった
+
+| 幅 | 文字の大きさ | ロゴの左端〜右端 | 横のはみ出し |
+|---|---|---|---|
+| 320px | 32px（下限） | 7〜295 | なし |
+| 360px | 32.8px | 23〜319 | なし |
+| 390px | 35.6px | 26〜347 | なし |
+| 720px | 65.9px | 54〜648 | なし |
+| 1000px | 91.7px | 78〜904 | なし |
+| 1280px | 117.5px | 109〜1168 | なし |
+
+- 下限に当たるのは 348px より狭いときだけ（9.2vw が 32px を下回る幅）。広い幅の見た目は前と同じ
+
+### 4. layout.tsx の openGraph と、icon.svg・opengraph-image.png の置き方
+
+問題なし（実行して確認）
+- head に og:title・og:description・og:site_name・og:locale（ja_JP）・og:type（website）・og:image（幅 1200・高さ 630・image/png）と、twitter:card（summary_large_image）・twitter:title・twitter:description・twitter:image が出た
+- opengraph-image.png は 1200×630 の PNG（約 413KB）。/opengraph-image.png は 200 で返る
+- icon.svg は link rel="icon"（type="image/svg+xml"、sizes="any"）として出て、/icon.svg は 200 で返る。中身は 64×64 の SVG（背景・紫の「/」・水色の「K」）で、外部の読み込みは無い
+- metadataBase を書いていない件: ローカルの build では「localhost:3000 を使う」と警告が出て、og:image も http://localhost:3000/… になった。ただ、node_modules/next の resolve-url.js を読むと、Vercel では本番が VERCEL_PROJECT_PRODUCTION_URL、プレビューが VERCEL_BRANCH_URL か VERCEL_URL を使う。layout.tsx のコメント（Vercel では公開した URL を自動で使う）は正しい。Vercel のシステム環境変数を切っていない限り、手当ては要らない
+
+#### 4-a. 低 / src/app（favicon.ico を消した） / /favicon.ico が 404 になる
+
+- 何が起きるか: link rel="icon" を読まずに /favicon.ico を直接取りに行くもの（一部の古いブラウザや、ブックマーク・リンクの表示に使う仕組み）では、アイコンが出ない。今のブラウザのタブは icon.svg を使うので問題ない
+- 根拠: 実行した（/favicon.ico は 404）
+- 対処案: 公開を止める理由にはならない。気になるなら、icon.svg から 32×32 の favicon.ico を作って src/app に戻す（Next.js は両方あれば両方を出す）。スマホのホーム画面に追加されたとき用の apple-icon.png（180×180）も、同じく後回しでよい
+
+#### 4-b. 低 / public/ / 4-2 の雛形の画像は残ったまま
+
+- 何が起きるか: 69ba37c ではタブのアイコンは差し替わったが、public/ の雛形の画像（file.svg、globe.svg、next.svg、vercel.svg、window.svg）は残っている。公開先から取れるが、画面には出ない
+- 根拠: 実行した（git ls-files public）
+- 対処案: 前回と同じ。使っていないことを grep で確かめてから、おぐこうの確認の後に消す
+
+### まとめ
+
+- 69ba37c は、前回の 2-1・3-1・4-1 をちゃんと直している。3-1 の再現は 0 通りになった。公開を止める問題は見つからなかった
+- 残りは全部「低」: 1-a（ほぼ起きない）、1-b（テストの抜け）、2-a（キーボード付きタブレットでの文）、4-a（favicon.ico の 404）、4-b（public/ の雛形）。どれも公開の後でよい
