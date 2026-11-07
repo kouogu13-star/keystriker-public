@@ -1,36 +1,115 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KEY STRIKER
 
-## Getting Started
+あなたと同じ速さで強くなるライバルと競う、日本語タイピングレース。
 
-First, run the development server:
+https://keystriker.vercel.app/ （PC のキーボードで遊ぶゲームです）
+
+![スタート画面](src/app/opengraph-image.png)
+
+## 誰のためのゲームか
+
+タイピング練習を「続けたいけど続かない人」に向けて作っています。
+
+練習が続かない理由は、上達が見えないことと、相手が強すぎたり弱すぎたりして張り合いがないことだと考えました。そこで、自分の最近の速さに合わせて走り、毎回ほぼ互角の勝負になるライバルを用意しました。自分が速くなれば、相手も速くなります。これが続ける理由になるか、が今のいちばん大きな仮説です。
+
+## 遊び方
+
+1. CPU の速さを選ぶ（ゆっくり 25 WPM / ふつう 45 WPM / はやい 70 WPM / 成長する CPU）
+2. 3・2・1 の 0 で、あなたと CPU が同時にスタート。10語を止まらずに打ち切る
+3. 先に打ち切った方の勝ち。結果の画面で、タイム・打つ速さ・正確さ・間違えやすいキーが分かる
+
+ローマ字の打ち方にはゆれがあってもかまいません（し は si でも shi でも、しゃ は sya でも sha でも打てます）。
+
+## 特徴
+
+### 1. 成長する CPU
+
+3試合遊ぶと解放されます。最近5試合の「打つ速さ」と「打ち始めるまでの時間」の中央値で走る CPU で、あなたが速くなると CPU も速くなります。
+
+### 2. 苦手キーが CPU の弱点になる
+
+ミスの記録から苦手キーを選び、そのキーを含むかなに ◆ の印を付けます。◆ のかなをミスなしで打つと、CPU が一瞬ひるみます。苦手キーを避けるのではなく、狙って打つ理由を作るための仕組みです。
+
+### 3. 日本語のローマ字入力を、取りこぼしなく判定する
+
+「ん」を n で打つか nn で打つか、「っ」を kka で打つか xtu で打つかは、次のキーが来るまで決まりません。判定のエンジンは、ありうる打ち方の解釈を同時に複数持ち、キーが来るたびに絞り込む方式にしました。
+
+## 設計の理由
+
+作りながら迷ったところと、そう決めた理由です。
+
+### 「過去の自分（ゴースト）」ではなく CPU と競う
+
+最初は過去の自分の記録と競う案でした。ただ、別に作っているゲーム（Comet Gravity）と仕組みが重なるため、CPU ライバルに変えました。CPU なら、速さや弱点といったゲームらしい調整ができます。
+
+### 成長する CPU は「平均」ではなく「中央値」で強さを決める
+
+1回だけ極端に遅い試合（途中で手を止めた、など）があると、平均だと CPU が大きく弱くなります。中央値なら、1回の外れた記録に引っぱられません。さらに、打ち始めるまでに3秒以上かかった試合は計算に入れません。その場合は結果の画面に「今回は数えていない」理由を出します。理由が出ないと「遊んだのに変わらない」と感じて、続ける気がそがれるからです。
+
+### 弱点のひるみには「1試合の合計の上限」を付けた
+
+自動で打つスクリプトで試したところ、苦手キーが E や K のようによく出るキーだと、かなの約3割に ◆ が付き、1試合で15回（3.0秒）ひるみました。同じ速さの CPU との勝負が、ほぼこれだけで決まってしまいます。
+
+1回のひるみを短くする案も考えましたが、それだと「苦手キーの出やすさ」で有利不利が大きく変わる問題が残ります。問題の根っこを直接抑えるため、1試合のひるみの合計に 1.0 秒の上限を付けました。上限に届いたら ◆ を ◇ に変えて、もう効かないことを画面で伝えます。
+
+### 時刻は整数のミリ秒に丸めてから計算する
+
+キーを押した時刻は 12345.678 のような小数で届きます。小数の計算のわずかな誤差で、5回ひるんだ合計が 1000 ではなく 999.9999999999991 になり、「上限に届いた」の判定が外れることがありました。小数の時刻を 2000 通り作るテストで再現してから、整数に丸める形で直しました。1ミリ秒未満のずれは、遊んでいても分かりません。
+
+### 判定のロジックを画面から切り離す
+
+入力の判定（どのキーが正しいか）は、画面のコードに依存しない純粋な関数として src/engines/ に置いています。そのため、画面を動かさずに単体テストで細かく確かめられます。言語ごとにエンジンを分けているので、英語を足すときも日本語の判定には触れません。
+
+### 記録の保存は「窓口」を1つ挟む
+
+今は記録をブラウザの中（localStorage）に保存しています。保存はすべて SessionRepository という窓口を通すので、あとでサーバーのデータベースに変えるときも、ゲームの側は書き換えずに済みます。
+
+### スマホへの注意は JavaScript を使わずに出す
+
+このゲームは物理キーボードで打つので、スマホでは文字を打てません。スマホで開いた人にだけ注意を出すため、指で操作する端末かどうかを CSS（hover: none と pointer: coarse）で見分けています。JavaScript で判定しないので、サーバーが作る最初の画面とブラウザの画面が食い違う問題が起きません。
+
+### 公開先は Vercel
+
+今はサーバーの処理がないので、静的なファイルを置ける場所ならどこでも動きます。その中で Vercel を選んだのは、Next.js の設定を変えずに公開できることと、あとで AI の機能（サーバー側に API キーを置く処理）を足すときにそのまま対応できるためです。
+
+## 技術構成
+
+| 分類 | 使っているもの |
+|---|---|
+| フレームワーク | Next.js 16（App Router）、React 19 |
+| 言語 | TypeScript（any を使わない） |
+| テスト | Vitest（単体テスト 658 件） |
+| 公開 | Vercel |
+| 保存 | ブラウザの localStorage（SessionRepository 経由） |
+
+## 開発の進め方
+
+AI と一緒に開発しています。企画・設計の判断は自分が行い、AI には選択肢と根拠を出してもらってから決めました。実装は AI（Claude Code）が書き、別の AI（Claude）がレビューと画面の確認をする、という役割分担にしています。
+
+自分の手を動かす代わりに、次のことを決まりとして守りました。
+
+- 「直った」と言う前に、テストの件数や再現の数字を取る
+- 見つけたバグは、必ずテストとして残す
+- 公開の前に、作った側とは別の AI にレビューさせる（自己採点にしない）
+
+## 手元で動かす
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+http://localhost:3000 を開きます。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| 目的 | コマンド |
+|---|---|
+| テスト | npm test |
+| 型チェック | npm run typecheck |
+| lint | npm run lint |
+| ビルド | npm run build |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## これから
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- 自分が対象者として 1〜2 週間遊び、続けられたか・どこで面倒になったかを記録する
+- 結果をもとに、CPU の速さや弱点の強さを見直す
+- 英語のエンジンを足す
