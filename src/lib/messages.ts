@@ -57,6 +57,8 @@ export interface Messages {
   readonly resultWeakKeysHeading: string;
   /** 弱点の印（◆）の説明。value は苦手キーを「・」でつないだもの */
   readonly weakLegend: (value: string) => string;
+  /** ひるみの合計が上限に届いた後の説明。印は ◇ に変わり、打っても CPU はひるまない */
+  readonly weakSpentLegend: string;
   /** 盤面の英字のラベル（README）。お題の札、相手、次のキー、ミスの数、弱点ヒットの数 */
   readonly labelTarget: string;
   readonly labelVs: string;
@@ -203,6 +205,7 @@ const ja: Messages = {
   cpuStunnedLabel: "ひるみ！",
   cpuStunnedStatus: "CPU がひるんだ！",
   weakLegend: (value) => `CPU の弱点（あなたの苦手キー：${value}）　ミスなしで打つと CPU がひるむ`,
+  weakSpentLegend: "この試合の弱点は使い切った。ここからは速さで勝負！",
   labelTarget: "TARGET",
   labelVs: "VS",
   labelNextKey: "NEXT KEY",

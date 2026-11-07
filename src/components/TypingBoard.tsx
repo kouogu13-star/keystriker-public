@@ -272,6 +272,9 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   const cpuStrokes = session.ok ? session.course.strokes : null;
   // C2: CPU が止まっている区間（弱点をミスなしで打つたびに増える）。キーの処理の中では ref の方を読む
   const [stuns, setStuns] = useState<readonly StunInterval[]>([]);
+  // ひるみの合計が上限に届いたか。届いたら弱点を打っても CPU は止まらないので、◆ を ◇ に変えて伝える
+  // （効かない ◆ が残っていると、遊ぶ人には何が起きたか分からないため。おぐこう確定 2026-11-07）
+  const weakSpent = totalStunMs(stuns) >= WEAK_POINT_STUN_TOTAL_CAP_MS;
   const stunsRef = useRef<readonly StunInterval[]>([]);
   // 弱点を打った時刻（0 からのミリ秒）。ここから stunIntervals で区間を作り直す
   const stunStartsRef = useRef<number[]>([]);
@@ -662,8 +665,9 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                   </span>
                   <span className={cellClassName(cell, shaking)}>{cell.char}</span>
                   {/* 下の段。弱点の印 ◆（色ではなく形で伝える。読み上げでは、下の説明の文で伝える） */}
-                  <span className={styles.laneBottom} aria-hidden="true">
-                    {weakIndexes.has(index) ? "◆" : ""}
+                  {/* 使い切った後は ◇（中が空）にして薄くする。色だけでなく形でも変わる */}
+                  <span className={weakSpent ? `${styles.laneBottom} ${styles.weakSpent}` : styles.laneBottom} aria-hidden="true">
+                    {weakIndexes.has(index) ? (weakSpent ? "◇" : "◆") : ""}
                   </span>
                 </span>
               );
@@ -671,11 +675,14 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
           </p>
           {/* 説明は、試合のどこかに弱点があれば、語が変わっても出したままにする（文の出し入れで画面が上下に動かないように） */}
           {hasWeakPoints ? (
-            <p className={styles.weakLegend}>
-              <span className={styles.weakLegendMark} aria-hidden="true">
-                ◆
+            // 使い切ったら文も変える。読み上げにも伝わるよう aria-live にする（文の入れ替えは1試合に1回だけ）
+            <p className={styles.weakLegend} aria-live="polite">
+              <span className={weakSpent ? `${styles.weakLegendMark} ${styles.weakSpent}` : styles.weakLegendMark} aria-hidden="true">
+                {weakSpent ? "◇" : "◆"}
               </span>
-              {m.weakLegend(shownWeakKeys.map((key) => describeKey(key, m).toUpperCase()).join("・"))}
+              {weakSpent
+                ? m.weakSpentLegend
+                : m.weakLegend(shownWeakKeys.map((key) => describeKey(key, m).toUpperCase()).join("・"))}
             </p>
           ) : null}
           <p className={styles.cpuStatus} aria-live="polite">

@@ -328,6 +328,13 @@
   color: var(--color-weak);
 }
 
+/* ひるみの合計が上限に届いた後の印（◇）。黄色をやめて灰色に落とし、もう効かないことを伝える。
+   .laneBottom と .weakLegendMark より後に書いて、色を上書きする */
+.weakSpent {
+  color: var(--color-text-sub);
+  opacity: 0.6;
+}
+
 /* CPU ゴール・ひるんだ、を伝える文。高さを取っておき、文が出ても下が動かないようにする */
 .cpuStatus {
   min-height: 1.5rem;
