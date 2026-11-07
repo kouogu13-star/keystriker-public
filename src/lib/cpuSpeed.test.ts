@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CPU_REACTION_MS, CPU_SPEEDS, cpuPaceOf, cpuWpmOf, DEFAULT_CPU_SPEED, WEAK_POINT_STUN_MS } from "./cpuSpeed";
+import { CPU_REACTION_MS, CPU_SPEEDS, cpuPaceOf, cpuWpmOf, DEFAULT_CPU_SPEED, WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS } from "./cpuSpeed";
 
 describe("CPU の速さ", () => {
   it("3段階を、遅い順に並べる（仮の値: 25 / 45 / 70 WPM）", () => {
@@ -25,5 +25,8 @@ describe("CPU の速さ", () => {
 
   it("弱点を打ったときに CPU が止まる時間は 0.2秒（仮の値）", () => {
     expect(WEAK_POINT_STUN_MS).toBe(200);
+    // 合計の上限は 1回の時間より長い（少なくとも1回はひるめる）
+    expect(WEAK_POINT_STUN_TOTAL_CAP_MS).toBe(1000);
+    expect(WEAK_POINT_STUN_TOTAL_CAP_MS).toBeGreaterThanOrEqual(WEAK_POINT_STUN_MS);
   });
 });

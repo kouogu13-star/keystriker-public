@@ -34,6 +34,13 @@ export const CPU_REACTION_MS = 400;
  */
 export const WEAK_POINT_STUN_MS = 200;
 
+/**
+ * 1試合で CPU がひるむ時間の合計の上限（ミリ秒）。上限に届いたら、弱点を打っても CPU は止まらない。
+ * 苦手キーが E・K だと、かなの約3割に弱点が付き、1試合で15回（3.0秒）ひるんで勝負がほぼこれで決まった（2026-11-07 の試遊）。
+ * 1回の時間（WEAK_POINT_STUN_MS）は変えずに合計を抑える案を、おぐこうが選んだ（2026-11-07）。値は友だちの試遊で見直す
+ */
+export const WEAK_POINT_STUN_TOTAL_CAP_MS = 1000;
+
 /** 最初に選ばれている速さ（まん中の「ふつう」） */
 export const DEFAULT_CPU_SPEED: CpuSpeedId = "normal";
 

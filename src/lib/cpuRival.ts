@@ -36,8 +36,36 @@ export interface StunInterval {
  * 例: 1000 と 1100 に打ち、stunMs が 200 なら、止まるのは 1000〜1300 の1区間（300ミリ秒。400 にはしない）
  * @param stunStartsMs 弱点を打った時刻（0 からのミリ秒）。順番はばらばらでもよい
  * @param stunMs 1回で止まる時間（cpuSpeed.ts の WEAK_POINT_STUN_MS）
+ * @param totalCapMs 1試合で止まれる時間の合計の上限（cpuSpeed.ts の WEAK_POINT_STUN_TOTAL_CAP_MS）。
+ *   苦手キーが e・k のような頻出キーだと弱点が多すぎて、勝負がひるみだけで決まってしまったため（おぐこう確定 2026-11-07）。
+ *   上限に届いたら、その先の区間は切り詰めるか捨てる。省略すると上限なし
  */
-export function stunIntervals(stunStartsMs: readonly number[], stunMs: number): StunInterval[] {
+export function stunIntervals(
+  stunStartsMs: readonly number[],
+  stunMs: number,
+  totalCapMs: number = Number.POSITIVE_INFINITY,
+): StunInterval[] {
+  const merged = mergeStuns(stunStartsMs, stunMs);
+  const capped: StunInterval[] = [];
+  let remaining = Math.max(0, totalCapMs);
+  for (const stun of merged) {
+    if (remaining <= 0) {
+      break;
+    }
+    const length = Math.min(stun.endMs - stun.startMs, remaining);
+    capped.push({ startMs: stun.startMs, endMs: stun.startMs + length });
+    remaining -= length;
+  }
+  return capped;
+}
+
+/** 止まっている時間の合計（ミリ秒）。弱点を打ったのに合計が増えなければ、上限に届いていて CPU はひるんでいない */
+export function totalStunMs(stuns: readonly StunInterval[]): number {
+  return stuns.reduce((sum, stun) => sum + (stun.endMs - stun.startMs), 0);
+}
+
+/** 打った時刻から stunMs の区間を重ね、つながったものを1つにまとめる（上限はまだかけない） */
+function mergeStuns(stunStartsMs: readonly number[], stunMs: number): StunInterval[] {
   const sorted = stunStartsMs.filter((start) => Number.isFinite(start)).sort((a, b) => a - b);
   const intervals: StunInterval[] = [];
   for (const start of sorted) {

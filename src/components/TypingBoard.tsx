@@ -15,10 +15,11 @@ import {
   isCpuStunnedAt,
   stunEndsInMs,
   stunIntervals,
+  totalStunMs,
   type CpuPace,
   type StunInterval,
 } from "@/lib/cpuRival";
-import { WEAK_POINT_STUN_MS } from "@/lib/cpuSpeed";
+import { WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS } from "@/lib/cpuSpeed";
 import { raceResult, type RaceResult } from "@/lib/raceResult";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
 import { createKeystrokeLog, shouldJudgeKey } from "@/lib/keystrokeLog";
@@ -412,10 +413,11 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         // CPU がもう試合を打ち切っていたら、止めない（タイムも変わらない）
         if (cpuKanaAt(hitAtMs, cpuPace, course.strokes, stunsRef.current) < course.totalKana) {
           stunStartsRef.current.push(hitAtMs);
-          const nextStuns = stunIntervals(stunStartsRef.current, WEAK_POINT_STUN_MS);
+          const nextStuns = stunIntervals(stunStartsRef.current, WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS);
+          // 上限に届いていたら合計は増えない。そのときはひるみの音を鳴らさない（止まっていないのに鳴ると嘘になる）
+          stunned = totalStunMs(nextStuns) > totalStunMs(stunsRef.current);
           stunsRef.current = nextStuns;
           setStuns(nextStuns);
-          stunned = true;
         }
       }
 

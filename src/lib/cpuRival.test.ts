@@ -11,6 +11,7 @@ import {
   isCpuStunnedAt,
   stunEndsInMs,
   stunIntervals,
+  totalStunMs,
   type CpuPace,
 } from "./cpuRival";
 import { CPU_REACTION_MS } from "./cpuSpeed";
@@ -174,6 +175,52 @@ describe("CPU が止まる（C2 弱点）", () => {
       { startMs: 2000, endMs: 2200 },
     ]);
     expect(stunIntervals([], 200)).toEqual([]);
+  });
+
+  describe("1試合のひるみの合計に上限（2026-11-07）", () => {
+    it("合計が上限に届いたら、その先の区間は捨てる（200 × 6回、上限 1000 → 5回分）", () => {
+      const stuns = stunIntervals([1000, 2000, 3000, 4000, 5000, 6000], 200, 1000);
+      expect(stuns).toHaveLength(5);
+      expect(totalStunMs(stuns)).toBe(1000);
+      expect(stuns[4]).toEqual({ startMs: 5000, endMs: 5200 });
+    });
+
+    it("上限をまたぐ区間は、残りの分だけに切り詰める", () => {
+      // 900 まで使ったあと、200 の区間は 100 だけ止まる
+      const stuns = stunIntervals([1000, 2000, 3000, 4000, 5000], 200, 900);
+      expect(stuns[4]).toEqual({ startMs: 5000, endMs: 5100 });
+      expect(totalStunMs(stuns)).toBe(900);
+    });
+
+    it("つながった区間（延ばし直し）も、合計の長さで数える", () => {
+      // 1000〜1300（300）＋ 2000〜2200 のうち 100 → 合計 400
+      expect(stunIntervals([1000, 1100, 2000], 200, 400)).toEqual([
+        { startMs: 1000, endMs: 1300 },
+        { startMs: 2000, endMs: 2100 },
+      ]);
+    });
+
+    it("上限に届いた後に打っても、それまでの区間は変わらない（後から過去が書き換わらない）", () => {
+      const before = stunIntervals([1000, 2000], 200, 400);
+      const after = stunIntervals([1000, 2000, 3000], 200, 400);
+      expect(after).toEqual(before);
+      expect(totalStunMs(after)).toBe(totalStunMs(before));
+    });
+
+    it("上限を省略すると、今までどおり上限なし", () => {
+      const starts = Array.from({ length: 15 }, (_, i) => 1000 * (i + 1));
+      expect(totalStunMs(stunIntervals(starts, 200))).toBe(3000);
+    });
+
+    it("上限 0 なら一度も止まらない", () => {
+      expect(stunIntervals([1000], 200, 0)).toEqual([]);
+    });
+
+    it("上限があると、CPU のタイムの遅れも上限まで", () => {
+      // あん（800 で打ち切り）を 450・650 に打つ。上限なしなら 450〜850 止まってタイム 1200、上限 300 なら 1100
+      expect(cpuFinishMs(PACE_60, 3, stunIntervals([450, 650], 200))).toBe(1200);
+      expect(cpuFinishMs(PACE_60, 3, stunIntervals([450, 650], 200, 300))).toBe(1100);
+    });
   });
 
   it("止まっている間は、CPU の位置が進まない", () => {
