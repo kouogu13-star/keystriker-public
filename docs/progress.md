@@ -4,6 +4,15 @@
 > 恒久ルール・設計方針・作業ログは CLAUDE.md。混ぜないこと。
 > 終わった作業の詳細はここから消し、要約1行を CLAUDE.md の作業ログへ移す。
 
+## Vercel に公開（2026-11-07、チャット側の Claude）
+
+- URL: https://keystriker.vercel.app/ （Vercel の Hobby プラン、無料。チーム名 star's projects）
+- GitHub の kouogu13-star/keystriker の main とつないだ。Vercel の GitHub App は keystriker の1つだけに許可（他のリポジトリは見えない）
+- 注意: main に push すると、自動で本番に公開される。push の前の確認は今までどおり
+- 公開した版は 358f412。フレームワークは Next.js、ルートは ./、環境変数なし
+- 確かめたこと（チャット側、21:45ごろ）: トップが 200 で開く。og:image と twitter:image が https://keystriker.vercel.app/opengraph-image.png を指し、画像も 200 で取れる。アイコンも 200。スタート画面の見た目が手元と同じ。スタートを押すと試合が始まり、CPU が進む
+- 確かめていないこと: 公開先のコンソールのエラー（Vercel のドメインでは、チャット側からブラウザ内のスクリプトを動かせなかった）、公開先で1試合を最後まで、スマホ実機
+
 ## 公開前レビューの対応（2026-11-07、チャット側の Claude が実装・画面確認）
 
 レビューは docs/review/20261107-prepublish.md（Claude Code、コミット 9f2885f）。おぐこうの OK で、公開前にやると決めた3件とアイコンを直した。
