@@ -6,6 +6,7 @@ import {
   GROWING_MAX_REACTION_MS,
   GROWING_MIN_RECORDS,
   growingCpuFrom,
+  growthSkipReason,
   isUsableForGrowth,
   median,
 } from "./growingCpu";
@@ -61,6 +62,21 @@ describe("isUsableForGrowth", () => {
 
   it("打つ速さが測れない記録は使わない", () => {
     expect(isUsableForGrowth({ ...BASE, correctKeys: 1, reactionMs: 400, durationMs: 400 })).toBe(false);
+  });
+});
+
+describe("growthSkipReason（結果の画面に、数えなかった理由を出すため）", () => {
+  it("使える記録なら null", () => {
+    expect(growthSkipReason(steadyPlay(10, 50, GROWING_MAX_REACTION_MS))).toBeNull();
+  });
+
+  it("反応時間が長すぎたら slowStart", () => {
+    expect(growthSkipReason(steadyPlay(10, 50, GROWING_MAX_REACTION_MS + 1))).toBe("slowStart");
+  });
+
+  it("打つ速さが測れなければ noWpm（反応時間が長くても、こちらを先に返す）", () => {
+    expect(growthSkipReason({ ...BASE, correctKeys: 1, reactionMs: 400, durationMs: 400 })).toBe("noWpm");
+    expect(growthSkipReason({ ...BASE, correctKeys: 1, reactionMs: 9000, durationMs: 9000 })).toBe("noWpm");
   });
 });
 

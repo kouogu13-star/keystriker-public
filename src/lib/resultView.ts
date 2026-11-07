@@ -1,7 +1,7 @@
 // 成績（SessionStats）を、画面に並べる「項目名と値」の行に直す。
 // 数の整え方（小数1桁、値が無いときの「—」）をここに集めて、単体テストで確かめる。
 
-import type { GrowthChange } from "./growingCpu";
+import { GROWING_MAX_REACTION_MS, type GrowthChange } from "./growingCpu";
 import type { Messages } from "./messages";
 import { formatTenths, msToTenths, type RaceResult } from "./raceResult";
 import { formatOneDecimal, type SessionStats } from "./stats";
@@ -102,4 +102,20 @@ export function buildGrowthRow(change: GrowthChange, m: Messages): ResultRow {
     value = m.wpmValue(`${before.wpm} → ${after.wpm}`) + m.growthChange(signedDiff(after.wpm - before.wpm));
   }
   return { id: "growth", label: m.raceGrowthLabel, value };
+}
+
+/**
+ * この回を成長する CPU の計算に数えなかったときに、勝負の欄の下に出す一文。数えた回は null。
+ * 理由が出ないと「遊んだのに残り回数が減らない・強さが変わらない」と感じて、続ける気がそがれるため（2026-11-07）。
+ * 行の値の後ろに足すと、勝負の欄が狭くて折り返し、項目名まで押しつぶされたので、別の一文にした（画面確認）
+ */
+export function buildGrowthSkipNote(change: GrowthChange, m: Messages): string | null {
+  if (change.skipped === "slowStart") {
+    // 秒数は決まりの値（GROWING_MAX_REACTION_MS）から作る。文に直書きすると、値を変えたときにずれるため
+    return m.growthSkippedSlowStart(String(GROWING_MAX_REACTION_MS / 1000));
+  }
+  if (change.skipped === "noWpm") {
+    return m.growthSkippedNoWpm;
+  }
+  return null;
 }

@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { getMessages } from "./messages";
 import { fromEventTime } from "./raceClock";
 import { raceResult } from "./raceResult";
-import { buildGrowthRow, buildRaceSummary, buildResultRows, buildWeakHitsRow } from "./resultView";
+import {
+  buildGrowthRow,
+  buildGrowthSkipNote,
+  buildRaceSummary,
+  buildResultRows,
+  buildWeakHitsRow,
+} from "./resultView";
 import type { SessionStats } from "./stats";
 
 const m = getMessages("ja");
@@ -126,9 +132,16 @@ describe("buildGrowthRow", () => {
     return `${row.label}: ${row.value}`;
   }
 
+  // skipped（この回を数えなかった理由）は、最後のテスト以外では null（数えた回）
+  const counted = { skipped: null } as const;
+
   it("強くなったら「38 → 40 WPM（+2）」", () => {
     const row = buildGrowthRow(
-      { before: { ready: true, wpm: 38, reactionMs: 500 }, after: { ready: true, wpm: 40, reactionMs: 500 } },
+      {
+        before: { ready: true, wpm: 38, reactionMs: 500 },
+        after: { ready: true, wpm: 40, reactionMs: 500 },
+        ...counted,
+      },
       m,
     );
     expect(text(row)).toBe("成長する CPU: 38 → 40 WPM（+2）");
@@ -136,25 +149,56 @@ describe("buildGrowthRow", () => {
 
   it("下がったら「−1」、変わらなければ「±0」", () => {
     const before = { ready: true, wpm: 40, reactionMs: 500 } as const;
-    expect(buildGrowthRow({ before, after: { ready: true, wpm: 39, reactionMs: 500 } }, m).value).toBe(
+    expect(buildGrowthRow({ before, after: { ready: true, wpm: 39, reactionMs: 500 }, ...counted }, m).value).toBe(
       "40 → 39 WPM（−1）",
     );
-    expect(buildGrowthRow({ before, after: { ready: true, wpm: 40, reactionMs: 400 } }, m).value).toBe(
+    expect(buildGrowthRow({ before, after: { ready: true, wpm: 40, reactionMs: 400 }, ...counted }, m).value).toBe(
       "40 → 40 WPM（±0）",
     );
   });
 
   it("この回で初めて作れたら「40 WPM（ここから成長）」", () => {
     const row = buildGrowthRow(
-      { before: { ready: false, remaining: 1 }, after: { ready: true, wpm: 40, reactionMs: 500 } },
+      { before: { ready: false, remaining: 1 }, after: { ready: true, wpm: 40, reactionMs: 500 }, ...counted },
       m,
     );
     expect(row.value).toBe("40 WPM（ここから成長）");
   });
 
   it("まだ作れないときは「あと N 回」", () => {
-    const row = buildGrowthRow({ before: { ready: false, remaining: 3 }, after: { ready: false, remaining: 2 } }, m);
+    const row = buildGrowthRow(
+      { before: { ready: false, remaining: 3 }, after: { ready: false, remaining: 2 }, ...counted },
+      m,
+    );
     expect(row.value).toBe("あと 2 回で解放");
+  });
+
+  it("数えなかった回でも、行の値には理由を混ぜない（理由は buildGrowthSkipNote の別の一文）", () => {
+    const row = buildGrowthRow(
+      { before: { ready: false, remaining: 3 }, after: { ready: false, remaining: 3 }, skipped: "slowStart" },
+      m,
+    );
+    expect(row.value).toBe("あと 3 回で解放");
+  });
+});
+
+describe("buildGrowthSkipNote", () => {
+  const ready = { ready: true, wpm: 40, reactionMs: 500 } as const;
+
+  it("数えた回は null（何も出さない）", () => {
+    expect(buildGrowthSkipNote({ before: ready, after: ready, skipped: null }, m)).toBeNull();
+  });
+
+  it("打ち始めが遅くて数えなかった回は、秒数入りで理由を出す", () => {
+    expect(buildGrowthSkipNote({ before: ready, after: ready, skipped: "slowStart" }, m)).toBe(
+      "打ち始めが 3 秒より遅かったので、今回は成長する CPU に数えていないよ",
+    );
+  });
+
+  it("打つ速さが測れずに数えなかった回も、理由を出す", () => {
+    expect(buildGrowthSkipNote({ before: ready, after: ready, skipped: "noWpm" }, m)).toBe(
+      "打つ速さが測れなかったので、今回は成長する CPU に数えていないよ",
+    );
   });
 });
 

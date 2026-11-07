@@ -33,16 +33,38 @@ export type GrowingCpu =
       readonly remaining: number;
     };
 
+/**
+ * その回の記録を、成長する CPU の計算に数えなかった理由。
+ * - slowStart: スタートから1キー目まで GROWING_MAX_REACTION_MS より長くかかった
+ * - noWpm: 打つ速さが測れなかった
+ */
+export type GrowthSkipReason = "slowStart" | "noWpm";
+
 /** 1回遊んだ前と後の、成長する CPU の強さ（結果の欄で、変わり方を見せる） */
 export interface GrowthChange {
   readonly before: GrowingCpu;
   readonly after: GrowingCpu;
+  /**
+   * この回を数えなかったときの理由。数えたときは null。
+   * 画面に理由が出ないと「遊んだのに残り回数が減らない」と感じて、続ける気がそがれるため（公開先の確認、2026-11-07）
+   */
+  readonly skipped: GrowthSkipReason | null;
+}
+
+/** その回の記録を、成長する CPU の計算に数えない理由。数えるなら null */
+export function growthSkipReason(record: SessionRecord): GrowthSkipReason | null {
+  if (typingWpm(record) === null) {
+    return "noWpm";
+  }
+  if (record.reactionMs > GROWING_MAX_REACTION_MS) {
+    return "slowStart";
+  }
+  return null;
 }
 
 /** 成長する CPU の計算に使える記録か。打つ速さが測れて、反応時間が長すぎないもの */
 export function isUsableForGrowth(record: SessionRecord): boolean {
-  const wpm = typingWpm(record);
-  return wpm !== null && record.reactionMs <= GROWING_MAX_REACTION_MS;
+  return growthSkipReason(record) === null;
 }
 
 /** 中央値。数が偶数なら、まん中の2つの平均。空なら null */

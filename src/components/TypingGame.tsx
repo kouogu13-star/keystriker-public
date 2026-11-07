@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { defaultCpuChoice, paceForChoice, sessionCpuFor, type CpuChoice } from "@/lib/cpuChoice";
-import { growingCpuFrom, type GrowthChange } from "@/lib/growingCpu";
+import { growingCpuFrom, growthSkipReason, type GrowthChange } from "@/lib/growingCpu";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { createBrowserSessionRepository } from "@/lib/localSessionRepository";
 import { pickMatchItems } from "@/lib/match";
@@ -128,7 +128,7 @@ export function TypingGame() {
           // 保存できたので、前に失敗して出していた「保存できない」の注意は消す
           setStorageFailed((current) => nextStorageFailed(current, "succeeded"));
           setRecords(saved);
-          setGrowth({ before, after: growingCpuFrom(saved) });
+          setGrowth({ before, after: growingCpuFrom(saved), skipped: growthSkipReason(record) });
         })
         .catch(handleStorageError);
     },

@@ -157,6 +157,9 @@ export interface Messages {
   readonly growingNow: (value: string) => string;
   /** 成長する CPU をまだ作れないとき。value はあと何回遊べばよいか */
   readonly growingRemaining: (value: string) => string;
+  /** 結果の勝負の欄の下に出す、この回を成長する CPU に数えなかった理由（打ち始めが遅すぎた / 打つ速さが測れなかった） */
+  readonly growthSkippedSlowStart: (value: string) => string;
+  readonly growthSkippedNoWpm: string;
   /** 記録を読み込み中で、成長する CPU の速さがまだわからないとき */
   readonly growingLoading: string;
   /** 速さの値。value は WPM の数 */
@@ -270,6 +273,8 @@ const ja: Messages = {
   speedGrowing: "成長する CPU",
   growingNow: (value) => `いま ${value} WPM`,
   growingRemaining: (value) => `あと ${value} 回で解放`,
+  growthSkippedSlowStart: (value) => `打ち始めが ${value} 秒より遅かったので、今回は成長する CPU に数えていないよ`,
+  growthSkippedNoWpm: "打つ速さが測れなかったので、今回は成長する CPU に数えていないよ",
   growingLoading: "記録を読み込み中",
   wpmValue: (value) => `${value} WPM`,
   noTopics: "お題がありません",

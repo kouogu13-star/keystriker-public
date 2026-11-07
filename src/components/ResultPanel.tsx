@@ -9,6 +9,7 @@ import type { MissKeyCount } from "@/lib/missKeys";
 import type { RaceResult } from "@/lib/raceResult";
 import {
   buildGrowthRow,
+  buildGrowthSkipNote,
   buildRaceSummary,
   buildResultRows,
   buildWeakHitsRow,
@@ -89,6 +90,8 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
   // 差と、成長する CPU の変わり方。成長する CPU の行は、記録を保存できてから足す（保存できないときは、代わりに下の注意を出す）
   const gapRows = race.rows.filter((row) => row.id === "gap");
   const panelRows = growth === null || storageFailed ? gapRows : [...gapRows, buildGrowthRow(growth, m)];
+  // この回を成長する CPU に数えなかったときだけ、勝負の欄の下に理由を一文で出す
+  const growthSkipNote = growth === null || storageFailed ? null : buildGrowthSkipNote(growth, m);
   const weakHitsRow = result.weak === null ? null : buildWeakHitsRow(result.weak.hits, result.weak.stunMs, m);
 
   return (
@@ -125,6 +128,7 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
             )}
           </dl>
           <Rows rows={panelRows} />
+          {growthSkipNote === null ? null : <p className={styles.growthNote}>{growthSkipNote}</p>}
           {storageFailed ? (
             // 保存できなくても遊ぶのは続けられる。色ではなく文で伝える
             <p className={styles.notice} role="status">
