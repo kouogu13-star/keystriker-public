@@ -126,6 +126,15 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing, stora
         <p className={styles.subtitle}>{m.startSubtitle}</p>
       </section>
 
+      {/*
+        指で操作する端末（スマホ・タブレット）だけに出す注意。このゲームは物理キーボードの keydown で打つので、
+        画面のキーボードが出ず1文字も打てない。説明が無いと「壊れている」と受け取られる（公開前レビュー 2-1、2026-11-07）。
+        出し分けは CSS（hover: none かつ pointer: coarse）だけで行う。JavaScript で判定しないので、最初に配る HTML と食い違わない
+      */}
+      <p className={styles.touchNotice} role="note">
+        {m.startTouchNotice}
+      </p>
+
       {/* fieldset と legend で「CPU の速さをえらぶ」のまとまりだと、読み上げにも伝わる */}
       <fieldset className={styles.rivals}>
         <legend className={styles.rivalLegend}>

@@ -30,9 +30,26 @@ const chakra = Chakra_Petch({
   display: "swap",
 });
 
+const description = "あなたと同じ速さで強くなるライバルと競う、日本語タイピングレース。苦手キーが CPU の弱点になる";
+
+// openGraph は、LINE・Discord・X などに URL を貼ったときのカードの表示（公開前レビュー 4-1、2026-11-07）。
+// 画像は同じフォルダの opengraph-image.png を Next.js が自動で og:image にする。
+// metadataBase は書いていない。Vercel では公開した URL を Next.js が自動で使う。独自ドメインにしたら、ここに足す
 export const metadata: Metadata = {
   title: "KEY STRIKER",
-  description: "あなたと同じ速さで強くなるライバル",
+  description,
+  openGraph: {
+    title: "KEY STRIKER",
+    description,
+    siteName: "KEY STRIKER",
+    locale: "ja_JP",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "KEY STRIKER",
+    description,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

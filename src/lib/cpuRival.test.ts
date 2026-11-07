@@ -212,6 +212,19 @@ describe("CPU が止まる（C2 弱点）", () => {
       expect(totalStunMs(stunIntervals(starts, 200))).toBe(3000);
     });
 
+    it("打った時刻が小数でも、5回で合計がちょうど上限になり、6回目で増えない（公開前レビュー 3-1 の再発防止）", () => {
+      // 丸める前は、(start + 200) - start が 200 ちょうどにならず、5回の合計が 999.9999999999991 になることがあった。
+      // 小数のある時刻を 2000 通り作って確かめる（レビューで外れたのは 105 通り）
+      for (let i = 0; i < 2000; i += 1) {
+        const base = 1234.567 + i * 7.891;
+        const starts = [0, 1, 2, 3, 4, 5].map((n) => base + n * 1000 + (i % 13) * 0.0137);
+        const five = stunIntervals(starts.slice(0, 5), 200, 1000);
+        const six = stunIntervals(starts, 200, 1000);
+        expect(totalStunMs(five)).toBe(1000);
+        expect(totalStunMs(six)).toBe(totalStunMs(five));
+      }
+    });
+
     it("上限 0 なら一度も止まらない", () => {
       expect(stunIntervals([1000], 200, 0)).toEqual([]);
     });

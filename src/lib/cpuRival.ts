@@ -64,12 +64,22 @@ export function totalStunMs(stuns: readonly StunInterval[]): number {
   return stuns.reduce((sum, stun) => sum + (stun.endMs - stun.startMs), 0);
 }
 
-/** 打った時刻から stunMs の区間を重ね、つながったものを1つにまとめる（上限はまだかけない） */
+/**
+ * 打った時刻から stunMs の区間を重ね、つながったものを1つにまとめる（上限はまだかけない）。
+ * 時刻と長さは整数のミリ秒に丸めてから使う。打った時刻（event.timeStamp）は 12345.678 のような小数で、
+ * (start + 200) - start が 200 ちょうどにならないことがある。すると5回の合計が 999.9999999999991 になり、
+ * 「使い切った」の判定（合計 >= 上限）が外れて ◆ が ◇ に変わらず、上限の後にひるみの音が鳴ることもあった
+ * （公開前レビュー 3-1、2026-11-07）。1ミリ秒未満のずれは遊んでいても分からない
+ */
 function mergeStuns(stunStartsMs: readonly number[], stunMs: number): StunInterval[] {
-  const sorted = stunStartsMs.filter((start) => Number.isFinite(start)).sort((a, b) => a - b);
+  const length = Math.max(0, Math.round(stunMs));
+  const sorted = stunStartsMs
+    .filter((start) => Number.isFinite(start))
+    .map((start) => Math.round(start))
+    .sort((a, b) => a - b);
   const intervals: StunInterval[] = [];
   for (const start of sorted) {
-    const end = start + Math.max(0, stunMs);
+    const end = start + length;
     const last = intervals[intervals.length - 1];
     if (last !== undefined && start <= last.endMs) {
       // 止まっている途中（か、止まり終わったちょうどその時）に打った。終わりを延ばし直す

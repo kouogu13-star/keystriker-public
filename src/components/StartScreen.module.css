@@ -43,7 +43,8 @@
 /* 大きなロゴ: Dela Gothic One 118px、斜め skewX(-8deg)、ずらした影 8px 8px 0（ぼかさない） */
 .title {
   font-family: var(--font-display);
-  font-size: clamp(56px, 9.2vw, 118px);
+  /* 下限は 32px。56px だとスマホ幅（390px）でロゴの両端が切れた（2026-11-07 確認）。9.2vw なら 390px で約 36px に収まる */
+  font-size: clamp(32px, 9.2vw, 118px);
   font-weight: 400;
   line-height: 1.05;
   letter-spacing: 0.01em;
@@ -202,6 +203,25 @@
   font-size: 1rem;
 }
 
+/* 指で操作する端末だけに出す注意。ふだんは隠し、下の @media で出す。ミスの橙の枠で目立たせる */
+.touchNotice {
+  display: none;
+  margin: 0 60px;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--color-miss);
+  background: rgba(255, 138, 61, 0.1);
+  color: var(--color-text);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .touchNotice {
+    display: block;
+  }
+}
+
 @media (max-width: 1000px) {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -215,6 +235,11 @@
   .footer {
     padding-left: 16px;
     padding-right: 16px;
+  }
+
+  .touchNotice {
+    margin-left: 16px;
+    margin-right: 16px;
   }
 
   .cards {

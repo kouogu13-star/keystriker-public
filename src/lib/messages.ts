@@ -133,6 +133,8 @@ export interface Messages {
   /** スタート画面の説明（2行）。0 で同時にスタートすること、記録をブラウザに保存すること */
   readonly startNoteSync: string;
   readonly startNoteStorage: string;
+  /** スマホ・タブレットで開いたときだけ出す注意（キーボードが無いと打てない） */
+  readonly startTouchNotice: string;
   /** スタートボタン */
   readonly startButton: string;
   /** 「もう一度（同じお題）」ボタン */
@@ -252,6 +254,7 @@ const ja: Messages = {
   selectedTag: "選択中",
   startNoteSync: "1試合は10語。3・2・1 の 0 で、あなたと CPU が同時にスタート。止まらずに打ち切れ",
   startNoteStorage: "記録はこのブラウザの中に保存されて、成長する CPU の強さになるよ",
+  startTouchNotice: "このゲームは PC のキーボードで打って遊ぶよ。スマホやタブレットでは文字を打てないので、PC で開いてね",
   startButton: "スタート",
   retryButton: "もう一度",
   nextButton: "次の試合",
