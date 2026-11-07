@@ -4,6 +4,16 @@
 > 恒久ルール・設計方針・作業ログは CLAUDE.md。混ぜないこと。
 > 終わった作業の詳細はここから消し、要約1行を CLAUDE.md の作業ログへ移す。
 
+## 後回しにした小さい直し（2026-11-07、チャット側の Claude が実装・画面確認。未 push）
+
+おぐこうの方針（2026-11-07）: 今は友だちには見せない（隠れて努力したい）。予定の「友だちに遊んでもらう → どんな人向けに絞るか決める」は、判断の材料を別に考え直す
+確認した人: チャット側 / 日時: 2026-11-07 22時ごろ / 方法: npm test（651件）・typecheck・lint・build、本番ビルド（next start -p 3100）で1試合を自動で打って結果の画面を見た
+
+- 結果の WEAK HIT に、実際に CPU が止まった時間を並べる（「13 回（ひるみ 1.0 秒）」）。resultView.ts の buildWeakHitsRow に stunMs を足した（レビュー 3-2）
+- スマホ向けの注意の文を「画面に出るキーボードでは打てないので、PC か、キーボードをつないだ端末で開いてね」に。キーボード付きのタブレットでも事実と合う
+- src/app/favicon.ico を icon.svg と同じ「/K」から作って置いた（16・32・48px）。/favicon.ico が 404 にならない
+- public/ の使っていない雛形の画像5つ（file・globe・next・vercel・window の svg）を消した。どのコードからも使われていないことを確かめてから
+
 ## Vercel に公開（2026-11-07、チャット側の Claude）
 
 - URL: https://keystriker.vercel.app/ （Vercel の Hobby プラン、無料。チーム名 star's projects）

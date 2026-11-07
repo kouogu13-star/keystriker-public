@@ -159,12 +159,16 @@ describe("buildGrowthRow", () => {
 });
 
 describe("buildWeakHitsRow", () => {
-  it("弱点ヒットの回数を「N 回」で出す", () => {
-    const row = buildWeakHitsRow(3, m);
-    expect(`${row.label}: ${row.value}`).toBe("弱点ヒット: 3 回");
+  it("弱点ヒットの回数を「N 回」で出し、実際に CPU が止まった時間を並べる", () => {
+    const row = buildWeakHitsRow(3, 600, m);
+    expect(`${row.label}: ${row.value}`).toBe("弱点ヒット: 3 回（ひるみ 0.6 秒）");
   });
 
-  it("0回も「0 回」と出す（印が出ていた回は、打てなくても行を出す）", () => {
-    expect(buildWeakHitsRow(0, m).value).toBe("0 回");
+  it("上限に届いた後の回も数えるので、回数が多くても時間は上限まで（14回でも 1.0 秒）", () => {
+    expect(buildWeakHitsRow(14, 1000, m).value).toBe("14 回（ひるみ 1.0 秒）");
+  });
+
+  it("0回も「0 回（ひるみ 0.0 秒）」と出す（印が出ていた回は、打てなくても行を出す）", () => {
+    expect(buildWeakHitsRow(0, 0, m).value).toBe("0 回（ひるみ 0.0 秒）");
   });
 });

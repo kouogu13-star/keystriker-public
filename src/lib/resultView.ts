@@ -37,11 +37,15 @@ export function buildResultRows(stats: SessionStats, m: Messages): ResultRow[] {
 }
 
 /**
- * 結果の「弱点ヒット N 回」の行（C2）。弱点のかなをミスなしで打ち終えた回数。
- * CPU がもうゴールしていて止まらなかった回も、打てたことには変わりないので数える
+ * 結果の「弱点ヒット N 回（ひるみ X 秒）」の行（C2）。弱点のかなをミスなしで打ち終えた回数。
+ * CPU がもうゴールしていて止まらなかった回や、ひるみの合計の上限に届いた後の回も、打てたことには変わりないので数える。
+ * そのため回数だけだと「14回ひるませた」と受け取られやすいので、実際に CPU が止まった時間も並べる
+ * （公開前レビュー 3-2、2026-11-07）。時間はタイムと同じ 0.1秒単位
  */
-export function buildWeakHitsRow(hits: number, m: Messages): ResultRow {
-  return { id: "weakHits", label: m.resultWeakHitsLabel, value: m.times(String(Math.max(0, Math.trunc(hits)))) };
+export function buildWeakHitsRow(hits: number, stunMs: number, m: Messages): ResultRow {
+  const count = m.times(String(Math.max(0, Math.trunc(hits))));
+  const stun = m.weakHitStun(formatTenths(msToTenths(Math.max(0, stunMs))));
+  return { id: "weakHits", label: m.resultWeakHitsLabel, value: `${count}${stun}` };
 }
 
 /** CPU との勝負の欄に出すもの。勝ち負けの文と、タイム・差の行 */

@@ -27,9 +27,9 @@ export interface ResultData {
   readonly race: RaceResult;
   /**
    * C2 の弱点。この盤面に弱点の印が出ていたときだけ入れる（印が無ければ null で、結果にも出さない）。
-   * hits は弱点ヒットの回数、keys はこの盤面で弱点にした苦手キー（上位3つ）
+   * hits は弱点ヒットの回数、stunMs は実際に CPU が止まった時間の合計、keys はこの盤面で弱点にした苦手キー（上位3つ）
    */
-  readonly weak: { readonly hits: number; readonly keys: readonly string[] } | null;
+  readonly weak: { readonly hits: number; readonly stunMs: number; readonly keys: readonly string[] } | null;
 }
 
 interface ResultPanelProps {
@@ -89,7 +89,7 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
   // 差と、成長する CPU の変わり方。成長する CPU の行は、記録を保存できてから足す（保存できないときは、代わりに下の注意を出す）
   const gapRows = race.rows.filter((row) => row.id === "gap");
   const panelRows = growth === null || storageFailed ? gapRows : [...gapRows, buildGrowthRow(growth, m)];
-  const weakHitsRow = result.weak === null ? null : buildWeakHitsRow(result.weak.hits, m);
+  const weakHitsRow = result.weak === null ? null : buildWeakHitsRow(result.weak.hits, result.weak.stunMs, m);
 
   return (
     <section className={styles.screen} aria-label={m.resultHeading}>

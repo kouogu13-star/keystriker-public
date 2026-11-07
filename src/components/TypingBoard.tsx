@@ -490,7 +490,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                 topMissKeys: topMissedKeys(logsRef.current),
                 race,
                 weak: weakByWord.some((indexes) => indexes.size > 0)
-                  ? { hits: weakHitCountRef.current, keys: shownWeakKeys }
+                  ? { hits: weakHitCountRef.current, stunMs: totalStunMs(stunsRef.current), keys: shownWeakKeys }
                   : null,
               }
             : null,

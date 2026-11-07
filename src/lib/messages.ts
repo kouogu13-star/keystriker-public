@@ -59,6 +59,8 @@ export interface Messages {
   readonly weakLegend: (value: string) => string;
   /** ひるみの合計が上限に届いた後の説明。印は ◇ に変わり、打っても CPU はひるまない */
   readonly weakSpentLegend: string;
+  /** 結果の弱点ヒットの回数の後ろに付ける、実際に CPU が止まった時間。value は「1.0」のような秒 */
+  readonly weakHitStun: (value: string) => string;
   /** 盤面の英字のラベル（README）。お題の札、相手、次のキー、ミスの数、弱点ヒットの数 */
   readonly labelTarget: string;
   readonly labelVs: string;
@@ -208,6 +210,7 @@ const ja: Messages = {
   cpuStunnedStatus: "CPU がひるんだ！",
   weakLegend: (value) => `CPU の弱点（あなたの苦手キー：${value}）　ミスなしで打つと CPU がひるむ`,
   weakSpentLegend: "この試合の弱点は使い切った。ここからは速さで勝負！",
+  weakHitStun: (value) => `（ひるみ ${value} 秒）`,
   labelTarget: "TARGET",
   labelVs: "VS",
   labelNextKey: "NEXT KEY",
@@ -254,7 +257,8 @@ const ja: Messages = {
   selectedTag: "選択中",
   startNoteSync: "1試合は10語。3・2・1 の 0 で、あなたと CPU が同時にスタート。止まらずに打ち切れ",
   startNoteStorage: "記録はこのブラウザの中に保存されて、成長する CPU の強さになるよ",
-  startTouchNotice: "このゲームは PC のキーボードで打って遊ぶよ。スマホやタブレットでは文字を打てないので、PC で開いてね",
+  // 「タブレットでは打てない」と言い切らない。キーボードをつないだタブレットなら打てるため（公開前レビューの追記、2026-11-07）
+  startTouchNotice: "このゲームはキーボードで打って遊ぶよ。画面に出るキーボードでは打てないので、PC か、キーボードをつないだ端末で開いてね",
   startButton: "スタート",
   retryButton: "もう一度",
   nextButton: "次の試合",
