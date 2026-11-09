@@ -91,7 +91,7 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
   const gapRows = race.rows.filter((row) => row.id === "gap");
   const panelRows = growth === null || storageFailed ? gapRows : [...gapRows, buildGrowthRow(growth, m)];
   // この回を成長する CPU に数えなかったときだけ、勝負の欄の下に理由を一文で出す
-  const growthSkipNote = growth === null || storageFailed ? null : buildGrowthSkipNote(growth, m);
+  const growthSkipNote = buildGrowthSkipNote(growth, storageFailed, m);
   const weakHitsRow = result.weak === null ? null : buildWeakHitsRow(result.weak.hits, result.weak.stunMs, m);
 
   return (

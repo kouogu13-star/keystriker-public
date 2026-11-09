@@ -109,7 +109,11 @@ export function buildGrowthRow(change: GrowthChange, m: Messages): ResultRow {
  * 理由が出ないと「遊んだのに残り回数が減らない・強さが変わらない」と感じて、続ける気がそがれるため（2026-11-07）。
  * 行の値の後ろに足すと、勝負の欄が狭くて折り返し、項目名まで押しつぶされたので、別の一文にした（画面確認）
  */
-export function buildGrowthSkipNote(change: GrowthChange, m: Messages): string | null {
+export function buildGrowthSkipNote(change: GrowthChange | null, storageFailed: boolean, m: Messages): string | null {
+  // 記録を保存できなかった回は、そもそも数えていない（理由は別の「保存できない」の注意で伝える）。保存を待っている間も出さない
+  if (change === null || storageFailed) {
+    return null;
+  }
   if (change.skipped === "slowStart") {
     // 秒数は決まりの値（GROWING_MAX_REACTION_MS）から作る。文に直書きすると、値を変えたときにずれるため
     return m.growthSkippedSlowStart(String(GROWING_MAX_REACTION_MS / 1000));

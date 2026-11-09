@@ -216,8 +216,34 @@
   line-height: 1.6;
 }
 
+/* スタートボタンと、指で操作する端末だけに出す一言を縦に並べる */
+.startArea {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+}
+
+.touchStartNote {
+  display: none;
+  color: var(--color-text-sub);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: right;
+}
+
 @media (hover: none) and (pointer: coarse) {
   .touchNotice {
+    display: block;
+  }
+
+  /* タップでは始まらない。見た目も薄くして、押せないことを伝える（Enter キーでは始まる） */
+  .startButton {
+    pointer-events: none;
+    opacity: 0.4;
+  }
+
+  .touchStartNote {
     display: block;
   }
 }

@@ -177,14 +177,23 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing, stora
           <p>{m.startNoteSync}</p>
           <p>{m.startNoteStorage}</p>
         </div>
-        <button
-          type="button"
-          ref={startButtonRef}
-          className={`${buttonStyles.button} ${buttonStyles.primary}`}
-          onClick={onStart}
-        >
-          {m.startButton}
-        </button>
+        {/*
+          指で操作する端末では、スタートをタップしても始まらないようにする（CSS の .startButton）。
+          画面のキーボードでは打てないので、始めても CPU だけが進み、「壊れている」と受け取られたため（2026-11-07 スマホ実機）。
+          タップ（pointer-events）だけを止めて、ボタン自体は残す。キーボードをつないだタブレットなら、
+          最初からフォーカスが当たっているので Enter で始められる
+        */}
+        <div className={styles.startArea}>
+          <button
+            type="button"
+            ref={startButtonRef}
+            className={`${buttonStyles.button} ${buttonStyles.primary} ${styles.startButton}`}
+            onClick={onStart}
+          >
+            {m.startButton}
+          </button>
+          <p className={styles.touchStartNote}>{m.startTouchButtonNote}</p>
+        </div>
       </div>
     </div>
   );

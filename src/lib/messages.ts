@@ -137,6 +137,8 @@ export interface Messages {
   readonly startNoteStorage: string;
   /** スマホ・タブレットで開いたときだけ出す注意（キーボードが無いと打てない） */
   readonly startTouchNotice: string;
+  /** スマホ・タブレットで、押せないスタートボタンの下に出す一言 */
+  readonly startTouchButtonNote: string;
   /** スタートボタン */
   readonly startButton: string;
   /** 「もう一度（同じお題）」ボタン */
@@ -262,6 +264,7 @@ const ja: Messages = {
   startNoteStorage: "記録はこのブラウザの中に保存されて、成長する CPU の強さになるよ",
   // 「タブレットでは打てない」と言い切らない。キーボードをつないだタブレットなら打てるため（公開前レビューの追記、2026-11-07）
   startTouchNotice: "このゲームはキーボードで打って遊ぶよ。画面に出るキーボードでは打てないので、PC か、キーボードをつないだ端末で開いてね",
+  startTouchButtonNote: "キーボードのある端末で開いてね",
   startButton: "スタート",
   retryButton: "もう一度",
   nextButton: "次の試合",
@@ -273,7 +276,9 @@ const ja: Messages = {
   speedGrowing: "成長する CPU",
   growingNow: (value) => `いま ${value} WPM`,
   growingRemaining: (value) => `あと ${value} 回で解放`,
-  growthSkippedSlowStart: (value) => `打ち始めが ${value} 秒より遅かったので、今回は成長する CPU に数えていないよ`,
+  // 「遅かった」と言うと責められている感じになるので、決まりと次にどうするかだけを伝える（Claude Code のレビュー、2026-11-07）
+  growthSkippedSlowStart: (value) =>
+    `スタートから ${value} 秒たってから打ち始めた試合は、成長する CPU に数えないよ。次は合図ですぐ打ってみよう`,
   growthSkippedNoWpm: "打つ速さが測れなかったので、今回は成長する CPU に数えていないよ",
   growingLoading: "記録を読み込み中",
   wpmValue: (value) => `${value} WPM`,

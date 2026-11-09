@@ -186,19 +186,27 @@ describe("buildGrowthSkipNote", () => {
   const ready = { ready: true, wpm: 40, reactionMs: 500 } as const;
 
   it("数えた回は null（何も出さない）", () => {
-    expect(buildGrowthSkipNote({ before: ready, after: ready, skipped: null }, m)).toBeNull();
+    expect(buildGrowthSkipNote({ before: ready, after: ready, skipped: null }, false, m)).toBeNull();
   });
 
-  it("打ち始めが遅くて数えなかった回は、秒数入りで理由を出す", () => {
-    expect(buildGrowthSkipNote({ before: ready, after: ready, skipped: "slowStart" }, m)).toBe(
-      "打ち始めが 3 秒より遅かったので、今回は成長する CPU に数えていないよ",
+  it("打ち始めが遅くて数えなかった回は、秒数入りで理由を出す（責める言い方にしない）", () => {
+    expect(buildGrowthSkipNote({ before: ready, after: ready, skipped: "slowStart" }, false, m)).toBe(
+      "スタートから 3 秒たってから打ち始めた試合は、成長する CPU に数えないよ。次は合図ですぐ打ってみよう",
     );
   });
 
   it("打つ速さが測れずに数えなかった回も、理由を出す", () => {
-    expect(buildGrowthSkipNote({ before: ready, after: ready, skipped: "noWpm" }, m)).toBe(
+    expect(buildGrowthSkipNote({ before: ready, after: ready, skipped: "noWpm" }, false, m)).toBe(
       "打つ速さが測れなかったので、今回は成長する CPU に数えていないよ",
     );
+  });
+
+  it("記録を保存できなかったときは、数えなかった回でも出さない（保存できない注意の方を出すため）", () => {
+    expect(buildGrowthSkipNote({ before: ready, after: ready, skipped: "slowStart" }, true, m)).toBeNull();
+  });
+
+  it("保存を待っている間（growth がまだ無い）も出さない", () => {
+    expect(buildGrowthSkipNote(null, false, m)).toBeNull();
   });
 });
 
