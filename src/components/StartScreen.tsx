@@ -2,12 +2,14 @@
 
 // スタート画面。ロゴ、副題、CPU を選ぶ4枚のカード、説明、開始ボタンを出す（見た目は docs/design/keystriker-v4/README.md）。
 // 開始ボタンには最初からフォーカスを当てる。マウスを使わなくても、Enter か Space で始められるようにするため。
+// さらに、スタート画面にいる間は、カードなどにフォーカスが移っていても Enter で始められる（src/lib/startKey.ts）。
 
 import { useEffect, useRef } from "react";
 import type { CpuChoice } from "@/lib/cpuChoice";
 import { CPU_SPEEDS } from "@/lib/cpuSpeed";
 import type { GrowingCpu } from "@/lib/growingCpu";
 import { cpuSpeedName, type Messages } from "@/lib/messages";
+import { shouldStartOnKey } from "@/lib/startKey";
 import frameStyles from "./Frame.module.css";
 import buttonStyles from "./GameButton.module.css";
 import { GameHeader } from "./GameHeader";
@@ -106,6 +108,32 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing, stora
   useEffect(() => {
     startButtonRef.current?.focus();
   }, []);
+
+  // スタート画面にいる間は、どこにフォーカスがあっても Enter で始める（判定は src/lib/startKey.ts）。
+  // この画面が消えると外れるので、試合中の Enter には反応しない
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent): void {
+      const target = event.target instanceof Element ? event.target : null;
+      const start = shouldStartOnKey({
+        key: event.key,
+        repeat: event.repeat,
+        isComposing: event.isComposing,
+        altKey: event.altKey,
+        ctrlKey: event.ctrlKey,
+        metaKey: event.metaKey,
+        shiftKey: event.shiftKey,
+        onButton: target !== null && target.closest("button") !== null,
+      });
+      if (start) {
+        event.preventDefault();
+        onStart();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [onStart]);
 
   return (
     <div className={styles.screen}>
