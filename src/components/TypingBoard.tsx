@@ -180,7 +180,10 @@ interface TypingBoardProps {
   readonly onNext: () => void;
   /** 「速さを変える」ボタンが押されたときに呼ぶ（スタート画面に戻る） */
   readonly onChangeSpeed: () => void;
-  /** CPU ライバルの動き方（速さと、1キー目を押すまでの時間）。親で useMemo して、同じ値なら同じものを渡す */
+  /**
+   * CPU ライバルの動き方（速さと、1キー目を押すまでの時間）。盤面は、作ったときの値だけを使う
+   * （後から値が変わっても、この盤面の競走と表示は変えない）
+   */
   readonly cpuPace: CpuPace;
   /** 打ち切ったときに呼ぶ（記録の保存に使う）。キーを処理している最中に1回だけ呼ぶ */
   readonly onFinished: (play: FinishedPlay) => void;
@@ -192,9 +195,15 @@ interface TypingBoardProps {
   readonly weakKeys: readonly string[];
 }
 
-export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed, cpuPace, onFinished, growth, storageFailed, weakKeys }: TypingBoardProps) {
+export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed, cpuPace: initialCpuPace, onFinished, growth, storageFailed, weakKeys }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
+  // この盤面で競走する CPU の動き方。盤面を作ったときの値のまま、最後まで使う。
+  // 成長する CPU は、打ち切って記録を保存すると強さが変わり、親から渡る値も変わる。それをそのまま使うと、
+  // 結果の画面のヘッダーが「いま競走した速さ」ではなく「次の速さ」に変わってしまった
+  // （191 WPM と競走したのに、打ち切った後のヘッダーが 190 WPM。2026-11-11 に画面で見つけた）。
+  // 新しい速さは、次に作る盤面（もう一度・次の試合）から使う
+  const [cpuPace] = useState<CpuPace>(initialCpuPace);
   // 最初の1回だけ作る。再描画のたびに作り直さない
   const [session] = useState<Session>(() => createSession(topics, m));
   const [view, setView] = useState<BoardView | null>(session.ok ? session.view : null);
