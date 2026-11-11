@@ -41,14 +41,29 @@ let muted: boolean | null = null;
 const listeners = new Set<() => void>();
 let context: AudioContext | null = null;
 
+/**
+ * 設定の読み書きで起きたエラーを受ける。
+ * ブラウザが保存を許さないとき（シークレットウィンドウの設定、容量いっぱい、保存のブロック）は DOMException が来る。
+ * これは起きうることなので、何もしない（鳴らす・消すは、この画面を開いている間は動く）。
+ * それ以外は作りの間違いなので、握りつぶさずコンソールに残す。
+ * 投げ直さないのは、音の設定のために画面全体を止めないため（TypingGame の想定外のエラーの扱いと同じ）
+ */
+function handleSettingError(error: unknown): void {
+  if (error instanceof DOMException) {
+    return;
+  }
+  console.error("効果音の設定の読み書きで、想定外のエラーが起きた", error);
+}
+
 /** 音を消しているか。最初に聞かれたときに、覚えている設定を読む（読めなければ「鳴らす」） */
 export function isMuted(): boolean {
   if (muted === null) {
     try {
       muted = typeof localStorage !== "undefined" && localStorage.getItem(MUTED_KEY) === "1";
-    } catch {
-      // シークレットウィンドウなどで読めない。鳴らす設定で始める
+    } catch (error: unknown) {
+      // 読めないときは、鳴らす設定で始める
       muted = false;
+      handleSettingError(error);
     }
   }
   return muted;
@@ -58,9 +73,13 @@ export function isMuted(): boolean {
 export function setMuted(next: boolean): void {
   muted = next;
   try {
-    localStorage.setItem(MUTED_KEY, next ? "1" : "0");
-  } catch {
+    // 保存場所が無い環境（サーバーやテスト）では、覚えずに切り替えだけ行う
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(MUTED_KEY, next ? "1" : "0");
+    }
+  } catch (error: unknown) {
     // 保存できなくても、この画面を開いている間は切り替えが効く
+    handleSettingError(error);
   }
   for (const listener of listeners) {
     listener();
