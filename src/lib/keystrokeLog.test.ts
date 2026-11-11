@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createKeystrokeLog, isTypingKey, shouldJudgeKey, type KeyInputLike } from "./keystrokeLog";
+import { createKeystrokeLog, isImeKey, isTypingKey, shouldJudgeKey, type KeyInputLike } from "./keystrokeLog";
 
 /** ふつうに1回押した「a」。テストごとに、変えたい項目だけ上書きする */
 const plainA: KeyInputLike = {
@@ -38,6 +38,31 @@ describe("shouldJudgeKey", () => {
     expect(shouldJudgeKey({ ...plainA, ctrlKey: true })).toBe(false);
     expect(shouldJudgeKey({ ...plainA, metaKey: true })).toBe(false);
     expect(shouldJudgeKey({ ...plainA, altKey: true })).toBe(false);
+  });
+});
+
+describe("isImeKey（IME がオンのまま押したキーを見分けて、画面に知らせる）", () => {
+  it("IME がオンのときに届く \"Process\" は、IME のキー", () => {
+    expect(isImeKey({ key: "Process", isComposing: false })).toBe(true);
+  });
+
+  it("変換中の印（isComposing）が立っていれば、キーの文字が何でも IME のキー", () => {
+    expect(isImeKey({ key: "a", isComposing: true })).toBe(true);
+  });
+
+  it.each(["あ", "ア", "ｋ", "ー", "、", "　"])("かな・全角の文字 %s がそのまま届いたときも、IME のキー", (key) => {
+    expect(isImeKey({ key, isComposing: false })).toBe(true);
+  });
+
+  it.each(["a", "K", "-", ",", ".", " ", "1"])("半角のキー %s は、IME のキーではない", (key) => {
+    expect(isImeKey({ key, isComposing: false })).toBe(false);
+  });
+
+  it("名前付きのキー（Shift・Enter など）や、半角の ¥ は、IME のキーではない", () => {
+    expect(isImeKey({ key: "Shift", isComposing: false })).toBe(false);
+    expect(isImeKey({ key: "Enter", isComposing: false })).toBe(false);
+    // JIS キーボードの ¥ キーは、IME がオフでも半角の ¥（U+00A5）が届く。これを IME と間違えない
+    expect(isImeKey({ key: "¥", isComposing: false })).toBe(false);
   });
 });
 

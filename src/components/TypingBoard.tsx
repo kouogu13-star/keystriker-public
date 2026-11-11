@@ -22,7 +22,7 @@ import {
 import { WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS } from "@/lib/cpuSpeed";
 import { raceResult, type RaceResult } from "@/lib/raceResult";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
-import { createKeystrokeLog, shouldJudgeKey } from "@/lib/keystrokeLog";
+import { createKeystrokeLog, isImeKey, shouldJudgeKey } from "@/lib/keystrokeLog";
 import type { GrowthChange } from "@/lib/growingCpu";
 import { categoryName, describeKey, getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, cpuMarker, type ReadingCell } from "@/lib/readingView";
@@ -153,9 +153,13 @@ function cellClassName(cell: ReadingCell, shaking: boolean): string {
   return names.filter((name): name is string => name !== undefined).join(" ");
 }
 
-function statusMessage(view: BoardView, race: RaceState, m: Messages): string {
+function statusMessage(view: BoardView, race: RaceState, imeOn: boolean, m: Messages): string {
   if (view.finished) {
     return m.done;
+  }
+  // IME がオンのまま打っているあいだは、ほかの文より先にそれを伝える（これを直さないと1文字も打てないため）
+  if (imeOn) {
+    return m.imeOnWarning;
   }
   // カウントダウン中（タブが裏に回って止めているときも）は、まだ打てないことを伝える
   if (!canType(race)) {
@@ -222,6 +226,8 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   const logsRef = useRef<KeystrokeLog[]>([]);
   // 最初に判定に回したキーを押した時刻（反応時間を測る）。ミスのキーでも、ここに入れる
   const firstKeyAtRef = useRef<PerfMs | null>(null);
+  // 日本語入力（IME）がオンのままキーを押しているか（状態の文で知らせる。半角のキーが届いたら消す）
+  const [imeOn, setImeOn] = useState(false);
   // 打ち切ったときにフォーカスを当てる「次のお題」ボタン
   const nextButtonRef = useRef<HTMLButtonElement>(null);
   const finished = view?.finished ?? false;
@@ -371,6 +377,16 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
       const atKey = raceStateAtKey(raceRef.current, fromEventTime(event.timeStamp));
       if (atKey !== raceRef.current) {
         updateRace(atKey);
+      }
+      // 日本語入力（IME）がオンのまま押したキー。判定にもミスにも数えず、「IME がオン」と画面に出す。
+      // 黙って捨てると、打っても何も起きず、理由が分からないため（下の説明の文は、試合中は目に入りにくい）。
+      // カウントダウン中でも出して、スタートの前に気づけるようにする。半角のキーが届いたら消す
+      if (isImeKey(event)) {
+        setImeOn(true);
+        return;
+      }
+      if (shouldJudgeKey(event)) {
+        setImeOn(false);
       }
       // カウントダウン中のキーは、判定にもミスにも記録にも数えない（おぐこう確定 2026-10-17）
       if (!canType(atKey)) {
@@ -697,8 +713,8 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
           <p className={styles.cpuStatus} aria-live="polite">
             {cpuStatusText}
           </p>
-          <p className={styles.status} aria-live="polite">
-            {statusMessage(view, race, m)}
+          <p className={imeOn ? `${styles.status} ${styles.statusWarn}` : styles.status} aria-live="polite">
+            {statusMessage(view, race, imeOn, m)}
           </p>
 
           {/* 下: 左に NEXT KEY（水色の塗りの大きなキー）、右に MISS と WEAK HIT の数 */}

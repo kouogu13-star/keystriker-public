@@ -47,6 +47,20 @@ export function shouldJudgeKey(input: KeyInputLike): boolean {
   return isTypingKey(input.key);
 }
 
+/** ひらがな・カタカナ・全角の英数記号（IME を通さないと出ない文字）。半角の ¥ のような記号は含めない */
+const JAPANESE_INPUT_CHAR = /[\u3000-\u30ff\uff00-\uffef]/;
+
+/**
+ * 日本語入力（IME）がオンのまま押されたキーか。
+ * IME がオンだと、ブラウザはキーの文字の代わりに "Process" という名前を渡す（Chrome・Edge・Firefox）か、
+ * 変換中の印（isComposing）を立てる（Safari など）。環境によっては、かなや全角の文字がそのまま届く。
+ * どれも、打った人は正しいキーを押しているつもりなので、ミスにも数えない。
+ * 黙って外すだけだと、打っても何も起きず理由が分からないので、これで見分けて、画面に「IME がオン」と出す
+ */
+export function isImeKey(input: Pick<KeyInputLike, "key" | "isComposing">): boolean {
+  return input.isComposing || input.key === "Process" || JAPANESE_INPUT_CHAR.test(input.key);
+}
+
 export interface KeystrokeInput {
   /** 押すべきだったキー（押す直前の peekExpectedKey()） */
   readonly expectedKey: string;

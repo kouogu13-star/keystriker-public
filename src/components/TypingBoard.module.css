@@ -376,6 +376,12 @@
   font-size: 1rem;
 }
 
+/* 日本語入力（IME）がオンのまま打っているときの知らせ。文（先頭の「！」）で伝え、橙と太字は補助 */
+.statusWarn {
+  color: var(--color-miss);
+  font-weight: 700;
+}
+
 /* 下の段: 左に NEXT KEY、右に MISS と WEAK HIT。狭い画面では折り返す */
 .dock {
   display: flex;
