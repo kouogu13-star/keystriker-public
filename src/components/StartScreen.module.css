@@ -248,6 +248,42 @@
   }
 }
 
+/*
+ * 背の低い画面（ノートPC）で、スタート画面が1画面に収まるようにする（2026-11-11）。
+ * 元の寸法だと高さは約 670px。フル HD で表示倍率 150% のノートPC（表示領域の高さ約 600px）では収まらず、
+ * スタートボタンにフォーカスが当たる分だけ画面が下に送られて、ヘッダーが上に切れていた（1280×600 で撮って確認）。
+ * 高さが足りる画面の見た目は変えない。足りないときだけ、ロゴを高さに合わせて小さくし、すき間を詰める
+ */
+@media (max-height: 668px) {
+  .screen {
+    gap: 1rem;
+    padding-bottom: 1rem;
+  }
+
+  .hero {
+    gap: 0.4rem;
+    padding-top: 0.25rem;
+  }
+
+  /* 幅だけでなく、高さにも合わせる（15vh。高さ 600px で 90px） */
+  .title {
+    font-size: clamp(32px, min(9.2vw, 15vh), 118px);
+  }
+
+  .subtitle {
+    font-size: 1.1rem;
+  }
+
+  .rivalLegend {
+    margin-bottom: 0.6rem;
+  }
+
+  .card {
+    min-height: 128px;
+    padding: 0.8rem 1.4rem;
+  }
+}
+
 @media (max-width: 1000px) {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));

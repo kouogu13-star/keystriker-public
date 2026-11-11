@@ -469,6 +469,164 @@
   font-size: 0.875rem;
 }
 
+/*
+ * 背の低い画面（ノートPC）でも、NEXT KEY と MISS の段までスクロールなしで見えるようにする（2026-11-11）。
+ * 元の寸法だと、盤面の高さは約 780px（弱点の説明が出ると約 815px）。ところが、よくあるノートPC の表示領域は
+ *   1366×768 の画面 → 高さ約 650px / フル HD で表示倍率 150% → 約 600px / フル HD で 125% → 約 740px
+ * で、NEXT KEY が画面の下に切れて見えなかった（1366×650 で撮って確認。試合中はスクロールする余裕がない）。
+ * 高さが十分ある画面（800px 以上）の見た目は変えない。足りない分だけ、2段階で縦の寸法を詰める。
+ * 横の寸法（かなのマスの幅 84px など）は変えない
+ */
+
+/* 1段階目: 高さ 799px 以下。お題の文字を高さに合わせて少し小さくし、すき間と各段を少しずつ詰める */
+@media (max-height: 799px) {
+  .stage {
+    gap: 0.4rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .countdown {
+    min-height: 2.3rem;
+    font-size: 1.9rem;
+    line-height: 2.3rem;
+  }
+
+  /* 幅だけでなく、高さにも合わせる（13.5vh。高さ 740px で 100px、650px で 88px） */
+  .text {
+    font-size: clamp(48px, min(9.7vw, 13.5vh), 124px);
+  }
+
+  .reading {
+    margin-top: 0.25rem;
+  }
+
+  .column {
+    grid-template-rows: 46px 84px 28px;
+  }
+
+  .laneTop {
+    grid-template-rows: 26px 20px;
+  }
+
+  .cpuSlot {
+    height: 26px;
+  }
+
+  .cpuName,
+  .cpuStunnedTag {
+    font-size: 12px;
+  }
+
+  .cpuArrow {
+    font-size: 14px;
+  }
+
+  .missSlot {
+    font-size: 20px;
+  }
+
+  .cell {
+    height: 84px;
+    font-size: 56px;
+    text-underline-offset: 10px;
+  }
+
+  .dock {
+    margin-top: 0.1rem;
+  }
+
+  .nextKeyCap {
+    min-width: 68px;
+    height: 68px;
+    font-size: 38px;
+  }
+
+  .countValue {
+    font-size: 34px;
+  }
+}
+
+/* 2段階目: 高さ 680px 以下。弱点の説明が出ていても、高さ 560px まで収まるように、さらに詰める */
+@media (max-height: 680px) {
+  .stage {
+    gap: 0.3rem;
+    padding-bottom: 0.4rem;
+  }
+
+  .countdown {
+    min-height: 1.9rem;
+    font-size: 1.6rem;
+    line-height: 1.9rem;
+  }
+
+  .targetTag {
+    padding: 0.1rem 0.7rem;
+    font-size: 13px;
+  }
+
+  .text {
+    font-size: clamp(40px, min(9.7vw, 11.5vh), 124px);
+  }
+
+  .reading {
+    margin-top: 0.1rem;
+  }
+
+  .column {
+    grid-template-rows: 38px 72px 24px;
+  }
+
+  .laneTop {
+    grid-template-rows: 22px 16px;
+  }
+
+  .cpuSlot {
+    height: 22px;
+  }
+
+  .cpuName,
+  .cpuStunnedTag {
+    font-size: 11px;
+  }
+
+  .cpuArrow {
+    font-size: 12px;
+  }
+
+  .missSlot {
+    font-size: 16px;
+  }
+
+  .cell {
+    height: 72px;
+    font-size: 48px;
+    text-decoration-thickness: 4px;
+    text-underline-offset: 8px;
+  }
+
+  .laneBottom {
+    font-size: 15px;
+  }
+
+  .dock {
+    margin-top: 0;
+  }
+
+  .nextKeyCap {
+    min-width: 56px;
+    height: 56px;
+    font-size: 32px;
+  }
+
+  .countValue {
+    font-size: 30px;
+  }
+
+  .hint {
+    font-size: 0.8rem;
+  }
+}
+
 @media (max-width: 720px) {
   .stage {
     padding-left: 16px;

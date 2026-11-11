@@ -179,10 +179,14 @@
   letter-spacing: 0;
 }
 
-/* Dela Gothic One 50px */
+/*
+ * Dela Gothic One。README の寸法は 50px だが、50px だと「100.0%」の幅（約 238px）がマスの幅（231px）を超え、
+ * 両側の区切り線をまたいでいた（1280px 幅で測って確認、2026-11-11）。正確率 100% は目指す結果なので、
+ * いちばん広い「100.0%」が余白ごとマスに収まる 44px を上限にする
+ */
 .statValue {
   font-family: var(--font-display);
-  font-size: clamp(28px, 3.9vw, 50px);
+  font-size: clamp(28px, 3.4vw, 44px);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
@@ -219,10 +223,14 @@
   letter-spacing: 0.3em;
 }
 
+/*
+ * 「14 回（ひるみ 1.0 秒）」。1.6rem だと、回数が2桁のときに左のまとまりが広くなり、1280px 幅で右のボタン3つが
+ * 次の行に折り返した（回数が1桁ならちょうど収まる、という際どい幅だった。2026-11-11 に測って確認）。少し小さくして余裕を作る
+ */
 .weakHitValue {
   color: var(--color-text);
   font-family: var(--font-display);
-  font-size: 1.6rem;
+  font-size: 1.35rem;
   letter-spacing: 0;
 }
 
@@ -278,6 +286,8 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 1rem;
+  /* 幅が足りずに次の行へ折り返したときも、ボタンは右に寄せたままにする（折り返すと左に寄って、位置が変わっていた） */
+  margin-left: auto;
 }
 
 /* 見た目には出さず、読み上げにだけ伝える文字 */
@@ -288,6 +298,55 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/*
+ * 背の低い画面（ノートPC）で、結果の画面がなるべく1画面に収まるようにする（2026-11-11）。
+ * 元の寸法だと高さは約 600〜730px（弱点の欄や、数えなかった理由の文が出ると伸びる）。収まらないと、
+ * 「次の試合」ボタンにフォーカスが当たる分だけ画面が下に送られて、ヘッダーと RESULT が上に切れていた。
+ * 高さが足りる画面の見た目は変えない
+ */
+@media (max-height: 720px) {
+  .screen {
+    gap: 1rem;
+    padding-top: 0.5rem;
+    padding-bottom: 1rem;
+  }
+
+  .headline {
+    gap: 0.4rem;
+  }
+
+  /* 幅だけでなく、高さにも合わせる（14vh。高さ 650px で 91px、600px で 84px） */
+  .bigWin {
+    font-size: clamp(56px, min(9vw, 14vh), 112px);
+  }
+
+  .message {
+    font-size: 1.2rem;
+  }
+
+  .racePanel {
+    gap: 0.6rem;
+    padding: 1rem 1.8rem;
+  }
+
+  .sideTime {
+    font-size: 1.7rem;
+  }
+
+  .rows {
+    padding-top: 0.5rem;
+  }
+
+  .stat {
+    gap: 0.25rem;
+    padding: 0.6rem 0.5rem;
+  }
+
+  .bottom {
+    gap: 1rem 2rem;
+  }
 }
 
 /* 狭い画面: 5つの数字を 3列 → 2列にし、区切り線は上の線に切りかえる */
