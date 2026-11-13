@@ -67,7 +67,8 @@ export function isImeKey(input: Pick<KeyInputLike, "key" | "isComposing">): bool
  *   エンジンが示す基本の打ち方のキー（si の i など）と、実際に正しく押したキー（shi の h）が違う。
  *   基本の打ち方のキーで数えると、i・u などの「打った回数」が実際より多く、h・c・f・j は数えられず、
  *   苦手キー（weakKeys.ts）が、その人には正しく出なかった（Claude Code のレビュー 84549a2 で「中」）
- * - ミスしたとき: その時点で次に押すべきキー（基本の打ち方）。どの打ち方のつもりだったかは分からないため
+ * - ミスしたとき: その時点で次に押すべきキー（基本の打ち方）。どの打ち方のつもりだったかは分からないため。
+ *   試合を打ち切った後に、attributeMissesToNextCorrectKey で、そのあと正しく押したキーに直す
  * @param peekedKey 押す直前の peekExpectedKey()
  * @param pressedKey 実際に押したキー（event.key）
  * @param isCorrect 正しかったか
@@ -75,6 +76,35 @@ export function isImeKey(input: Pick<KeyInputLike, "key" | "isComposing">): bool
 export function loggedExpectedKey(peekedKey: string, pressedKey: string, isCorrect: boolean): string {
   // エンジンは大文字を小文字として判定するので、記録も小文字にそろえる
   return isCorrect ? pressedKey.toLowerCase() : peekedKey;
+}
+
+/**
+ * 試合を打ち切った後に、ミスの「押すべきだったキー」を、そのあと同じ場所で正しく押したキーに直す（2026-11-13）。
+ * ミスした瞬間は、どの打ち方のつもりだったか分からないので、loggedExpectedKey は基本の打ち方のキー（si の i）を残す。
+ * そのままだと、shi で打つ人が h のところでミスしても i のミスとして数えられ、苦手キーに h が出ずに i が出ていた
+ * （「しししし」を毎回 h のところで j を押してから打ち直すと、苦手キーが i・ミス率 100% になった）。
+ * ミスではエンジンは進まないので、ミスの後に正しく押したキーは、同じ場所で押すべきだったキー（その人の打ち方）。
+ * そこで、続いたミスをまとめて、そのキーに直す。正しいキーのログと、後ろに正しいキーが無いミスは変えない。
+ * 元の配列は変えず、新しい配列を返す（打鍵ログそのものの記録の仕方は変えない）
+ * @param logs 1試合ぶんの打鍵ログ（押した順）
+ */
+export function attributeMissesToNextCorrectKey(logs: readonly KeystrokeLog[]): KeystrokeLog[] {
+  const result = [...logs];
+  let pendingMisses: number[] = [];
+  result.forEach((log, index) => {
+    if (!log.isCorrect) {
+      pendingMisses.push(index);
+      return;
+    }
+    for (const missIndex of pendingMisses) {
+      const miss = result[missIndex];
+      if (miss !== undefined) {
+        result[missIndex] = { ...miss, expectedKey: log.expectedKey };
+      }
+    }
+    pendingMisses = [];
+  });
+  return result;
 }
 
 export interface KeystrokeInput {
