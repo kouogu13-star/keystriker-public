@@ -45,6 +45,19 @@ describe("pickMatchItems", () => {
   });
 });
 
+describe("試合ごとの10語（何試合目かを種に足して選ぶ。TypingGame.tsx）", () => {
+  it("30試合続けても、どの試合も別の10語の並びになる（お題の数 25 で一周しない）", () => {
+    // 前は、25 で一周する番号を種に足していたので、26試合目から1試合目と同じ並びに戻っていた
+    const seedBase = 123_456_789;
+    const matches = Array.from({ length: 30 }, (_, count) =>
+      pickMatchItems(TOPICS, seedBase + count)
+        .map((topic) => topic.id)
+        .join(","),
+    );
+    expect(new Set(matches).size).toBe(30);
+  });
+});
+
 describe("buildMatchCourse", () => {
   it("語ごとの道筋を、試合全体のかなの数につなげる", () => {
     // 「あん」→ [1, 1, 2]、「か」→ [1, 1]（k・a）
