@@ -22,7 +22,7 @@ import {
 import { WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS } from "@/lib/cpuSpeed";
 import { raceResult, type RaceResult } from "@/lib/raceResult";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
-import { createKeystrokeLog, isImeKey, shouldJudgeKey } from "@/lib/keystrokeLog";
+import { createKeystrokeLog, isImeKey, loggedExpectedKey, shouldJudgeKey } from "@/lib/keystrokeLog";
 import type { GrowthChange } from "@/lib/growingCpu";
 import { categoryName, describeKey, getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, cpuMarker, type ReadingCell } from "@/lib/readingView";
@@ -416,7 +416,13 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         const logs = logsRef.current;
         logs.push(
           createKeystrokeLog(
-            { expectedKey, pressedKey: event.key, isCorrect: result.isCorrect, timestamp: Date.now() },
+            {
+              // 正しく押したときは、実際に押したキーを「押すべきだったキー」として残す（shi などの別の打ち方の人のため）
+              expectedKey: loggedExpectedKey(expectedKey, event.key, result.isCorrect),
+              pressedKey: event.key,
+              isCorrect: result.isCorrect,
+              timestamp: Date.now(),
+            },
             logs[logs.length - 1] ?? null,
           ),
         );

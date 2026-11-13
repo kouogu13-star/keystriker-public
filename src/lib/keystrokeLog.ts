@@ -61,6 +61,22 @@ export function isImeKey(input: Pick<KeyInputLike, "key" | "isComposing">): bool
   return input.isComposing || input.key === "Process" || JAPANESE_INPUT_CHAR.test(input.key);
 }
 
+/**
+ * 打鍵ログに残す「押すべきだったキー」を決める（2026-11-13 おぐこう確定）。
+ * - 正しく押したとき: 実際に押したキー。shi・chi・tsu・fu・ji のような別の打ち方で打つ人は、
+ *   エンジンが示す基本の打ち方のキー（si の i など）と、実際に正しく押したキー（shi の h）が違う。
+ *   基本の打ち方のキーで数えると、i・u などの「打った回数」が実際より多く、h・c・f・j は数えられず、
+ *   苦手キー（weakKeys.ts）が、その人には正しく出なかった（Claude Code のレビュー 84549a2 で「中」）
+ * - ミスしたとき: その時点で次に押すべきキー（基本の打ち方）。どの打ち方のつもりだったかは分からないため
+ * @param peekedKey 押す直前の peekExpectedKey()
+ * @param pressedKey 実際に押したキー（event.key）
+ * @param isCorrect 正しかったか
+ */
+export function loggedExpectedKey(peekedKey: string, pressedKey: string, isCorrect: boolean): string {
+  // エンジンは大文字を小文字として判定するので、記録も小文字にそろえる
+  return isCorrect ? pressedKey.toLowerCase() : peekedKey;
+}
+
 export interface KeystrokeInput {
   /** 押すべきだったキー（押す直前の peekExpectedKey()） */
   readonly expectedKey: string;
