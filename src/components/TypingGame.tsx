@@ -40,6 +40,8 @@ export function TypingGame() {
   const [storageFailed, setStorageFailed] = useState(false);
   // いまの盤面で打ち切った回の、成長する CPU の変わり方。保存し終えたら入れ、盤面が変わるときに空にする
   const [growth, setGrowth] = useState<GrowthChange | null>(null);
+  // 何試合目か（0 始まり）。「次の試合」でだけ進む。試合の10語を選ぶ種に使う（下の matchTopics）
+  const [matchCount, setMatchCount] = useState(0);
 
   /**
    * 保存・読み込みの失敗を受け取る。保存できない失敗なら「保存できない」の注意を出す。
@@ -74,6 +76,7 @@ export function TypingGame() {
   }, []);
   const next = useCallback(() => {
     setGrowth(null);
+    setMatchCount((count) => count + 1);
     dispatch({ type: "next" });
   }, []);
   const changeSpeed = useCallback(() => dispatch({ type: "changeSpeed" }), []);
@@ -97,13 +100,12 @@ export function TypingGame() {
     [choice, growing],
   );
 
-  // 1試合の10語。試合の番号（gameFlow の topicIndex を試合の番号として使う）と、画面を開いたときに決めた種から選ぶ。
-  // 「もう一度」は番号が同じなので同じ10語、「次の試合」は番号が進むので別の10語になる
+  // 1試合の10語。何試合目か（matchCount）と、画面を開いたときに決めた種から選ぶ。
+  // 「もう一度」と「速さを変える」は数が同じなので同じ10語、「次の試合」は数が進むので別の10語になる。
+  // 前は gameFlow の topicIndex を使っていたが、これはお題の数（25）で一周するので、
+  // 26試合目から1試合目と同じ10語の並びに戻っていた（2026-11-13 に見つけた）。一周しない数を別に持つ
   const [seedBase] = useState(() => Math.floor(Math.random() * 1_000_000_000));
-  const matchTopics = useMemo(
-    () => pickMatchItems(TOPICS, seedBase + state.topicIndex),
-    [seedBase, state.topicIndex],
-  );
+  const matchTopics = useMemo(() => pickMatchItems(TOPICS, seedBase + matchCount), [seedBase, matchCount]);
   // 記録に残す「何を打ったか」。試合の10語の id をつないだもの
   const topicId = state.phase === "ready" ? null : matchTopics.map((item) => item.id).join(",");
 
@@ -157,7 +159,7 @@ export function TypingGame() {
     <TypingBoard
       // key に「何試合目」と「何回目」を入れる。どちらかが変わると、盤面を丸ごと作り直す。
       // 「もう一度」でも、エンジン・打鍵の記録・ミスの跡が前の回から持ち越されないようにするため
-      key={`${state.topicIndex}-${state.attempt}`}
+      key={`${matchCount}-${state.attempt}`}
       topics={matchTopics}
       // ヘッダーの右に出す「VS 成長する CPU 58 WPM」。選んだ相手の名前と、実際に走る速さ
       rivalName={choice === "growing" ? m.speedGrowing : cpuSpeedName(choice, m)}

@@ -61,6 +61,9 @@ import { ResultPanel, type ResultData } from "./ResultPanel";
 import buttonStyles from "./GameButton.module.css";
 import styles from "./TypingBoard.module.css";
 
+/** 打ち切ってから、結果の画面の「次の試合」ボタンにフォーカスを当てるまでのミリ秒（勢いの Enter を受け流すため） */
+const RESULT_FOCUS_DELAY_MS = 700;
+
 interface LastKey {
   readonly key: string;
   readonly isCorrect: boolean;
@@ -349,11 +352,18 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   }, [updateRace]);
 
   // 打ち切ったら「次のお題」ボタンにフォーカスを当てる。
-  // こうすると、Enter でも Space でもボタンが押せる（ブラウザ標準の動き）。自前で Enter を見る必要がない
+  // こうすると、Enter でも Space でもボタンが押せる（ブラウザ標準の動き）。自前で Enter を見る必要がない。
+  // ただし、少し待ってから当てる（RESULT_FOCUS_DELAY_MS）。すぐに当てると、最後のキーを打った勢いで押した
+  // Enter や Space で、結果を見る前に次の試合が始まってしまった（2026-11-11 の記録「直していないこと」3）。
+  // 待っている間はどのボタンにもフォーカスが無いので、キーを押しても何も起きない。マウスではすぐ押せる
   useEffect(() => {
-    if (finished) {
-      nextButtonRef.current?.focus();
+    if (!finished) {
+      return;
     }
+    const timerId = setTimeout(() => nextButtonRef.current?.focus(), RESULT_FOCUS_DELAY_MS);
+    return () => {
+      clearTimeout(timerId);
+    };
   }, [finished]);
 
   useEffect(() => {
