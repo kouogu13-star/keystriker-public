@@ -25,6 +25,47 @@ describe("weakKanaIndexes", () => {
   });
 });
 
+describe("weakKanaIndexes（別の打ち方の苦手キー。2026-11-13）", () => {
+  it("苦手キー h は、shi で打つ「し」にも付く（前は基本の打ち方 si に h が無いので付かなかった）", () => {
+    expect([...weakKanaIndexes("しか", ["h"])]).toEqual([0]);
+  });
+
+  it("苦手キー h は、は行（基本の打ち方）と し（別の打ち方）の両方に付く", () => {
+    expect([...weakKanaIndexes("はし", ["h"])].sort()).toEqual([0, 1]);
+  });
+
+  it("苦手キー c は、chi で打つ「ち」に付く（前はどのお題にも付かなかった）", () => {
+    expect([...weakKanaIndexes("ちか", ["c"])]).toEqual([0]);
+  });
+
+  it("苦手キー j は「じ」、f は「ふ」、s は tsu で打つ「つ」に付く", () => {
+    expect([...weakKanaIndexes("じかん", ["j"])]).toEqual([0]);
+    expect([...weakKanaIndexes("ふね", ["f"])]).toEqual([0]);
+    expect([...weakKanaIndexes("つき", ["s"])]).toEqual([0]);
+  });
+
+  it("拗音の組（しゃ）は、組の1文字目に付け、小さいかなには付けない", () => {
+    // しゃしん = しゃ・し・ん。苦手 h → しゃ（sha）の し と、し（shi）
+    expect([...weakKanaIndexes("しゃしん", ["h"])].sort()).toEqual([0, 2]);
+  });
+
+  it("「っ」と「ん」は、別の打ち方（xtu・xn など）を見ない", () => {
+    // かった: ka・tta。っ の別の打ち方 xtu・ltu に u・x・l があるが、印は付けない
+    expect(weakKanaIndexes("かった", ["u"]).size).toBe(0);
+    expect(weakKanaIndexes("かった", ["x"]).size).toBe(0);
+    // ほん: ho・nn。ん の別の打ち方 xn に x があるが、印は付けない
+    expect(weakKanaIndexes("ほん", ["x"]).size).toBe(0);
+  });
+
+  it("「っ」も、基本の打ち方の重ね打ちの子音（t）では、前どおり付く", () => {
+    expect([...weakKanaIndexes("かった", ["t"])].sort()).toEqual([1, 2]);
+  });
+
+  it("別の打ち方が無いかな（か）は、前と変わらない（苦手 c でも か には付かない）", () => {
+    expect(weakKanaIndexes("かか", ["c"]).size).toBe(0);
+  });
+});
+
 describe("weakHitsOnKey", () => {
   const weak = new Set([1, 3]);
 
