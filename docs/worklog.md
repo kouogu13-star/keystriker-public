@@ -21,4 +21,5 @@ CLAUDE.md から移した（2026-10-21）。毎回読み込まれる CLAUDE.md �
 | 2026-10-28 | 運用・見た目 | フォルダを C:\dev\typing-game に戻し、GitHub の非公開リポジトリ kouogu13-star/keystriker に push。見た目の仕様（ダーク×ネオン、docs/design/keystriker-v4）を決めた |
 | 2026-10-30 | 見た目 | ダーク×ネオンの見た目をスタート・盤面・結果に入れた（Claude Code、タスク1〜4） |
 | 2026-11-01 | 1試合と効果音 | 見た目の画面確認（チャット側の Claude）。1試合を連続した10語にし、レースの進み具合と効果音（Web Audio）を足した（チャット側の Claude が実装）。テスト642件通過 |
-| 2026-11-07 | 運用 | 本体が再び OneDrive の中にあったので、コピーで C:\dev	yping-game に戻した。CLAUDE.md にチャット側の Claude との分担（引き継ぎはファイルで、同時に書くのは片方だけ、環境の変化は最初に伝える）を足した |
+| 2026-11-07 | 運用 | 本体が再び OneDrive の中にあったので、コピーで C:\dev\typing-game に戻した。CLAUDE.md にチャット側の Claude との分担（引き継ぎはファイルで、同時に書くのは片方だけ、環境の変化は最初に伝える）を足した |
+| 2026-11-16 | 統合 | night/20261111-chat-next1646・fix/weak-mark-alt-romaji・night/20261113-chat-ux・night/20261113-romaji-weak を integrate/20261113 にまとめた（ぶつかり無し）。種の決め方を matchSeed に切り出してテストを直した。夜間の3コミットをレビュー。テスト938件・lint・build・tsc、本番ビルドで1試合を確認 |
