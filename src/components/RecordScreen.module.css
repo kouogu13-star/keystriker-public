@@ -1,0 +1,306 @@
+/*
+ * RECORD 画面（記録の推移、2026-11-16）。結果の画面（ResultPanel.module.css）と同じ枠・文字の決まりにそろえる。
+ * 色・フォントは globals.css の変数だけを使う。1280px 幅を基準に、狭い画面では縦に並べ直す
+ */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1rem 60px 2.5rem;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+
+.eyebrow {
+  color: var(--color-accent);
+  font-family: var(--font-label);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.42em;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(36px, 5vw, 56px);
+  font-weight: 400;
+  line-height: 1.1;
+  text-shadow: var(--shadow-heading);
+}
+
+.empty {
+  padding: 2rem;
+  color: var(--color-text-sub);
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* 上の4つの数。結果の画面の数の列と同じ形（上下に水色の 2px の線、列の間に細い区切り線） */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 2px solid var(--color-accent);
+  border-bottom: 2px solid var(--color-accent);
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.9rem 0.5rem;
+  text-align: center;
+}
+
+.stat + .stat {
+  border-left: 1px solid var(--color-accent);
+}
+
+.statLabel {
+  color: var(--color-text-muted);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.statValue {
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3vw, 40px);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* パネル（Frame.module.css の .frame と一緒に使う） */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.2rem 1.6rem;
+}
+
+.panelTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.panelHeading {
+  color: var(--color-text-sub);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.note {
+  color: var(--color-text-sub);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* 打つ速さ / 正確率の切り替え。押しているほうは「水色の塗り＋白い太枠」、ほかは細い枠（色だけに頼らない） */
+.toggle {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.toggleButton {
+  min-height: 40px;
+  padding: 0 1rem;
+  border: 1px solid var(--color-panel-border);
+  background: transparent;
+  color: var(--color-text-sub);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 900;
+  cursor: pointer;
+}
+
+.toggleButton[aria-pressed="true"] {
+  border: 2px solid var(--color-text);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.toggleButton:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 3px;
+}
+
+/* グラフ。1試合ごとは細い線と丸い点、平均は太い線（形で見分ける） */
+.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.chartGrid {
+  stroke: var(--color-panel-border);
+  stroke-width: 1;
+}
+
+.chartTick {
+  fill: var(--color-text-muted);
+  font-family: var(--font-label);
+  font-size: 14px;
+}
+
+.chartEach {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 1.5;
+}
+
+.chartDot {
+  fill: var(--color-text-sub);
+}
+
+.chartAverage {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(0, 229, 255, 0.6));
+}
+
+/* 凡例。線の形の見本を文字の前に置く */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  color: var(--color-text-sub);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.legendEach,
+.legendAverage {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.legendEach::before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  background: var(--color-text-muted);
+}
+
+.legendAverage::before {
+  content: "";
+  width: 28px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--color-accent);
+}
+
+/* 下の2つのパネル（比べ・苦手キー）を横に並べる */
+.bottom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.compare {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.compareRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.compareRow dt {
+  color: var(--color-text-sub);
+}
+
+.compareRow dd {
+  font-variant-numeric: tabular-nums;
+}
+
+.delta {
+  margin-left: 0.75rem;
+  color: var(--color-accent);
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-weight: 400;
+}
+
+.weakList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  list-style: none;
+}
+
+.weakItem {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.weakKey {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.2rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--color-accent);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.weakTrend {
+  margin-left: auto;
+  color: var(--color-text-sub);
+}
+
+/* 狭い画面では、数を2列に、下のパネルを縦に並べる */
+@media (max-width: 760px) {
+  .screen {
+    padding: 1rem 20px 2rem;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat:nth-child(3) {
+    border-left: none;
+  }
+
+  .stat:nth-child(n + 3) {
+    border-top: 1px solid var(--color-accent);
+  }
+
+  .bottom {
+    grid-template-columns: 1fr;
+  }
+}

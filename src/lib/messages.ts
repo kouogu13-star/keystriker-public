@@ -188,6 +188,41 @@ export interface Messages {
   readonly speedNormalNote: string;
   readonly speedFastNote: string;
   readonly speedGrowingNote: string;
+  /** RECORD 画面（記録の推移、2026-11-16）。スタート画面のボタン、見出し、戻るボタン */
+  readonly recordButton: string;
+  readonly recordEyebrow: string;
+  readonly recordTitle: string;
+  readonly recordBack: string;
+  /** 記録が1つも無いとき */
+  readonly recordEmpty: string;
+  /** 上の4つの数の札と値。value は数 */
+  readonly recordMatchesLabel: string;
+  readonly recordDaysLabel: string;
+  readonly recordStreakLabel: string;
+  readonly recordBestLabel: string;
+  readonly recordDaysValue: (value: string) => string;
+  /** グラフの見出し、切り替え、凡例。読み上げ用の説明（最初と最後の値） */
+  readonly recordChartTitle: string;
+  readonly recordChartWpm: string;
+  readonly recordChartAccuracy: string;
+  readonly recordChartEach: string;
+  readonly recordChartAverage: string;
+  readonly recordChartCount: (value: string) => string;
+  readonly recordChartFirst: (value: string) => string;
+  readonly recordChartLast: (value: string) => string;
+  /** 最近10試合とその前の10試合の比べ */
+  readonly recordCompareTitle: string;
+  readonly recordCompareRecent: string;
+  readonly recordComparePrevious: string;
+  readonly recordCompareNeedMore: (value: string) => string;
+  /** 苦手キーの変化 */
+  readonly recordWeakTitle: string;
+  readonly recordWeakNone: string;
+  readonly recordWeakBetter: string;
+  readonly recordWeakWorse: string;
+  readonly recordWeakSame: string;
+  readonly recordWeakNoPrevious: string;
+  readonly recordMissRate: (value: string) => string;
 }
 
 const ja: Messages = {
@@ -300,6 +335,35 @@ const ja: Messages = {
   speedNormalNote: "いちばん標準の相手",
   speedFastNote: "腕に自信がある人に",
   speedGrowingNote: "あなたの記録に合わせて強くなる",
+  recordButton: "記録を見る",
+  recordEyebrow: "RECORD",
+  recordTitle: "あなたの記録",
+  recordBack: "戻る",
+  recordEmpty: "まだ記録がない。1試合遊ぶと、ここに打つ速さの移り変わりが出る",
+  recordMatchesLabel: "遊んだ試合",
+  recordDaysLabel: "遊んだ日",
+  recordStreakLabel: "連続",
+  recordBestLabel: "最高 WPM",
+  recordDaysValue: (value) => `${value} 日`,
+  recordChartTitle: "移り変わり",
+  recordChartWpm: "打つ速さ",
+  recordChartAccuracy: "正確率",
+  recordChartEach: "1試合ごと",
+  recordChartAverage: "最近10試合の平均",
+  recordChartCount: (value) => `最近 ${value} 試合のグラフ`,
+  recordChartFirst: (value) => `最初は ${value}`,
+  recordChartLast: (value) => `最後は ${value}`,
+  recordCompareTitle: "最近10試合と、その前の10試合",
+  recordCompareRecent: "最近",
+  recordComparePrevious: "その前",
+  recordCompareNeedMore: (value) => `あと ${value} 試合で、その前の10試合と比べられる`,
+  recordWeakTitle: "苦手キーの変化",
+  recordWeakNone: "苦手キーはまだない。ミスが少ないか、試合がまだ足りない",
+  recordWeakBetter: "減った",
+  recordWeakWorse: "増えた",
+  recordWeakSame: "変わらない",
+  recordWeakNoPrevious: "比べる記録がまだない",
+  recordMissRate: (value) => `ミス率 ${value}%`,
 };
 
 /**

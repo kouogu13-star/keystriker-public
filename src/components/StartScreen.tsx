@@ -27,6 +27,8 @@ interface StartScreenProps {
   readonly growing: GrowingCpu | null;
   /** ブラウザ内の記録を読み込めなかったか。そのときは成長する CPU が作れないので、理由を伝える */
   readonly storageFailed: boolean;
+  /** 「記録を見る」ボタン（RECORD 画面を開く） */
+  readonly onOpenRecords: () => void;
 }
 
 /** 成長する CPU の選択肢の横に出す文。いまの WPM か、あと何回で始まるか */
@@ -100,7 +102,15 @@ function RivalCard({ m, value, selected, onSelect, name, detail, en, note }: Riv
   );
 }
 
-export function StartScreen({ m, onStart, choice, onChoiceChange, growing, storageFailed }: StartScreenProps) {
+export function StartScreen({
+  m,
+  onStart,
+  choice,
+  onChoiceChange,
+  growing,
+  storageFailed,
+  onOpenRecords,
+}: StartScreenProps) {
   const startButtonRef = useRef<HTMLButtonElement>(null);
 
   // autoFocus 属性ではなく、表示した後に focus() を呼ぶ。
@@ -212,6 +222,11 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing, stora
           最初からフォーカスが当たっているので Enter で始められる
         */}
         <div className={styles.startArea}>
+          <div className={styles.startButtons}>
+          {/* 記録を見るボタン。ボタンの上の Enter は、そのボタンを押す（startKey.ts の onButton）ので、試合は始まらない */}
+          <button type="button" className={buttonStyles.button} onClick={onOpenRecords}>
+            {m.recordButton}
+          </button>
           <button
             type="button"
             ref={startButtonRef}
@@ -220,6 +235,7 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing, stora
           >
             {m.startButton}
           </button>
+          </div>
           <p className={styles.touchStartNote}>{m.startTouchButtonNote}</p>
         </div>
       </div>

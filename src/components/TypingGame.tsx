@@ -17,6 +17,7 @@ import { buildSessionRecord, createSessionId, type FinishedPlay } from "@/lib/se
 import { TOPICS } from "@/lib/topics";
 import { weakKeysFrom } from "@/lib/weakKeys";
 import type { SessionRecord } from "@/types/typing";
+import { RecordScreen } from "./RecordScreen";
 import { StartScreen } from "./StartScreen";
 import { TypingBoard } from "./TypingBoard";
 
@@ -42,6 +43,10 @@ export function TypingGame() {
   const [growth, setGrowth] = useState<GrowthChange | null>(null);
   // 何試合目か（0 始まり）。「次の試合」でだけ進む。試合の10語を選ぶ種に使う（下の matchTopics）
   const [matchCount, setMatchCount] = useState(0);
+  // スタート前に RECORD 画面（記録の推移）を開いているか。スタート画面からだけ開ける
+  const [showRecords, setShowRecords] = useState(false);
+  const openRecords = useCallback(() => setShowRecords(true), []);
+  const closeRecords = useCallback(() => setShowRecords(false), []);
 
   /**
    * 保存・読み込みの失敗を受け取る。保存できない失敗なら「保存できない」の注意を出す。
@@ -146,6 +151,10 @@ export function TypingGame() {
     return <p role="alert">{m.noTopics}</p>;
   }
 
+  if (state.phase === "ready" && showRecords) {
+    return <RecordScreen m={m} records={records} onBack={closeRecords} />;
+  }
+
   if (state.phase === "ready") {
     return (
       <StartScreen
@@ -155,6 +164,7 @@ export function TypingGame() {
         onChoiceChange={setPickedChoice}
         growing={growing}
         storageFailed={storageFailed}
+        onOpenRecords={openRecords}
       />
     );
   }
