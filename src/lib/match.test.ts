@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { basicStrokeProgress } from "../engines/japanese/basicStrokes";
-import { buildMatchCourse, locateKana, MATCH_WORDS, pickMatchItems, seededRandom } from "./match";
+import { buildMatchCourse, locateKana, MATCH_WORDS, matchSeed, pickMatchItems, seededRandom } from "./match";
 import { TOPICS } from "./topics";
 
 describe("seededRandom", () => {
@@ -45,16 +45,38 @@ describe("pickMatchItems", () => {
   });
 });
 
-describe("試合ごとの10語（何試合目かを種に足して選ぶ。TypingGame.tsx）", () => {
-  it("30試合続けても、どの試合も別の10語の並びになる（お題の数 25 で一周しない）", () => {
-    // 前は、25 で一周する番号を種に足していたので、26試合目から1試合目と同じ並びに戻っていた
-    const seedBase = 123_456_789;
-    const matches = Array.from({ length: 30 }, (_, count) =>
-      pickMatchItems(TOPICS, seedBase + count)
+describe("matchSeed（何試合目かから種を決める。TypingGame.tsx が使う）", () => {
+  const seedBase = 123_456_789;
+
+  it("100試合続けても、種が重ならない（お題の数 25 で一周しない）", () => {
+    // 前は、25 で一周する番号を種に足していたので、26試合目（何試合目か = 25）から1試合目と同じ種に戻っていた
+    const seeds = Array.from({ length: 100 }, (_, count) => matchSeed(seedBase, count));
+    expect(new Set(seeds).size).toBe(100);
+  });
+
+  it("26試合目（何試合目か = 25）の種は、1試合目（0）と違う。10語の並びも違う", () => {
+    expect(matchSeed(seedBase, TOPICS.length)).not.toBe(matchSeed(seedBase, 0));
+    const first = pickMatchItems(TOPICS, matchSeed(seedBase, 0)).map((topic) => topic.id);
+    const twentySixth = pickMatchItems(TOPICS, matchSeed(seedBase, TOPICS.length)).map((topic) => topic.id);
+    expect(twentySixth).not.toEqual(first);
+  });
+
+  it("同じ何試合目かなら同じ種（「もう一度」で同じ10語になる）", () => {
+    expect(matchSeed(seedBase, 7)).toBe(matchSeed(seedBase, 7));
+  });
+
+  it("60試合続けても、どの試合も別の10語の並びになる", () => {
+    const matches = Array.from({ length: 60 }, (_, count) =>
+      pickMatchItems(TOPICS, matchSeed(seedBase, count))
         .map((topic) => topic.id)
         .join(","),
     );
-    expect(new Set(matches).size).toBe(30);
+    expect(new Set(matches).size).toBe(60);
+  });
+
+  it("マイナスや小数の何試合目かは、0 以上の整数にそろえる", () => {
+    expect(matchSeed(seedBase, -3)).toBe(seedBase);
+    expect(matchSeed(seedBase, 2.9)).toBe(seedBase + 2);
   });
 });
 

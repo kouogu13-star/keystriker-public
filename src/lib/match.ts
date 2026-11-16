@@ -24,6 +24,18 @@ export function seededRandom(seed: number): () => number {
 }
 
 /**
+ * 何試合目か（0 始まり）から、その試合の10語を選ぶ種を決める。
+ * 種 = 画面を開いたときに決めた種（seedBase） + 何試合目か。何試合目かは一周させない。
+ * 前は、お題の数（25）で一周する番号を足していたので、26試合目から1試合目と同じ種・同じ10語に戻っていた
+ * （2026-11-13 に見つけた）。「もう一度」は同じ何試合目かなので、同じ種・同じ10語になる
+ * @param seedBase 画面を開いたときに決めた種
+ * @param matchCount 何試合目か（0 始まり）。マイナスや小数が来ても壊れないよう、0 以上の整数にそろえる
+ */
+export function matchSeed(seedBase: number, matchCount: number): number {
+  return seedBase + Math.max(0, Math.trunc(matchCount));
+}
+
+/**
  * 試合で打つ語を選ぶ。重ならないように選び、並びもばらばらにする。
  * お題が count より少なければ、ある分だけ（全部）を並べ替えて返す。元の配列は変えない
  * @param items お題の一覧

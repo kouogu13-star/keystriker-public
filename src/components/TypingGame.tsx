@@ -10,7 +10,7 @@ import { defaultCpuChoice, paceForChoice, sessionCpuFor, type CpuChoice } from "
 import { growingCpuFrom, growthSkipReason, type GrowthChange } from "@/lib/growingCpu";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { createBrowserSessionRepository } from "@/lib/localSessionRepository";
-import { pickMatchItems } from "@/lib/match";
+import { matchSeed, pickMatchItems } from "@/lib/match";
 import { cpuSpeedName, getMessages } from "@/lib/messages";
 import { classifyStorageError, nextStorageFailed } from "@/lib/storageStatus";
 import { buildSessionRecord, createSessionId, type FinishedPlay } from "@/lib/sessionRecord";
@@ -105,7 +105,11 @@ export function TypingGame() {
   // 前は gameFlow の topicIndex を使っていたが、これはお題の数（25）で一周するので、
   // 26試合目から1試合目と同じ10語の並びに戻っていた（2026-11-13 に見つけた）。一周しない数を別に持つ
   const [seedBase] = useState(() => Math.floor(Math.random() * 1_000_000_000));
-  const matchTopics = useMemo(() => pickMatchItems(TOPICS, seedBase + matchCount), [seedBase, matchCount]);
+  // 種の決め方は match.ts の matchSeed に切り出して、単体テストで確かめる
+  const matchTopics = useMemo(
+    () => pickMatchItems(TOPICS, matchSeed(seedBase, matchCount)),
+    [seedBase, matchCount],
+  );
   // 記録に残す「何を打ったか」。試合の10語の id をつないだもの
   const topicId = state.phase === "ready" ? null : matchTopics.map((item) => item.id).join(",");
 
