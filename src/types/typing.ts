@@ -117,3 +117,21 @@ export interface InputEngine {
   /** 次に押すべきキー。打ち切り後や開始前は null。KeystrokeLog の expectedKey に使う。 */
   peekExpectedKey(): string | null;
 }
+
+/**
+ * 盤面が使う進み具合。「文字」は、日本語ならかな1文字、英語なら英字や空白1文字（名前は日本語エンジンから来ている）
+ */
+export interface EngineProgress {
+  /** 打ち終えた文字の数（日本語の きゃ は 2 と数える） */
+  readonly completedKana: number;
+  /** お題の文字の数 */
+  readonly totalKana: number;
+  /** いま打っている文字について、打ちかけのキー（日本語の「し」を s まで打った → "s"。英語はいつも空） */
+  readonly typedInCurrentKana: string;
+}
+
+/** 盤面で使うエンジン（languageKit.ts の createEngine が作る）。判定に加えて、打ち切ったかと進み具合を返す */
+export interface BoardEngine extends InputEngine {
+  isFinished(): boolean;
+  getProgress(): EngineProgress;
+}

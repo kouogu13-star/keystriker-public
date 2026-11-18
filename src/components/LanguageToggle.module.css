@@ -1,0 +1,54 @@
+/* 打つ言葉の切り替え。SOUND の切り替えと同じ大きさの、横に2つ並んだ小さな枠 */
+.group {
+  display: flex;
+  border: none;
+}
+
+/* 見出しは読み上げ用。見た目からは隠す */
+.legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.option {
+  position: relative;
+  padding: 0.3rem 0.8rem;
+  border: 1px solid var(--color-panel-border);
+  background: var(--color-panel-bg);
+  color: var(--color-text-sub);
+  font-family: var(--font-label);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+}
+
+.option + .option {
+  border-left: none;
+}
+
+/* 選んでいるほうは水色の塗り（枠だけのほうと、形で見分けられる） */
+.selected {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+/* ラジオボタンは見た目から隠す。中身は本物なので、矢印キーと読み上げはそのまま使える */
+.radio {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* フォーカスは、色に頼らない太い枠で示す */
+.option:has(.radio:focus-visible) {
+  outline: 3px solid var(--color-text);
+  outline-offset: 2px;
+}

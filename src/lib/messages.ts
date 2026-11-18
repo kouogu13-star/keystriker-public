@@ -188,6 +188,12 @@ export interface Messages {
   readonly speedNormalNote: string;
   readonly speedFastNote: string;
   readonly speedGrowingNote: string;
+  /** NEXT KEY の前に添える文字（英語の大文字のとき） */
+  readonly shiftHint: string;
+  /** 打つ言葉の切り替え（2026-11-18）。見出し（読み上げ用）と、2つの選択肢 */
+  readonly languageLegend: string;
+  readonly languageJa: string;
+  readonly languageEn: string;
   /** RECORD 画面（記録の推移、2026-11-16）。スタート画面のボタン、見出し、戻るボタン */
   readonly recordButton: string;
   readonly recordEyebrow: string;
@@ -335,6 +341,10 @@ const ja: Messages = {
   speedNormalNote: "いちばん標準の相手",
   speedFastNote: "腕に自信がある人に",
   speedGrowingNote: "あなたの記録に合わせて強くなる",
+  shiftHint: "SHIFT +",
+  languageLegend: "打つ言葉",
+  languageJa: "日本語",
+  languageEn: "ENGLISH",
   recordButton: "記録を見る",
   recordEyebrow: "RECORD",
   recordTitle: "あなたの記録",

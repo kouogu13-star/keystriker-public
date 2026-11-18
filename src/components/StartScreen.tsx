@@ -12,7 +12,9 @@ import { cpuSpeedName, type Messages } from "@/lib/messages";
 import { shouldStartOnKey } from "@/lib/startKey";
 import frameStyles from "./Frame.module.css";
 import buttonStyles from "./GameButton.module.css";
+import type { Language } from "@/types/typing";
 import { GameHeader } from "./GameHeader";
+import { LanguageToggle } from "./LanguageToggle";
 import { SoundToggle } from "./SoundToggle";
 import styles from "./StartScreen.module.css";
 
@@ -29,6 +31,9 @@ interface StartScreenProps {
   readonly storageFailed: boolean;
   /** 「記録を見る」ボタン（RECORD 画面を開く） */
   readonly onOpenRecords: () => void;
+  /** 打つ言葉（日本語 / 英語）と、選び直したときに呼ぶ */
+  readonly language: Language;
+  readonly onLanguageChange: (language: Language) => void;
 }
 
 /** 成長する CPU の選択肢の横に出す文。いまの WPM か、あと何回で始まるか */
@@ -110,6 +115,8 @@ export function StartScreen({
   growing,
   storageFailed,
   onOpenRecords,
+  language,
+  onLanguageChange,
 }: StartScreenProps) {
   const startButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -148,6 +155,7 @@ export function StartScreen({
   return (
     <div className={styles.screen}>
       <GameHeader m={m}>
+        <LanguageToggle m={m} language={language} onChange={onLanguageChange} />
         <SoundToggle m={m} />
         <p className={styles.imeBadge}>{m.imeBadge}</p>
       </GameHeader>
