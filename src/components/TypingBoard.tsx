@@ -30,7 +30,7 @@ import {
 import type { GrowthChange } from "@/lib/growingCpu";
 import { categoryName, describeKey, getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, cpuMarker, type ReadingCell } from "@/lib/readingView";
-import { topMissedKeys } from "@/lib/missKeys";
+import { countShiftMisses, topMissedKeys } from "@/lib/missKeys";
 import { elapsedMsBetween, fromEventTime, perfNow, type PerfMs } from "@/lib/raceClock";
 import {
   advanceRace,
@@ -545,6 +545,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                 stats: computeStats(logsRef.current, elapsedMs, reactionMs),
                 // 結果の「間違えやすいキー」も、記録と同じく、その人の打ち方のキーで数える
                 topMissKeys: topMissedKeys(attributeMissesToNextCorrectKey(logsRef.current)),
+                shiftMisses: countShiftMisses(attributeMissesToNextCorrectKey(logsRef.current)),
                 race,
                 weak: weakByWord.some((indexes) => indexes.size > 0)
                   ? { hits: weakHitCountRef.current, stunMs: totalStunMs(stunsRef.current), keys: shownWeakKeys }

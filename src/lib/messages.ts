@@ -190,6 +190,9 @@ export interface Messages {
   readonly speedGrowingNote: string;
   /** NEXT KEY の前に添える文字（英語の大文字のとき） */
   readonly shiftHint: string;
+  /** 結果の「間違えやすいキー」の下に出す、Shift の押し間違いの行（キーの名前と、説明） */
+  readonly shiftKeyName: string;
+  readonly shiftMissLabel: string;
   /** 打つ言葉の切り替え（2026-11-18）。見出し（読み上げ用）と、2つの選択肢 */
   readonly languageLegend: string;
   readonly languageJa: string;
@@ -344,6 +347,8 @@ const ja: Messages = {
   speedFastNote: "腕に自信がある人に",
   speedGrowingNote: "あなたの記録に合わせて強くなる",
   shiftHint: "SHIFT +",
+  shiftKeyName: "SHIFT",
+  shiftMissLabel: "の押し間違い",
   languageLegend: "打つ言葉",
   languageJa: "日本語",
   languageEn: "ENGLISH",
