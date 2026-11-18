@@ -53,6 +53,15 @@ export const englishKit: LanguageKit = {
   weakIndexes: englishWeakIndexes,
 };
 
+/**
+ * 苦手キーのうち、この試合のお題で弱点の印が1つでも付くものだけを残す（並びはそのまま）。
+ * 記録は言語を混ぜて数えるので、英語で空白が苦手キーになると、日本語の試合では印がどこにも付かないのに
+ * 「苦手キー: スペース」と出てしまう（Claude Code のレビュー 2df8f32 の「低」）。印の付かないキーは見せない
+ */
+export function weakKeysInMatch(kit: LanguageKit, readings: readonly string[], weakKeys: readonly string[]): string[] {
+  return weakKeys.filter((key) => readings.some((reading) => kit.weakIndexes(reading, [key]).size > 0));
+}
+
 /** 言語から部品を引く。switch で全部書くので、言語を足して書き忘れると型エラーになる */
 export function kitFor(language: Language): LanguageKit {
   switch (language) {

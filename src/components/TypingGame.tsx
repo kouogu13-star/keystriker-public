@@ -50,8 +50,15 @@ export function TypingGame() {
   const [matchCount, setMatchCount] = useState(0);
   // スタート前に RECORD 画面（記録の推移）を開いているか。スタート画面からだけ開ける
   const [showRecords, setShowRecords] = useState(false);
+  // RECORD 画面から戻ったときは、スタート画面で「記録を見る」にフォーカスを戻す。
+  // 「スタート」に戻すと、キーボードだけで操作する人が続けて Enter を押したときに、試合が始まってしまうため
+  // （Claude Code のレビュー 9ca3b41 の「低」）。試合から戻ったときと、最初に開いたときは「スタート」
+  const [focusRecordsButton, setFocusRecordsButton] = useState(false);
   const openRecords = useCallback(() => setShowRecords(true), []);
-  const closeRecords = useCallback(() => setShowRecords(false), []);
+  const closeRecords = useCallback(() => {
+    setShowRecords(false);
+    setFocusRecordsButton(true);
+  }, []);
   // 打つ言葉（日本語 / 英語）。スタート画面のヘッダーで選び直せる。前に選んだ言葉は languagePreference.ts が覚えている
   // （サーバーで画面を作るときは日本語。ブラウザで読み直して、選んだ言葉に変わる）
   const language = useSyncExternalStore(subscribeLanguage, getLanguage, getServerLanguage);
@@ -98,6 +105,7 @@ export function TypingGame() {
   // 記録が増えて既定の選択が「成長する CPU」に変わっても、「速さを変える」で戻ったときは直前のままにするため
   // （Phase 1.5 の決まりを変えない。おぐこう確定 2026-10-23）
   const start = useCallback(() => {
+    setFocusRecordsButton(false);
     setPickedChoice(choice);
     setGrowth(null);
     dispatch({ type: "start" });
@@ -160,7 +168,7 @@ export function TypingGame() {
   }
 
   if (state.phase === "ready" && showRecords) {
-    return <RecordScreen m={m} records={records} onBack={closeRecords} />;
+    return <RecordScreen m={m} records={records} onBack={closeRecords} storageFailed={storageFailed} />;
   }
 
   if (state.phase === "ready") {
@@ -173,6 +181,7 @@ export function TypingGame() {
         growing={growing}
         storageFailed={storageFailed}
         onOpenRecords={openRecords}
+        focusRecordsButton={focusRecordsButton}
         language={language}
         onLanguageChange={setLanguage}
       />

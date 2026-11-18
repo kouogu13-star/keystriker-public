@@ -201,6 +201,8 @@ export interface Messages {
   readonly recordBack: string;
   /** 記録が1つも無いとき */
   readonly recordEmpty: string;
+  /** 記録を読み込み中のとき */
+  readonly recordLoading: string;
   /** 上の4つの数の札と値。value は数 */
   readonly recordMatchesLabel: string;
   readonly recordDaysLabel: string;
@@ -350,6 +352,7 @@ const ja: Messages = {
   recordTitle: "あなたの記録",
   recordBack: "戻る",
   recordEmpty: "まだ記録がない。1試合遊ぶと、ここに打つ速さの移り変わりが出る",
+  recordLoading: "記録を読み込み中",
   recordMatchesLabel: "遊んだ試合",
   recordDaysLabel: "遊んだ日",
   recordStreakLabel: "連続",

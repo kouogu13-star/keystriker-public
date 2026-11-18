@@ -30,6 +30,8 @@ interface RecordScreenProps {
   /** 保存した記録（古い順）。null は読み込み中 */
   readonly records: readonly SessionRecord[] | null;
   readonly onBack: () => void;
+  /** ブラウザ内の記録を読み書きできなかったか。そのときは「記録がまだ無い」ではなく、保存できない理由を出す */
+  readonly storageFailed: boolean;
 }
 
 type ChartMetric = "wpm" | "accuracy";
@@ -60,7 +62,7 @@ function trendLabel(trend: WeakKeyTrend, m: Messages): string {
   return diff < 0 ? m.recordWeakBetter : m.recordWeakWorse;
 }
 
-export function RecordScreen({ m, records, onBack }: RecordScreenProps) {
+export function RecordScreen({ m, records, onBack, storageFailed }: RecordScreenProps) {
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const [metric, setMetric] = useState<ChartMetric>("wpm");
   // いまの時刻は、画面を開いたときに1回だけ決める（描き直しのたびに「連続」の数が変わらないように）
@@ -118,8 +120,15 @@ export function RecordScreen({ m, records, onBack }: RecordScreenProps) {
           </button>
         </div>
 
-        {records !== null && loaded.length === 0 ? (
-          <p className={`${frameStyles.frame} ${styles.empty}`}>{m.recordEmpty}</p>
+        {/*
+          読み込み中（records が null）は一文だけ出す。数の画面を出すと「0試合・0日」が一瞬見えてしまうため。
+          記録が無いときは、保存できない環境（シークレットウィンドウの設定など）ならその理由を、
+          そうでなければ「まだ記録がない」を出す（Claude Code のレビュー 9ca3b41 の「中」）
+        */}
+        {records === null || loaded.length === 0 ? (
+          <p className={`${frameStyles.frame} ${styles.empty}`} role="status">
+            {records === null ? m.recordLoading : storageFailed ? m.storageFailed : m.recordEmpty}
+          </p>
         ) : (
           <>
             <dl className={styles.stats}>
@@ -222,7 +231,10 @@ export function RecordScreen({ m, records, onBack }: RecordScreenProps) {
                     {trends.map((trend) => (
                       <li key={trend.key} className={styles.weakItem}>
                         <kbd className={styles.weakKey}>{trend.key.toUpperCase()}</kbd>
-                        <span>{m.recordMissRate(percent(trend.recentRate))}</span>
+                        {/* 苦手キーの数え方では、1か所で何回もミスするとミス率が 1 を超える（weakKeys.ts）。表示は 100% で止める */}
+                        <span>
+                          {m.recordMissRate(percent(trend.recentRate === null ? null : Math.min(1, trend.recentRate)))}
+                        </span>
                         <span className={styles.weakTrend}>{trendLabel(trend, m)}</span>
                       </li>
                     ))}

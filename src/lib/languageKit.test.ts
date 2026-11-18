@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
-import { englishKit, englishStrokeProgress, englishWeakIndexes, japaneseKit, kitFor } from "./languageKit";
+import { englishKit, englishStrokeProgress, englishWeakIndexes, japaneseKit, kitFor, weakKeysInMatch } from "./languageKit";
 
 describe("languageKit", () => {
   it("言語から部品を引ける", () => {
@@ -27,5 +27,13 @@ describe("languageKit", () => {
 
   it("苦手キーが無ければ、印は付かない", () => {
     expect(englishWeakIndexes("game", []).size).toBe(0);
+  });
+
+  it("日本語の試合では、お題に出てこない苦手キー（英語の空白）は説明に出さない。並びは保つ", () => {
+    expect(weakKeysInMatch(japaneseKit, ["かき", "さっかー"], [" ", "k", "a"])).toEqual(["k", "a"]);
+  });
+
+  it("英語の試合では、お題に空白があれば空白も出す", () => {
+    expect(weakKeysInMatch(englishKit, ["game over"], [" ", "z"])).toEqual([" "]);
   });
 });

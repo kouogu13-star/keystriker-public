@@ -13,6 +13,7 @@ import {
   streakDays,
   weakKeyTrends,
 } from "./progress";
+import { weakKeysFrom } from "./weakKeys";
 
 const DAY = 24 * 60 * 60 * 1000;
 // 2026-11-16 12:00（端末の時刻）。日付の境目から遠い時刻にして、どの時間帯の端末でも同じ日付になるようにする
@@ -189,6 +190,19 @@ describe("keyMissRate と weakKeyTrends", () => {
   it("ミス率は weakKeysFrom と同じ数え方（打ち直しの分を引く）", () => {
     // h が4回出て2回ミス → expectedCounts は 6、打った回数は 4、ミス率 0.5
     expect(keyMissRate([play({ appearances: { h: 4 }, missedKeys: ["h", "h"] })], "h")).toBe(0.5);
+  });
+
+  it("ミス率は weakKeysFrom の missRate と、同じ記録で一致する（2つの数え方が食い違ったら落ちる）", () => {
+    const records = [
+      play({ playedAt: NOW - 3, appearances: { h: 6, k: 5 }, missedKeys: ["h", "h", "k"] }),
+      play({ playedAt: NOW - 2, appearances: { h: 3, k: 4 }, missedKeys: ["h", "k", "k"] }),
+      play({ playedAt: NOW - 1, appearances: { h: 2 }, missedKeys: ["h", "h", "h"] }),
+    ];
+    const weak = weakKeysFrom(records);
+    expect(weak.length).toBeGreaterThan(0);
+    for (const entry of weak) {
+      expect(keyMissRate(records, entry.key), entry.key).toBeCloseTo(entry.missRate);
+    }
   });
 
   it("打った回数が 0 なら null", () => {

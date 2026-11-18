@@ -4,7 +4,7 @@
 // 開始ボタンには最初からフォーカスを当てる。マウスを使わなくても、Enter か Space で始められるようにするため。
 // さらに、スタート画面にいる間は、カードなどにフォーカスが移っていても Enter で始められる（src/lib/startKey.ts）。
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CpuChoice } from "@/lib/cpuChoice";
 import { CPU_SPEEDS } from "@/lib/cpuSpeed";
 import type { GrowingCpu } from "@/lib/growingCpu";
@@ -31,6 +31,8 @@ interface StartScreenProps {
   readonly storageFailed: boolean;
   /** 「記録を見る」ボタン（RECORD 画面を開く） */
   readonly onOpenRecords: () => void;
+  /** 最初のフォーカスを「スタート」ではなく「記録を見る」に当てるか（RECORD 画面から戻ったとき） */
+  readonly focusRecordsButton: boolean;
   /** 打つ言葉（日本語 / 英語）と、選び直したときに呼ぶ */
   readonly language: Language;
   readonly onLanguageChange: (language: Language) => void;
@@ -115,16 +117,20 @@ export function StartScreen({
   growing,
   storageFailed,
   onOpenRecords,
+  focusRecordsButton,
   language,
   onLanguageChange,
 }: StartScreenProps) {
   const startButtonRef = useRef<HTMLButtonElement>(null);
+  const recordsButtonRef = useRef<HTMLButtonElement>(null);
+  // 最初のフォーカスをどちらに当てるかは、表示したときの値で決める（後から値が変わっても、フォーカスを動かさない）
+  const [initialFocusRecords] = useState(focusRecordsButton);
 
   // autoFocus 属性ではなく、表示した後に focus() を呼ぶ。
   // autoFocus は、読み上げソフトの利用者が状況をつかむ前に移動してしまうと嫌われやすく、lint でも注意されるため
   useEffect(() => {
-    startButtonRef.current?.focus();
-  }, []);
+    (initialFocusRecords ? recordsButtonRef : startButtonRef).current?.focus();
+  }, [initialFocusRecords]);
 
   // スタート画面にいる間は、どこにフォーカスがあっても Enter で始める（判定は src/lib/startKey.ts）。
   // この画面が消えると外れるので、試合中の Enter には反応しない
@@ -232,7 +238,7 @@ export function StartScreen({
         <div className={styles.startArea}>
           <div className={styles.startButtons}>
           {/* 記録を見るボタン。ボタンの上の Enter は、そのボタンを押す（startKey.ts の onButton）ので、試合は始まらない */}
-          <button type="button" className={buttonStyles.button} onClick={onOpenRecords}>
+          <button type="button" ref={recordsButtonRef} className={buttonStyles.button} onClick={onOpenRecords}>
             {m.recordButton}
           </button>
           <button

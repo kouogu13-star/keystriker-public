@@ -50,7 +50,7 @@ import type { FinishedPlay } from "@/lib/sessionRecord";
 import { buildMatchCourse, locateKana, type MatchCourse } from "@/lib/match";
 import { playSound } from "@/lib/sound";
 import { weakHitsOnKey } from "@/lib/weakPoints";
-import type { LanguageKit } from "@/lib/languageKit";
+import { weakKeysInMatch, type LanguageKit } from "@/lib/languageKit";
 import { computeStats } from "@/lib/stats";
 import type { Topic } from "@/lib/topics";
 import type { BoardEngine, KeystrokeLog } from "@/types/typing";
@@ -231,7 +231,14 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   const weakIndexes = weakByWord[wordIndex] ?? new Set<number>();
   // この試合に弱点の印が1つでも出るか（結果に弱点ヒットを出すかどうか）
   const hasWeakPoints = weakByWord.some((indexes) => indexes.size > 0);
-  const [shownWeakKeys] = useState<readonly string[]>(weakKeys);
+  // 盤面の説明に出す苦手キー。この試合で印が1つも付かないキー（日本語の試合の空白など）は出さない
+  const [shownWeakKeys] = useState<readonly string[]>(() =>
+    weakKeysInMatch(
+      kit,
+      topics.map((topic) => topic.reading),
+      weakKeys,
+    ),
+  );
   // 打鍵ログ。1打ごとに描き直す必要はないので、state ではなく ref（描き直しのきっかけにならない入れ物）に溜める
   const logsRef = useRef<KeystrokeLog[]>([]);
   // 最初に判定に回したキーを押した時刻（反応時間を測る）。ミスのキーでも、ここに入れる
