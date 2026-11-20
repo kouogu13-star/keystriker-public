@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { KeystrokeLog } from "@/types/typing";
+import type { KeystrokeLog, SessionRecordV2 } from "@/types/typing";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
 import { EnglishEngine } from "../engines/english/englishEngine";
 import { JapaneseEngine } from "../engines/japanese/japaneseEngine";
 import { attributeMissesToNextCorrectKey, loggedExpectedKey } from "./keystrokeLog";
 import { countShiftMisses, isShiftMiss, topMissedKeys } from "./missKeys";
+import { keyMissRate } from "./progress";
+import { weakKeysFrom } from "./weakKeys";
 
 function log(expectedKey: string, pressedKey: string, isCorrect: boolean): KeystrokeLog {
   return { expectedKey, pressedKey, isCorrect, intervalMs: null, timestamp: 0 };
@@ -52,5 +54,45 @@ describe("Shift の押し間違い", () => {
     const logs = play(new JapaneseEngine(), "か", ["K", "a"]);
     expect(logs.every((entry) => entry.isCorrect)).toBe(true);
     expect(countShiftMisses(logs)).toBe(0);
+  });
+});
+
+describe("苦手キーにも、Shift の押し間違いは数えない（2026-11-18 おぐこう確定）", () => {
+  /** 版2の記録。a が5回出て、ミスのうち Shift の押し間違い（pressed が a / A）と、ふつうのミス（pressed が s）を混ぜる */
+  function record(shiftSlips: number, normalMisses: number): SessionRecordV2 {
+    const misses = [
+      ...Array.from({ length: shiftSlips }, (_, index) => ({ expected: "a", pressed: index % 2 === 0 ? "a" : "A" })),
+      ...Array.from({ length: normalMisses }, () => ({ expected: "a", pressed: "s" })),
+    ];
+    return {
+      version: 2,
+      id: "x",
+      language: "en",
+      topicId: "en-it-05",
+      cpu: { kind: "fixed", speed: "normal", wpm: 45, reactionMs: 400 },
+      playedAt: 1_760_000_000_000,
+      durationMs: 6_400,
+      reactionMs: 400,
+      firstKeyCorrect: true,
+      correctKeys: 31,
+      misses,
+      // 押すべきだった回数には、打ち直しの分（ミスの数）も入る
+      expectedCounts: { a: 5 + misses.length },
+    };
+  }
+
+  it("Shift の押し間違いだけなら、a は苦手キーにならない", () => {
+    expect(weakKeysFrom([record(3, 0), record(3, 0)])).toEqual([]);
+  });
+
+  it("ふつうのミスは今までどおり数え、打った回数からは Shift の打ち直しの分も引く", () => {
+    // 2試合で a は 10回出た。ふつうのミス 2回 → ミス率 0.2。Shift の押し間違い 4回はミスにも打った回数にも入らない
+    const weak = weakKeysFrom([record(2, 1), record(2, 1)]);
+    expect(weak).toEqual([{ key: "a", attempts: 10, misses: 2, missRate: 0.2 }]);
+  });
+
+  it("RECORD 画面のミス率（keyMissRate）も、同じ数え方になる", () => {
+    const records = [record(2, 1), record(2, 1)];
+    expect(keyMissRate(records, "a")).toBeCloseTo(0.2);
   });
 });

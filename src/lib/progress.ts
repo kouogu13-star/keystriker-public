@@ -3,6 +3,7 @@
 // 画面に依存しない純粋な関数にして、単体テストで確かめる。記録の形（SessionRecord）は変えない。
 
 import type { SessionRecord, SessionRecordV2 } from "@/types/typing";
+import { isShiftSlip } from "./missKeys";
 import { typingWpm } from "./sessionRecord";
 
 /** 最近の平均と、その前の平均を比べるときの試合数 */
@@ -137,14 +138,18 @@ export function progressSummary(
 export function keyMissRate(records: readonly SessionRecord[], key: string): number | null {
   let expected = 0;
   let misses = 0;
+  let allMisses = 0;
   for (const record of records) {
     if (record.version !== 2) {
       continue;
     }
     expected += record.expectedCounts[key] ?? 0;
-    misses += record.misses.filter((miss) => miss.expected === key).length;
+    const keyMisses = record.misses.filter((miss) => miss.expected === key);
+    allMisses += keyMisses.length;
+    // Shift の押し間違いはミスに数えない（weakKeysFrom と同じ。打った回数からは、すべてのミスを引く）
+    misses += keyMisses.filter((miss) => !isShiftSlip(miss.expected, miss.pressed)).length;
   }
-  const attempts = Math.max(0, expected - misses);
+  const attempts = Math.max(0, expected - allMisses);
   return attempts === 0 ? null : misses / attempts;
 }
 

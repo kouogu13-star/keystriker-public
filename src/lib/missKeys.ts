@@ -3,7 +3,7 @@
 // 「押してしまったキー」ではなく「押すべきだったキー（expectedKey）」で数える。
 // 苦手なのは、押すべきキーの方だから（例: k を押すべきところで毎回 j を押す → 苦手は k）。
 
-import type { KeystrokeLog } from "@/types/typing";
+import type { KeystrokeLog } from "../types/typing";
 
 export interface MissKeyCount {
   /** 押すべきだったキー */
@@ -24,7 +24,15 @@ export const TOP_MISS_KEY_LIMIT = 3;
  * 日本語のお題では起きない（日本語エンジンは大文字と小文字を区別しないので、同じ文字のキーはミスにならない）
  */
 export function isShiftMiss(log: KeystrokeLog): boolean {
-  return !log.isCorrect && /^[a-z]$/i.test(log.pressedKey) && log.pressedKey.toLowerCase() === log.expectedKey;
+  return !log.isCorrect && isShiftSlip(log.expectedKey, log.pressedKey);
+}
+
+/**
+ * ミスの「押すべきキー」と「押したキー」が、大文字と小文字の違いだけか（isShiftMiss の中身）。
+ * 保存した記録のミス（{ expected, pressed }）にも使う（苦手キーの数え方。weakKeys.ts・progress.ts）
+ */
+export function isShiftSlip(expected: string, pressed: string): boolean {
+  return /^[a-z]$/i.test(pressed) && pressed.toLowerCase() === expected;
 }
 
 /** Shift の押し間違いの回数（結果の画面で、間違えやすいキーとは別に出す） */
@@ -35,7 +43,8 @@ export function countShiftMisses(logs: readonly KeystrokeLog[]): number {
 /**
  * 間違えやすい「押すべきキー」を、ミスの多い順に返す。
  * Shift の押し間違い（isShiftMiss）は数えない。キーの場所は合っているので、そのキーが苦手なわけではないため。
- * 結果の画面では、別に「Shift の押し間違い ◯回」と出す。苦手キー（weakKeys.ts）の数え方は変えない。
+ * 結果の画面では、別に「Shift の押し間違い ◯回」と出す。苦手キー（weakKeys.ts）でも、同じく数えない
+ * （結果に a が出ないのに、次の試合で a に ◆ が付く食い違いを無くすため。2026-11-18 おぐこう確定）。
  * 同じ回数のときは、キーの文字順（a → z）に並べる。毎回同じ順に出るようにするため。
  * @param logs 打鍵ログ
  * @param limit 上位いくつまで返すか
