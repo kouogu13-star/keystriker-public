@@ -17,23 +17,64 @@ export interface ChartRange {
   readonly max: number;
 }
 
+/** 縦の目盛りの範囲と、目盛りの間（chartRange が決める） */
+export interface ChartScale extends ChartRange {
+  readonly step: number;
+}
+
 /**
- * 縦の範囲を決める。下は 0 から（速さが 0 に近い人でも、増えたのが分かるように）。
- * 上は、いちばん大きい値に1割の余白を足し、step の倍数に切り上げる（目盛りの数をきりのいい数にするため）
- * @param fixedMax 上を決め打ちにするとき（正確率は 100%）。このときは下を 0 にせず、いちばん小さい値の少し下の
- *   step の倍数にする。正確率は 90% 台に集まりやすく、0〜100% だと変化が見えないため（画面確認 2026-11-16）
+ * 目盛りの間の数（6本の目盛りなら 5）の上限。グラフの高さ（約 220px）に、目盛りの文字が重ならずに並ぶ数。
+ * 前は目盛りの間を決め打ちにしていたので、360 WPM の記録で 0〜400 に 21本並び、文字が重なっていた
+ * （Claude Code が本番で見つけた。2026-11-22）
  */
-export function chartRange(values: readonly (number | null)[], step: number, fixedMax?: number): ChartRange {
+export const MAX_TICK_INTERVALS = 5;
+
+/** 目盛りの間に使う、きりのいい数（1・2・2.5・5 の 10 倍ずつ） */
+function niceSteps(minimum: number): number[] {
+  const steps: number[] = [];
+  for (let power = 0; steps.length < 40; power += 1) {
+    for (const base of [1, 2, 2.5, 5]) {
+      const step = base * 10 ** power;
+      if (step >= minimum) {
+        steps.push(step);
+      }
+    }
+  }
+  return steps;
+}
+
+/**
+ * 縦の範囲と目盛りの間を決める。目盛りの間は step から始めて、目盛りが MAX_TICK_INTERVALS + 1 本に収まるまで、
+ * きりのいい数（20 → 25 → 50 → 100 …）に広げる。
+ * 下は 0 から（速さが 0 に近い人でも、増えたのが分かるように）。
+ * 上は、いちばん大きい値に1割の余白を足し、目盛りの間の倍数に切り上げる（目盛りの数をきりのいい数にするため）
+ * @param step いちばん細かい目盛りの間
+ * @param fixedMax 上を決め打ちにするとき（正確率は 100%）。このときは下を 0 にせず、いちばん小さい値の少し下の
+ *   目盛りの間の倍数にする。正確率は 90% 台に集まりやすく、0〜100% だと変化が見えないため（画面確認 2026-11-16）。
+ *   fixedMax は、使う目盛りの間（5・10・20・25・50 など）で割り切れる数にすること
+ */
+export function chartRange(values: readonly (number | null)[], step: number, fixedMax?: number): ChartScale {
   const numbers = values.filter((value): value is number => value !== null && Number.isFinite(value));
+  const steps = niceSteps(step > 0 ? step : 1);
+  let scale: ChartScale = { min: 0, max: 0, step: steps[0] ?? 1 };
+  for (const candidate of steps) {
+    scale = scaleFor(numbers, candidate, fixedMax);
+    if ((scale.max - scale.min) / candidate <= MAX_TICK_INTERVALS) {
+      return scale;
+    }
+  }
+  return scale;
+}
+
+/** 目盛りの間を1つに決めたときの範囲 */
+function scaleFor(numbers: readonly number[], step: number, fixedMax: number | undefined): ChartScale {
   if (fixedMax !== undefined) {
-    const safeStepForFixed = step > 0 ? step : 1;
     const lowest = numbers.length === 0 ? 0 : Math.min(...numbers);
-    const min = Math.floor((lowest - safeStepForFixed / 2) / safeStepForFixed) * safeStepForFixed;
-    return { min: Math.min(Math.max(0, min), fixedMax - safeStepForFixed), max: fixedMax };
+    const min = Math.floor((lowest - step / 2) / step) * step;
+    return { min: Math.min(Math.max(0, min), fixedMax - step), max: fixedMax, step };
   }
   const top = numbers.length === 0 ? 0 : Math.max(...numbers);
-  const safeStep = step > 0 ? step : 1;
-  return { min: 0, max: Math.max(safeStep, Math.ceil((top * 1.1) / safeStep) * safeStep) };
+  return { min: 0, max: Math.max(step, Math.ceil((top * 1.1) / step) * step), step };
 }
 
 /**
