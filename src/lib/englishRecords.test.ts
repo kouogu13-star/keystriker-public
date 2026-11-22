@@ -86,3 +86,32 @@ describe("日本語と英語の記録を混ぜて数える", () => {
     expect(growingCpuFrom(records).ready).toBe(true);
   });
 });
+
+describe("本物の英語エンジン → 記録 → 苦手キー（Claude Code のレビュー c3c297d の「低」）", () => {
+  /** 「API key」を、A のところで Shift を押し忘れて打ち直す1試合を、本物のエンジンで打って記録にする */
+  function forgotShiftOnce(id: string): SessionRecordV2 {
+    const logs = typeEnglish("API key", ["a", "A", "P", "I", " ", "k", "e", "y"]);
+    return buildSessionRecord(
+      { durationMs: 3_000, reactionMs: 400, logs: attributeMissesToNextCorrectKey(logs) },
+      { id, language: "en", topicId: "en-it-05", cpu: { kind: "fixed", speed: "normal", wpm: 45, reactionMs: 400 }, playedAt: 0 },
+    );
+  }
+
+  it("Shift の押し忘れだけを何試合くり返しても、a は苦手キーにならない", () => {
+    const records = Array.from({ length: 6 }, (_, index) => forgotShiftOnce(`en-${index}`));
+    // 記録には「押すべき a・押した a」のミスとして残っている（記録の形は変えていない）
+    expect(records.every((built) => built.misses.length === 1 && built.misses[0]?.expected === "a")).toBe(true);
+    expect(weakKeysFrom(records).map((weak) => weak.key)).not.toContain("a");
+  });
+
+  it("ふつうのミス（A のところで s）なら、同じ回数で a が苦手キーになる（比べるための対照）", () => {
+    const records = Array.from({ length: 6 }, (_, index) => {
+      const logs = typeEnglish("API key", ["s", "A", "P", "I", " ", "k", "e", "y"]);
+      return buildSessionRecord(
+        { durationMs: 3_000, reactionMs: 400, logs: attributeMissesToNextCorrectKey(logs) },
+        { id: `s-${index}`, language: "en", topicId: "en-it-05", cpu: { kind: "fixed", speed: "normal", wpm: 45, reactionMs: 400 }, playedAt: 0 },
+      );
+    });
+    expect(weakKeysFrom(records).map((weak) => weak.key)).toContain("a");
+  });
+});
