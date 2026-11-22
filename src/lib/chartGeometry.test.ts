@@ -42,6 +42,20 @@ describe("chartRange", () => {
     expect(chartRange([], 5, 100)).toEqual({ min: 0, max: 100, step: 20 });
   });
 
+  it("きりのいい数でない step（30）も、そのまま最初の候補にする", () => {
+    expect(chartRange([40, 100], 30)).toEqual({ min: 0, max: 120, step: 30 });
+  });
+
+  it("fixedMax を割り切れない目盛りの間は使わない（fixedMax 90 なら 20・25 は飛ばし、足りなければ 90 を等分した 18 などを使う）", () => {
+    expect(chartRange([0, 90], 5, 90)).toEqual({ min: 0, max: 90, step: 18 });
+    for (let lowest = 0; lowest <= 90; lowest += 1) {
+      const scale = chartRange([lowest, 90], 5, 90);
+      expect(90 % scale.step, String(lowest)).toBe(0);
+      expect((90 - scale.min) % scale.step, String(lowest)).toBe(0);
+      expect((scale.max - scale.min) / scale.step, String(lowest)).toBeLessThanOrEqual(MAX_TICK_INTERVALS);
+    }
+  });
+
   it("正確率の幅が広い人（40%〜100%）でも、目盛りは6本以内", () => {
     for (let lowest = 0; lowest <= 100; lowest += 1) {
       const scale = chartRange([lowest, 100], 5, 100);

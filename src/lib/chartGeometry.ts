@@ -29,18 +29,34 @@ export interface ChartScale extends ChartRange {
  */
 export const MAX_TICK_INTERVALS = 5;
 
-/** 目盛りの間に使う、きりのいい数（1・2・2.5・5 の 10 倍ずつ） */
-function niceSteps(minimum: number): number[] {
-  const steps: number[] = [];
-  for (let power = 0; steps.length < 40; power += 1) {
+/**
+ * 目盛りの間の候補。最初は渡された step そのもの、そのあとは step より大きい、きりのいい数（1・2・2.5・5 の 10 倍ずつ）。
+ * fixedMax があるときは、それを割り切れる数だけを残す（上の端に目盛りがちょうど来るように）。
+ * 前は step もきりのいい数に切り上げていたので、30 を渡すと 50 から始まっていた（Claude Code のレビュー ef649b1 の「低」）
+ */
+function stepCandidates(step: number, fixedMax: number | undefined): number[] {
+  const divides = (candidate: number): boolean => fixedMax === undefined || fixedMax % candidate === 0;
+  const steps: number[] = divides(step) ? [step] : [];
+  for (let power = -2; power <= 15; power += 1) {
     for (const base of [1, 2, 2.5, 5]) {
-      const step = base * 10 ** power;
-      if (step >= minimum) {
-        steps.push(step);
+      const candidate = base * 10 ** power;
+      if (candidate > step && divides(candidate)) {
+        steps.push(candidate);
       }
     }
   }
-  return steps;
+  // fixedMax を割り切れるきりのいい数が少ないとき（90 なら 5・10 だけ）でも目盛りが収まるように、
+  // fixedMax を 1〜MAX_TICK_INTERVALS 等分した数（90 なら 18・22.5・30・45・90）も候補に入れる
+  if (fixedMax !== undefined) {
+    for (let parts = 1; parts <= MAX_TICK_INTERVALS; parts += 1) {
+      const candidate = fixedMax / parts;
+      if (candidate > step && !steps.includes(candidate)) {
+        steps.push(candidate);
+      }
+    }
+  }
+  // 細かい間から順に試す（最初の候補 step は、いちばん小さいので先頭のまま）
+  return steps.sort((a, b) => a - b);
 }
 
 /**
@@ -51,12 +67,17 @@ function niceSteps(minimum: number): number[] {
  * @param step いちばん細かい目盛りの間
  * @param fixedMax 上を決め打ちにするとき（正確率は 100%）。このときは下を 0 にせず、いちばん小さい値の少し下の
  *   目盛りの間の倍数にする。正確率は 90% 台に集まりやすく、0〜100% だと変化が見えないため（画面確認 2026-11-16）。
- *   fixedMax は、使う目盛りの間（5・10・20・25・50 など）で割り切れる数にすること
+ *   目盛りの間は、fixedMax を割り切れるものだけを使う
  */
 export function chartRange(values: readonly (number | null)[], step: number, fixedMax?: number): ChartScale {
   const numbers = values.filter((value): value is number => value !== null && Number.isFinite(value));
-  const steps = niceSteps(step > 0 ? step : 1);
-  let scale: ChartScale = { min: 0, max: 0, step: steps[0] ?? 1 };
+  const safeStep = step > 0 && Number.isFinite(step) ? step : 1;
+  const steps = stepCandidates(safeStep, fixedMax);
+  // 割り切れる候補が1つも無いとき（fixedMax が小数など）は、渡された step のまま使う
+  if (steps.length === 0) {
+    return scaleFor(numbers, safeStep, fixedMax);
+  }
+  let scale: ChartScale = { min: 0, max: 0, step: safeStep };
   for (const candidate of steps) {
     scale = scaleFor(numbers, candidate, fixedMax);
     if ((scale.max - scale.min) / candidate <= MAX_TICK_INTERVALS) {
