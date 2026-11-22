@@ -8,7 +8,13 @@ export type Language = "ja" | "en";
 
 /** 1回のキー入力の記録（言語共通）。苦手キー分析の元データになる。 */
 export interface KeystrokeLog {
-  /** 押すべきだったキー（例: "a"）。候補が複数あるときは、先頭の候補のキー。 */
+  /**
+   * 押すべきだったキー（例: "a"）。
+   * - 正しく押したとき: 実際に押したキー（小文字）。shi で打つ人の h など、別の打ち方のキーもそのまま残る
+   * - ミスしたとき: 盤面が記録した時点では、その時点の基本の打ち方のキー（候補の先頭。si の i など）。
+   *   試合を打ち切った後に、そのあと同じ場所で正しく押したキーに直してから、記録と「間違えやすいキー」に使う
+   * 決めているのは keystrokeLog.ts の loggedExpectedKey と attributeMissesToNextCorrectKey
+   */
   readonly expectedKey: string;
   /** 実際に押されたキー */
   readonly pressedKey: string;
