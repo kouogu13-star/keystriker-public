@@ -30,7 +30,8 @@ function toPoints(segment: readonly { x: number; y: number }[]): string {
 export function RecordChart({ values, averages, step, fixedMax, formatTick, label }: RecordChartProps) {
   const range = chartRange([...values, ...averages], step, fixedMax);
   const ticks: number[] = [];
-  for (let tick = range.min; tick <= range.max; tick += step) {
+  // 目盛りの間は、数が多すぎて文字が重ならないように chartRange が広げることがある（step はいちばん細かい間）
+  for (let tick = range.min; tick <= range.max; tick += range.step) {
     ticks.push(tick);
   }
   const tickSegments = ticks.map((tick) => ({ tick, y: chartSegments([tick], range, BOX)[0]?.[0]?.y ?? 0 }));
