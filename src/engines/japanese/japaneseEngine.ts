@@ -1,4 +1,4 @@
-import type { HandleKeyResult, InputEngine, Language } from "../../types/typing";
+import type { BoardEngine, HandleKeyResult, Language } from "../../types/typing";
 import { EmptyReadingError, EngineNotStartedError, UnsupportedCharacterError } from "./errors";
 import { buildUnits, type KanaUnit } from "./units";
 
@@ -77,7 +77,7 @@ function stateId(state: ParseState): string {
  *  2. キーが押されたら、いま有効な解釈をすべて1つ進める。進められない解釈は捨てる。
  *  3. 1つも残らなければミス。どれかが最後まで進めば、打ち切り。
  */
-export class JapaneseEngine implements InputEngine {
+export class JapaneseEngine implements BoardEngine {
   readonly language: Language = "ja";
 
   private units: readonly KanaUnit[] = [];

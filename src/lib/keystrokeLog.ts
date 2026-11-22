@@ -75,7 +75,8 @@ export function isImeKey(input: Pick<KeyInputLike, "key" | "isComposing">): bool
  */
 export function loggedExpectedKey(peekedKey: string, pressedKey: string, isCorrect: boolean): string {
   // エンジンは大文字を小文字として判定するので、記録も小文字にそろえる
-  return isCorrect ? pressedKey.toLowerCase() : peekedKey;
+  // 英語の大文字（"A"）も、押す場所で数えるので小文字で残す（日本語エンジンの peekedKey は、もともと小文字）
+  return isCorrect ? pressedKey.toLowerCase() : peekedKey.toLowerCase();
 }
 
 /**

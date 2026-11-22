@@ -6,8 +6,6 @@
 // 盤面を作るたびに 3・2・1 のカウントダウンをして、0 から打てるようにする。流れの決まりは src/lib/raceFlow.ts。
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { basicStrokeProgress } from "@/engines/japanese/basicStrokes";
-import { JapaneseEngine } from "@/engines/japanese/japaneseEngine";
 import {
   cpuFinishMs,
   cpuKanaAt,
@@ -32,7 +30,7 @@ import {
 import type { GrowthChange } from "@/lib/growingCpu";
 import { categoryName, describeKey, getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, cpuMarker, type ReadingCell } from "@/lib/readingView";
-import { topMissedKeys } from "@/lib/missKeys";
+import { countShiftMisses, topMissedKeys } from "@/lib/missKeys";
 import { elapsedMsBetween, fromEventTime, perfNow, type PerfMs } from "@/lib/raceClock";
 import {
   advanceRace,
@@ -51,10 +49,11 @@ import {
 import type { FinishedPlay } from "@/lib/sessionRecord";
 import { buildMatchCourse, locateKana, type MatchCourse } from "@/lib/match";
 import { playSound } from "@/lib/sound";
-import { weakHitsOnKey, weakKanaIndexes } from "@/lib/weakPoints";
+import { weakHitsOnKey } from "@/lib/weakPoints";
+import { weakKeysInMatch, type LanguageKit } from "@/lib/languageKit";
 import { computeStats } from "@/lib/stats";
 import type { Topic } from "@/lib/topics";
-import type { KeystrokeLog } from "@/types/typing";
+import type { BoardEngine, KeystrokeLog } from "@/types/typing";
 import { GameHeader } from "./GameHeader";
 import { SoundToggle } from "./SoundToggle";
 import { ResultPanel, type ResultData } from "./ResultPanel";
@@ -88,7 +87,7 @@ type Session =
   | {
       readonly ok: true;
       /** 試合の語ごとのエンジン（1語目から順に使う）。最初に全部作って、お題が使えるかを確かめておく */
-      readonly engines: readonly JapaneseEngine[];
+      readonly engines: readonly BoardEngine[];
       readonly view: BoardView;
       /**
        * CPU が進む道筋。各語の基本の打ち方をつなげた、1キーごとの「試合の最初から数えて打ち切ったかなの数」
@@ -106,7 +105,7 @@ interface MissRecord {
 
 const NO_MISSES: MissRecord = { missedIndexes: new Set<number>(), missCount: 0 };
 
-function snapshot(engine: JapaneseEngine, lastKey: LastKey | null, misses: MissRecord): BoardView {
+function snapshot(engine: BoardEngine, lastKey: LastKey | null, misses: MissRecord): BoardView {
   const progress = engine.getProgress();
   return {
     completedKana: progress.completedKana,
@@ -124,10 +123,10 @@ function snapshot(engine: JapaneseEngine, lastKey: LastKey | null, misses: MissR
  * 試合の語ごとにエンジンを作ってお題をセットする。お題が悪いときは、型のあるエラーを画面用の文に直す。
  * 試合の途中で「この語は使えない」と止まらないよう、最初に全部の語を確かめる
  */
-function createSession(topics: readonly Topic[], m: Messages): Session {
-  const engines: JapaneseEngine[] = [];
+function createSession(topics: readonly Topic[], kit: LanguageKit, m: Messages): Session {
+  const engines: BoardEngine[] = [];
   for (const topic of topics) {
-    const engine = new JapaneseEngine();
+    const engine = kit.createEngine();
     try {
       engine.start(topic.text, topic.reading);
     } catch (error: unknown) {
@@ -145,7 +144,7 @@ function createSession(topics: readonly Topic[], m: Messages): Session {
   }
   // エンジンがお題を受け付けた後なので、ここで読みのエラーは起きない。
   // 起きるのはエンジンの不具合（BasicStrokeError）だけなので、握りつぶさずにそのまま投げる
-  const course = buildMatchCourse(topics.map((topic) => basicStrokeProgress(topic.reading)));
+  const course = buildMatchCourse(topics.map((topic) => kit.strokeProgress(topic.reading)));
   return { ok: true, engines, view: snapshot(first, null, NO_MISSES), course };
 }
 
@@ -206,9 +205,11 @@ interface TypingBoardProps {
   readonly storageFailed: boolean;
   /** 苦手キー（多くて3つ。weakKeys.ts）。空なら弱点の印を出さない */
   readonly weakKeys: readonly string[];
+  /** 打つ言語の部品（エンジン・CPU の進み方・弱点の印。languageKit.ts）。盤面は、作ったときの値だけを使う */
+  readonly kit: LanguageKit;
 }
 
-export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed, cpuPace: initialCpuPace, onFinished, growth, storageFailed, weakKeys }: TypingBoardProps) {
+export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed, cpuPace: initialCpuPace, onFinished, growth, storageFailed, weakKeys, kit }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // この盤面で競走する CPU の動き方。盤面を作ったときの値のまま、最後まで使う。
@@ -218,19 +219,26 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   // 新しい速さは、次に作る盤面（もう一度・次の試合）から使う
   const [cpuPace] = useState<CpuPace>(initialCpuPace);
   // 最初の1回だけ作る。再描画のたびに作り直さない
-  const [session] = useState<Session>(() => createSession(topics, m));
+  const [session] = useState<Session>(() => createSession(topics, kit, m));
   const [view, setView] = useState<BoardView | null>(session.ok ? session.view : null);
   // いま何語目を打っているか（0 始まり）。画面には state を、キーの処理の中では ref を使う
   const [wordIndex, setWordIndex] = useState(0);
   const wordIndexRef = useRef(0);
   // 語ごとの弱点のかなの位置。盤面を作ったときに1回だけ決める（打っている途中や、保存の後に印が変わらないように）
   const [weakByWord] = useState<readonly ReadonlySet<number>[]>(() =>
-    topics.map((topic) => (session.ok ? weakKanaIndexes(topic.reading, weakKeys) : new Set<number>())),
+    topics.map((topic) => (session.ok ? kit.weakIndexes(topic.reading, weakKeys) : new Set<number>())),
   );
   const weakIndexes = weakByWord[wordIndex] ?? new Set<number>();
   // この試合に弱点の印が1つでも出るか（結果に弱点ヒットを出すかどうか）
   const hasWeakPoints = weakByWord.some((indexes) => indexes.size > 0);
-  const [shownWeakKeys] = useState<readonly string[]>(weakKeys);
+  // 盤面の説明に出す苦手キー。この試合で印が1つも付かないキー（日本語の試合の空白など）は出さない
+  const [shownWeakKeys] = useState<readonly string[]>(() =>
+    weakKeysInMatch(
+      kit,
+      topics.map((topic) => topic.reading),
+      weakKeys,
+    ),
+  );
   // 打鍵ログ。1打ごとに描き直す必要はないので、state ではなく ref（描き直しのきっかけにならない入れ物）に溜める
   const logsRef = useRef<KeystrokeLog[]>([]);
   // 最初に判定に回したキーを押した時刻（反応時間を測る）。ミスのキーでも、ここに入れる
@@ -537,6 +545,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                 stats: computeStats(logsRef.current, elapsedMs, reactionMs),
                 // 結果の「間違えやすいキー」も、記録と同じく、その人の打ち方のキーで数える
                 topMissKeys: topMissedKeys(attributeMissesToNextCorrectKey(logsRef.current)),
+                shiftMisses: countShiftMisses(attributeMissesToNextCorrectKey(logsRef.current)),
                 race,
                 weak: weakByWord.some((indexes) => indexes.size > 0)
                   ? { hits: weakHitCountRef.current, stunMs: totalStunMs(stunsRef.current), keys: shownWeakKeys }
@@ -681,7 +690,8 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
             かなの列。かなごとに縦3段（README）。上の段に CPU の ▼ とミスの ✕、まん中にかな、下の段に弱点の ◆。
             段を分けて、✕・▼・枠・下線・◆ が重ならないようにする。かなの文字は光らせない
           */}
-          <p className={styles.reading}>
+          {/* 英語は1文字が細いので、マスを詰める（readingEn）。かなの幅のままだと「g o l d」のように離れ、語の切れ目が分かりにくい */}
+          <p className={kit.language === "en" ? `${styles.reading} ${styles.readingEn}` : styles.reading}>
             {cells.map((cell, index) => {
               const shaking = justMissed && cell.state === "current";
               return (
@@ -712,7 +722,10 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                     </span>
                     <span className={styles.missSlot}>{cell.missed ? "✕" : ""}</span>
                   </span>
-                  <span className={cellClassName(cell, shaking)}>{cell.char}</span>
+                  {/* 英語の空白は、見えるように ␣ の印にする（色の薄い印。打つキーは空白のまま） */}
+                  <span className={cellClassName(cell, shaking)}>
+                    {cell.char === " " ? <span className={styles.spaceMark}>␣</span> : cell.char}
+                  </span>
                   {/* 下の段。弱点の印 ◆（色ではなく形で伝える。読み上げでは、下の説明の文で伝える） */}
                   {/* 使い切った後は ◇（中が空）にして薄くする。色だけでなく形でも変わる */}
                   <span className={weakSpent ? `${styles.laneBottom} ${styles.weakSpent}` : styles.laneBottom} aria-hidden="true">
@@ -747,6 +760,10 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
               <span className={styles.dockLabel}>{m.labelNextKey}</span>
               {/* 読み上げでは「次のキー: k」と伝わるよう、見えない文字で項目名を添える */}
               <span className={styles.visuallyHidden}>{m.nextKeyLabel}</span>
+              {/* キーの絵は刻印と同じく大文字で見せるので、英語の大文字は「SHIFT +」を添えて小文字と見分ける */}
+              {view.nextKey !== null && /^[A-Z]$/.test(view.nextKey) ? (
+                <span className={styles.shiftHint}>{m.shiftHint}</span>
+              ) : null}
               <kbd className={styles.nextKeyCap}>
                 {view.nextKey === null ? m.nextKeyNone : describeKey(view.nextKey, m)}
               </kbd>

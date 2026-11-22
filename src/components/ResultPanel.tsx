@@ -24,6 +24,8 @@ export interface ResultData {
   readonly stats: SessionStats;
   /** 間違えやすい「押すべきキー」の上位（多い順） */
   readonly topMissKeys: readonly MissKeyCount[];
+  /** Shift の押し間違いの回数（英語の大文字。間違えやすいキーには数えない。missKeys.ts） */
+  readonly shiftMisses: number;
   /** CPU との勝ち負け */
   readonly race: RaceResult;
   /**
@@ -181,9 +183,9 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
           )}
           <div className={styles.extra}>
             <h3 className={styles.extraHeading}>{m.resultMissKeysHeading}</h3>
-            {result.topMissKeys.length === 0 ? (
+            {result.topMissKeys.length === 0 && result.shiftMisses === 0 ? (
               <p className={styles.noMiss}>{m.noMissKeys}</p>
-            ) : (
+            ) : result.topMissKeys.length === 0 ? null : (
               // 順位に意味があるので、ol（番号つきリスト）にする
               <ol className={styles.keys}>
                 {result.topMissKeys.map((item) => (
@@ -198,6 +200,17 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
                 ))}
               </ol>
             )}
+            {/* Shift の押し間違いは、キーが苦手なのではないので、間違えやすいキーとは別の行に出す */}
+            {result.shiftMisses > 0 ? (
+              <p className={styles.keyItem}>
+                <kbd>{m.shiftKeyName}</kbd>
+                <span>{m.shiftMissLabel}</span>
+                <span className={styles.missMark} aria-hidden="true">
+                  ✕
+                </span>
+                <span>{m.times(String(result.shiftMisses))}</span>
+              </p>
+            ) : null}
           </div>
         </div>
         <div className={styles.actions}>{actions}</div>

@@ -11,6 +11,8 @@
 // 画面に依存しない純粋な関数にして、単体テストで確かめる。
 
 import type { SessionRecord, SessionRecordV2 } from "@/types/typing";
+// テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
+import { isShiftSlip } from "./missKeys";
 
 /** 何回分の記録から決めるか */
 export const WEAK_RECENT_COUNT = 20;
@@ -44,14 +46,20 @@ export function weakKeysFrom(records: readonly SessionRecord[]): WeakKey[] {
     .slice(-WEAK_RECENT_COUNT);
 
   // 押すべきだった回数（打ち直しも含む）と、ミスした回数を、キーごとに足し合わせる
+  // Shift の押し間違い（英語の大文字。missKeys.ts の isShiftSlip）は、キーの場所は合っているので、ミスに数えない。
+  // ただし打ち直しの分は押すべきだった回数に入っているので、打った回数を出すときは、すべてのミスを引く
   const expected = new Map<string, number>();
   const misses = new Map<string, number>();
+  const allMisses = new Map<string, number>();
   for (const record of recent) {
     for (const [key, count] of Object.entries(record.expectedCounts)) {
       expected.set(key, (expected.get(key) ?? 0) + count);
     }
     for (const miss of record.misses) {
-      misses.set(miss.expected, (misses.get(miss.expected) ?? 0) + 1);
+      allMisses.set(miss.expected, (allMisses.get(miss.expected) ?? 0) + 1);
+      if (!isShiftSlip(miss.expected, miss.pressed)) {
+        misses.set(miss.expected, (misses.get(miss.expected) ?? 0) + 1);
+      }
     }
   }
 
@@ -61,7 +69,7 @@ export function weakKeysFrom(records: readonly SessionRecord[]): WeakKey[] {
     // 打った回数 = 押すべきだった回数 − ミスした回数（打ち直しの分を引く）。
     // ミスのたびに同じキーを押し直すので、押すべきだった回数はミスの数だけ多くなっている。
     // 手で書き換えた記録などで引き算がマイナスになっても、壊れた数にしないよう 0 で止める
-    const attemptCount = Math.max(0, expectedCount - missCount);
+    const attemptCount = Math.max(0, expectedCount - (allMisses.get(key) ?? 0));
     if (attemptCount >= WEAK_MIN_ATTEMPTS && missCount >= WEAK_MIN_MISSES) {
       candidates.push({ key, attempts: attemptCount, misses: missCount, missRate: missCount / attemptCount });
     }

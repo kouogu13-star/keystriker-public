@@ -5,22 +5,28 @@
 // 流れの決まりそのものは src/lib/gameFlow.ts の純粋関数にあり、ここはそれを呼ぶだけ。
 // 打ち切った回の記録も、ここで保存する（保存の窓口 SessionRepository を通す。中身は localStorage）。
 
-import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState, useSyncExternalStore } from "react";
 import { defaultCpuChoice, paceForChoice, sessionCpuFor, type CpuChoice } from "@/lib/cpuChoice";
 import { growingCpuFrom, growthSkipReason, type GrowthChange } from "@/lib/growingCpu";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
+import { kitFor } from "@/lib/languageKit";
+import { getLanguage, getServerLanguage, setLanguage, subscribeLanguage } from "@/lib/languagePreference";
 import { createBrowserSessionRepository } from "@/lib/localSessionRepository";
 import { matchSeed, pickMatchItems } from "@/lib/match";
 import { cpuSpeedName, getMessages } from "@/lib/messages";
 import { classifyStorageError, nextStorageFailed } from "@/lib/storageStatus";
 import { buildSessionRecord, createSessionId, type FinishedPlay } from "@/lib/sessionRecord";
-import { TOPICS } from "@/lib/topics";
+import { TOPICS, topicsFor } from "@/lib/topics";
 import { weakKeysFrom } from "@/lib/weakKeys";
 import type { SessionRecord } from "@/types/typing";
+import { RecordScreen } from "./RecordScreen";
 import { StartScreen } from "./StartScreen";
 import { TypingBoard } from "./TypingBoard";
 
-/** useReducer に渡す形（状態と操作だけを受け取る）に合わせる。お題の数はここで固定して渡す */
+/**
+ * useReducer に渡す形（状態と操作だけを受け取る）に合わせる。お題の数はここで固定して渡す。
+ * 日本語と英語のお題は同じ数（25）なので、日本語の数を渡す（topicsEnglish.test.ts で同じ数か確かめている）
+ */
 function reducer(state: GameState, action: GameAction): GameState {
   return nextGameState(state, action, TOPICS.length);
 }
@@ -42,6 +48,20 @@ export function TypingGame() {
   const [growth, setGrowth] = useState<GrowthChange | null>(null);
   // 何試合目か（0 始まり）。「次の試合」でだけ進む。試合の10語を選ぶ種に使う（下の matchTopics）
   const [matchCount, setMatchCount] = useState(0);
+  // スタート前に RECORD 画面（記録の推移）を開いているか。スタート画面からだけ開ける
+  const [showRecords, setShowRecords] = useState(false);
+  // RECORD 画面から戻ったときは、スタート画面で「記録を見る」にフォーカスを戻す。
+  // 「スタート」に戻すと、キーボードだけで操作する人が続けて Enter を押したときに、試合が始まってしまうため
+  // （Claude Code のレビュー 9ca3b41 の「低」）。試合から戻ったときと、最初に開いたときは「スタート」
+  const [focusRecordsButton, setFocusRecordsButton] = useState(false);
+  const openRecords = useCallback(() => setShowRecords(true), []);
+  const closeRecords = useCallback(() => {
+    setShowRecords(false);
+    setFocusRecordsButton(true);
+  }, []);
+  // 打つ言葉（日本語 / 英語）。スタート画面のヘッダーで選び直せる。前に選んだ言葉は languagePreference.ts が覚えている
+  // （サーバーで画面を作るときは日本語。ブラウザで読み直して、選んだ言葉に変わる）
+  const language = useSyncExternalStore(subscribeLanguage, getLanguage, getServerLanguage);
 
   /**
    * 保存・読み込みの失敗を受け取る。保存できない失敗なら「保存できない」の注意を出す。
@@ -85,6 +105,7 @@ export function TypingGame() {
   // 記録が増えて既定の選択が「成長する CPU」に変わっても、「速さを変える」で戻ったときは直前のままにするため
   // （Phase 1.5 の決まりを変えない。おぐこう確定 2026-10-23）
   const start = useCallback(() => {
+    setFocusRecordsButton(false);
     setPickedChoice(choice);
     setGrowth(null);
     dispatch({ type: "start" });
@@ -107,8 +128,8 @@ export function TypingGame() {
   const [seedBase] = useState(() => Math.floor(Math.random() * 1_000_000_000));
   // 種の決め方は match.ts の matchSeed に切り出して、単体テストで確かめる
   const matchTopics = useMemo(
-    () => pickMatchItems(TOPICS, matchSeed(seedBase, matchCount)),
-    [seedBase, matchCount],
+    () => pickMatchItems(topicsFor(language), matchSeed(seedBase, matchCount)),
+    [seedBase, matchCount, language],
   );
   // 記録に残す「何を打ったか」。試合の10語の id をつないだもの
   const topicId = state.phase === "ready" ? null : matchTopics.map((item) => item.id).join(",");
@@ -121,7 +142,7 @@ export function TypingGame() {
       }
       const record = buildSessionRecord(play, {
         id: createSessionId(),
-        language: "ja",
+        language,
         topicId,
         cpu: sessionCpuFor(choice, cpuPace),
         playedAt: Date.now(),
@@ -138,12 +159,16 @@ export function TypingGame() {
         })
         .catch(handleStorageError);
     },
-    [topicId, choice, cpuPace, records, repository, handleStorageError],
+    [topicId, language, choice, cpuPace, records, repository, handleStorageError],
   );
 
   if (TOPICS.length === 0) {
     // お題が0個のとき（データの作り間違い）。何も打てないことを伝える
     return <p role="alert">{m.noTopics}</p>;
+  }
+
+  if (state.phase === "ready" && showRecords) {
+    return <RecordScreen m={m} records={records} onBack={closeRecords} storageFailed={storageFailed} />;
   }
 
   if (state.phase === "ready") {
@@ -155,6 +180,10 @@ export function TypingGame() {
         onChoiceChange={setPickedChoice}
         growing={growing}
         storageFailed={storageFailed}
+        onOpenRecords={openRecords}
+        focusRecordsButton={focusRecordsButton}
+        language={language}
+        onLanguageChange={setLanguage}
       />
     );
   }
@@ -176,6 +205,8 @@ export function TypingGame() {
       growth={growth}
       storageFailed={storageFailed}
       weakKeys={weakKeys}
+      // 打つ言葉の部品（エンジン・CPU の進み方・弱点の印）
+      kit={kitFor(language)}
     />
   );
 }

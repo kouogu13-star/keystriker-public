@@ -224,6 +224,15 @@
   gap: 0.4rem;
 }
 
+/* 「記録を見る」とスタートを横に並べる */
+.startButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+}
+
 .touchStartNote {
   display: none;
   color: var(--color-text-sub);

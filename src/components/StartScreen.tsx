@@ -4,7 +4,7 @@
 // 開始ボタンには最初からフォーカスを当てる。マウスを使わなくても、Enter か Space で始められるようにするため。
 // さらに、スタート画面にいる間は、カードなどにフォーカスが移っていても Enter で始められる（src/lib/startKey.ts）。
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CpuChoice } from "@/lib/cpuChoice";
 import { CPU_SPEEDS } from "@/lib/cpuSpeed";
 import type { GrowingCpu } from "@/lib/growingCpu";
@@ -12,7 +12,9 @@ import { cpuSpeedName, type Messages } from "@/lib/messages";
 import { shouldStartOnKey } from "@/lib/startKey";
 import frameStyles from "./Frame.module.css";
 import buttonStyles from "./GameButton.module.css";
+import type { Language } from "@/types/typing";
 import { GameHeader } from "./GameHeader";
+import { LanguageToggle } from "./LanguageToggle";
 import { SoundToggle } from "./SoundToggle";
 import styles from "./StartScreen.module.css";
 
@@ -27,6 +29,13 @@ interface StartScreenProps {
   readonly growing: GrowingCpu | null;
   /** ブラウザ内の記録を読み込めなかったか。そのときは成長する CPU が作れないので、理由を伝える */
   readonly storageFailed: boolean;
+  /** 「記録を見る」ボタン（RECORD 画面を開く） */
+  readonly onOpenRecords: () => void;
+  /** 最初のフォーカスを「スタート」ではなく「記録を見る」に当てるか（RECORD 画面から戻ったとき） */
+  readonly focusRecordsButton: boolean;
+  /** 打つ言葉（日本語 / 英語）と、選び直したときに呼ぶ */
+  readonly language: Language;
+  readonly onLanguageChange: (language: Language) => void;
 }
 
 /** 成長する CPU の選択肢の横に出す文。いまの WPM か、あと何回で始まるか */
@@ -100,14 +109,28 @@ function RivalCard({ m, value, selected, onSelect, name, detail, en, note }: Riv
   );
 }
 
-export function StartScreen({ m, onStart, choice, onChoiceChange, growing, storageFailed }: StartScreenProps) {
+export function StartScreen({
+  m,
+  onStart,
+  choice,
+  onChoiceChange,
+  growing,
+  storageFailed,
+  onOpenRecords,
+  focusRecordsButton,
+  language,
+  onLanguageChange,
+}: StartScreenProps) {
   const startButtonRef = useRef<HTMLButtonElement>(null);
+  const recordsButtonRef = useRef<HTMLButtonElement>(null);
+  // 最初のフォーカスをどちらに当てるかは、表示したときの値で決める（後から値が変わっても、フォーカスを動かさない）
+  const [initialFocusRecords] = useState(focusRecordsButton);
 
   // autoFocus 属性ではなく、表示した後に focus() を呼ぶ。
   // autoFocus は、読み上げソフトの利用者が状況をつかむ前に移動してしまうと嫌われやすく、lint でも注意されるため
   useEffect(() => {
-    startButtonRef.current?.focus();
-  }, []);
+    (initialFocusRecords ? recordsButtonRef : startButtonRef).current?.focus();
+  }, [initialFocusRecords]);
 
   // スタート画面にいる間は、どこにフォーカスがあっても Enter で始める（判定は src/lib/startKey.ts）。
   // この画面が消えると外れるので、試合中の Enter には反応しない
@@ -138,6 +161,7 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing, stora
   return (
     <div className={styles.screen}>
       <GameHeader m={m}>
+        <LanguageToggle m={m} language={language} onChange={onLanguageChange} />
         <SoundToggle m={m} />
         <p className={styles.imeBadge}>{m.imeBadge}</p>
       </GameHeader>
@@ -212,6 +236,11 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing, stora
           最初からフォーカスが当たっているので Enter で始められる
         */}
         <div className={styles.startArea}>
+          <div className={styles.startButtons}>
+          {/* 記録を見るボタン。ボタンの上の Enter は、そのボタンを押す（startKey.ts の onButton）ので、試合は始まらない */}
+          <button type="button" ref={recordsButtonRef} className={buttonStyles.button} onClick={onOpenRecords}>
+            {m.recordButton}
+          </button>
           <button
             type="button"
             ref={startButtonRef}
@@ -220,6 +249,7 @@ export function StartScreen({ m, onStart, choice, onChoiceChange, growing, stora
           >
             {m.startButton}
           </button>
+          </div>
           <p className={styles.touchStartNote}>{m.startTouchButtonNote}</p>
         </div>
       </div>
