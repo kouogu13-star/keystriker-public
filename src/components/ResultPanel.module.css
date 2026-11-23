@@ -240,6 +240,15 @@
   letter-spacing: 0;
 }
 
+/* BATTLE RACE のガードの結果（成功・失敗・なし）。日本語の短い文なので、本文の字で太く出す */
+.guardValue {
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 1.15rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+
 .extraHeading {
   color: var(--color-text-sub);
   font-size: 0.95rem;

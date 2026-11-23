@@ -3,11 +3,13 @@
 // 勝ち負けは色ではなく文で伝える。ミスは ✕、弱点は ◆ の記号も添える（色だけに頼らない表示）。
 
 import type { ReactNode } from "react";
+import type { BattleSummary } from "@/lib/battleRace";
 import type { GrowthChange } from "@/lib/growingCpu";
 import { describeKey, type Messages } from "@/lib/messages";
 import type { MissKeyCount } from "@/lib/missKeys";
 import type { RaceResult } from "@/lib/raceResult";
 import {
+  buildBattleRows,
   buildGrowthRow,
   buildGrowthSkipNote,
   buildRaceSummary,
@@ -33,6 +35,8 @@ export interface ResultData {
    * hits は弱点ヒットの回数、stunMs は実際に CPU が止まった時間の合計、keys はこの盤面で弱点にした苦手キー（上位3つ）
    */
   readonly weak: { readonly hits: number; readonly stunMs: number; readonly keys: readonly string[] } | null;
+  /** BATTLE RACE のまとめ（コンボ攻撃の回数・ガードの結果・CPU が止まった合計）。通常レースでは null */
+  readonly battle: BattleSummary | null;
 }
 
 interface ResultPanelProps {
@@ -95,6 +99,7 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
   // この回を成長する CPU に数えなかったときだけ、勝負の欄の下に理由を一文で出す
   const growthSkipNote = buildGrowthSkipNote(growth, storageFailed, m);
   const weakHitsRow = result.weak === null ? null : buildWeakHitsRow(result.weak.hits, result.weak.stunMs, m);
+  const battleRows = result.battle === null ? null : buildBattleRows(result.battle, m);
 
   return (
     <section className={styles.screen} aria-label={m.resultHeading}>
@@ -157,6 +162,24 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
       {/* 下: 左に WEAK HIT・いまの苦手キー・間違えやすいキー、右にボタン3つ */}
       <div className={styles.bottom}>
         <div className={styles.extras}>
+          {/* BATTLE RACE だけ: コンボ攻撃の回数とガードの結果を、WEAK HIT と同じ形で並べる。止まった合計は一文で添える */}
+          {battleRows === null ? null : (
+            <div className={styles.extra}>
+              {battleRows.map((row) =>
+                row.id === "cpuStopped" ? (
+                  <p key={row.id} className={styles.extraHeading}>
+                    {`${row.label} ${row.value}`}
+                  </p>
+                ) : (
+                  <p key={row.id} className={styles.extraLabel}>
+                    {row.label}
+                    {/* ガードの結果（成功・失敗）は日本語の文なので、太い見出しの字ではなく本文の字で出す */}
+                    <span className={row.id === "guard" ? styles.guardValue : styles.weakHitValue}>{row.value}</span>
+                  </p>
+                ),
+              )}
+            </div>
+          )}
           {weakHitsRow === null || result.weak === null ? null : (
             <div className={styles.extra}>
               <p className={styles.extraLabel}>

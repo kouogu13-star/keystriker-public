@@ -1,6 +1,7 @@
 // 成績（SessionStats）を、画面に並べる「項目名と値」の行に直す。
 // 数の整え方（小数1桁、値が無いときの「—」）をここに集めて、単体テストで確かめる。
 
+import type { BattleSummary } from "./battleRace";
 import { GROWING_MAX_REACTION_MS, type GrowthChange } from "./growingCpu";
 import type { Messages } from "./messages";
 import { formatTenths, msToTenths, type RaceResult } from "./raceResult";
@@ -8,7 +9,20 @@ import { formatOneDecimal, type SessionStats } from "./stats";
 
 export interface ResultRow {
   /** 行の識別子（React の key に使う） */
-  readonly id: "time" | "reaction" | "wpm" | "accuracy" | "miss" | "weakHits" | "player" | "cpu" | "gap" | "growth";
+  readonly id:
+    | "time"
+    | "reaction"
+    | "wpm"
+    | "accuracy"
+    | "miss"
+    | "weakHits"
+    | "player"
+    | "cpu"
+    | "gap"
+    | "growth"
+    | "comboAttacks"
+    | "guard"
+    | "cpuStopped";
   readonly label: string;
   readonly value: string;
 }
@@ -46,6 +60,32 @@ export function buildWeakHitsRow(hits: number, stunMs: number, m: Messages): Res
   const count = m.times(String(Math.max(0, Math.trunc(hits))));
   const stun = m.weakHitStun(formatTenths(msToTenths(Math.max(0, stunMs))));
   return { id: "weakHits", label: m.resultWeakHitsLabel, value: `${count}${stun}` };
+}
+
+/**
+ * 結果の BATTLE の欄（BATTLE RACE、2026-11-23）。コンボ攻撃の回数、ガードの結果、CPU が止まった時間の合計。
+ * 止まった時間は ◆ とコンボ攻撃を合わせたもの（重なりは二重に数えない）。時間はタイムと同じ 0.1秒単位
+ */
+export function buildBattleRows(summary: BattleSummary, m: Messages): ResultRow[] {
+  const guard =
+    summary.guard === "blocked"
+      ? m.resultGuardBlocked
+      : summary.guard === "failed"
+        ? m.resultGuardFailed
+        : m.resultGuardNone;
+  return [
+    {
+      id: "comboAttacks",
+      label: m.resultComboAttacksLabel,
+      value: m.times(String(Math.max(0, Math.trunc(summary.attacks)))),
+    },
+    { id: "guard", label: m.resultGuardLabel, value: guard },
+    {
+      id: "cpuStopped",
+      label: m.resultCpuStoppedLabel,
+      value: m.seconds(formatTenths(msToTenths(Math.max(0, summary.stunMs)))),
+    },
+  ];
 }
 
 /** CPU との勝負の欄に出すもの。勝ち負けの文と、タイム・差の行 */

@@ -10,14 +10,27 @@ import {
   cpuFinishMs,
   cpuKanaAt,
   cpuNextChangeMs,
+  isCpuRushingAt,
   isCpuStunnedAt,
+  rushBoundaryInMs,
   stunEndsInMs,
-  stunIntervals,
   totalStunMs,
   type CpuPace,
+  type RushInterval,
   type StunInterval,
 } from "@/lib/cpuRival";
-import { WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS } from "@/lib/cpuSpeed";
+import {
+  appliedWeakStunMs,
+  battleStep,
+  cpuRushFrom,
+  matchStuns,
+  pickGuardWord,
+  startBattle,
+  summarizeBattle,
+  weakPointsSpent,
+  weakStunTotalMs,
+  type BattleState,
+} from "@/lib/battleRace";
 import { raceResult, type RaceResult } from "@/lib/raceResult";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
 import {
@@ -48,12 +61,13 @@ import {
 } from "@/lib/raceFlow";
 import type { FinishedPlay } from "@/lib/sessionRecord";
 import { buildMatchCourse, locateKana, type MatchCourse } from "@/lib/match";
-import { playSound } from "@/lib/sound";
+import { playSound, type SoundName } from "@/lib/sound";
 import { weakHitsOnKey } from "@/lib/weakPoints";
 import { weakKeysInMatch, type LanguageKit } from "@/lib/languageKit";
 import { computeStats } from "@/lib/stats";
 import type { Topic } from "@/lib/topics";
-import type { BoardEngine, KeystrokeLog } from "@/types/typing";
+import type { BoardEngine, GameMode, KeystrokeLog } from "@/types/typing";
+import { BattleBar, type AttackFlash } from "./BattleBar";
 import { GameHeader } from "./GameHeader";
 import { SoundToggle } from "./SoundToggle";
 import { ResultPanel, type ResultData } from "./ResultPanel";
@@ -62,6 +76,9 @@ import styles from "./TypingBoard.module.css";
 
 /** 打ち切ってから、結果の画面の「次の試合」ボタンにフォーカスを当てるまでのミリ秒（勢いの Enter を受け流すため） */
 const RESULT_FOCUS_DELAY_MS = 700;
+
+/** BATTLE RACE で、コンボ攻撃が出たことを知らせる文を出しておくミリ秒 */
+const ATTACK_FLASH_MS = 1500;
 
 interface LastKey {
   readonly key: string;
@@ -207,9 +224,11 @@ interface TypingBoardProps {
   readonly weakKeys: readonly string[];
   /** 打つ言語の部品（エンジン・CPU の進み方・弱点の印。languageKit.ts）。盤面は、作ったときの値だけを使う */
   readonly kit: LanguageKit;
+  /** 試合の種類。"battle" なら BATTLE RACE（コンボ攻撃とガードがある。src/lib/battleRace.ts） */
+  readonly mode: GameMode;
 }
 
-export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed, cpuPace: initialCpuPace, onFinished, growth, storageFailed, weakKeys, kit }: TypingBoardProps) {
+export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed, cpuPace: initialCpuPace, onFinished, growth, storageFailed, weakKeys, kit, mode }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // この盤面で競走する CPU の動き方。盤面を作ったときの値のまま、最後まで使う。
@@ -304,12 +323,29 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   const cpuStrokes = session.ok ? session.course.strokes : null;
   // C2: CPU が止まっている区間（弱点をミスなしで打つたびに増える）。キーの処理の中では ref の方を読む
   const [stuns, setStuns] = useState<readonly StunInterval[]>([]);
+  // ◆ だけで止まった時間の合計（上限をかけた後）。◆ を ◇ に変えるかの判定に使う（キーの処理の中で計算して入れる）
+  const [weakStunMs, setWeakStunMs] = useState(0);
   // ひるみの合計が上限に届いたか。届いたら弱点を打っても CPU は止まらないので、◆ を ◇ に変えて伝える
-  // （効かない ◆ が残っていると、遊ぶ人には何が起きたか分からないため。おぐこう確定 2026-11-07）
-  const weakSpent = totalStunMs(stuns) >= WEAK_POINT_STUN_TOTAL_CAP_MS;
+  // （効かない ◆ が残っていると、遊ぶ人には何が起きたか分からないため。おぐこう確定 2026-11-07）。
+  // BATTLE RACE では、◆ とコンボ攻撃を合わせた上限（1.5秒）に届いたときも ◇ にする（battleRace.ts）
+  const weakSpent = weakPointsSpent(mode, weakStunMs, stuns);
   const stunsRef = useRef<readonly StunInterval[]>([]);
-  // 弱点を打った時刻（0 からのミリ秒）。ここから stunIntervals で区間を作り直す
+  // 弱点を打った時刻（0 からのミリ秒）。ここから matchStuns で区間を作り直す
   const stunStartsRef = useRef<number[]>([]);
+  // BATTLE RACE: コンボ攻撃が出た時刻（0 からのミリ秒）。◆ の時刻と合わせて matchStuns で区間を作り直す
+  const attackStartsRef = useRef<number[]>([]);
+  // BATTLE RACE: CPU が加速している区間（ガードに失敗したときに1つだけ入る）。キーの処理の中では ref の方を読む
+  const [rushes, setRushes] = useState<readonly RushInterval[]>([]);
+  const rushesRef = useRef<readonly RushInterval[]>([]);
+  // BATTLE RACE: コンボとガードの状態。ガードする語は、盤面を作ったときに1回だけ決める（通常レースでは使わない）
+  const [battle, setBattle] = useState<BattleState>(() =>
+    startBattle(mode === "battle" ? pickGuardWord(topics.length, Math.random) : null),
+  );
+  const battleRef = useRef<BattleState>(battle);
+  // BATTLE RACE: コンボ攻撃が出た直後の表示（しばらくしたら消す）
+  const [attackFlash, setAttackFlash] = useState<AttackFlash | null>(null);
+  // いま CPU が加速しているか（「加速！」を出す）
+  const [cpuRushing, setCpuRushing] = useState(false);
   // 弱点をミスなしで打ち終えた回数（結果の「弱点ヒット」）。CPU がもうゴールしていた後の分も数える
   const weakHitCountRef = useRef(0);
   // 弱点ヒットの数を、打っている間も画面（WEAK HIT）に出すための写し。数えるのは上の ref
@@ -329,22 +365,36 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
     let timerId: ReturnType<typeof setTimeout> | undefined;
     const tick = (): void => {
       const elapsedMs = elapsedMsBetween(racingZeroAt, perfNow());
-      setCpuKana(cpuKanaAt(elapsedMs, cpuPace, cpuStrokes, stuns));
+      setCpuKana(cpuKanaAt(elapsedMs, cpuPace, cpuStrokes, stuns, rushes));
       setCpuStunned(isCpuStunnedAt(elapsedMs, stuns));
-      // 次にかなが進む時刻と、止まり終わる時刻（「ひるみ！」を消す）の、早い方まで待つ
-      const waits = [cpuNextChangeMs(elapsedMs, cpuPace, cpuStrokes, stuns), stunEndsInMs(elapsedMs, stuns)].filter(
-        (wait): wait is number => wait !== null,
-      );
+      setCpuRushing(isCpuRushingAt(elapsedMs, rushes, stuns));
+      // 次にかなが進む時刻と、止まり終わる時刻（「ひるみ！」を消す）と、加速が終わる時刻（「加速！」を消す）の、早い方まで待つ
+      const waits = [
+        cpuNextChangeMs(elapsedMs, cpuPace, cpuStrokes, stuns, rushes),
+        stunEndsInMs(elapsedMs, stuns),
+        rushBoundaryInMs(elapsedMs, rushes),
+      ].filter((wait): wait is number => wait !== null);
       if (waits.length > 0) {
         timerId = setTimeout(tick, Math.min(...waits));
       }
     };
-    // 弱点を打って止まる区間が増えたときも、ここからやり直して、すぐに止める
+    // 弱点を打って止まる区間が増えたとき（加速の区間が入ったときも）、ここからやり直して、すぐに反映する
     timerId = setTimeout(tick, 0);
     return () => {
       clearTimeout(timerId);
     };
-  }, [racingZeroAt, cpuStrokes, cpuPace, stuns]);
+  }, [racingZeroAt, cpuStrokes, cpuPace, stuns, rushes]);
+
+  // コンボ攻撃の知らせは、しばらくしたら消す（次の攻撃が出たら、その時点から数え直す）
+  useEffect(() => {
+    if (attackFlash === null) {
+      return;
+    }
+    const timerId = setTimeout(() => setAttackFlash(null), ATTACK_FLASH_MS);
+    return () => {
+      clearTimeout(timerId);
+    };
+  }, [attackFlash]);
 
   // タブを裏に回したとき。カウントダウン中なら止めて、表に戻ったら 3 からやり直す（競走中は止めない）
   useEffect(() => {
@@ -469,13 +519,53 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         // 止まり始める時刻も、キーを押した時刻（event.timeStamp）で決める。勝ち負けと同じ時計
         const hitAtMs = elapsedMsBetween(atKey.zeroAt, fromEventTime(event.timeStamp));
         // CPU がもう試合を打ち切っていたら、止めない（タイムも変わらない）
-        if (cpuKanaAt(hitAtMs, cpuPace, course.strokes, stunsRef.current) < course.totalKana) {
+        if (cpuKanaAt(hitAtMs, cpuPace, course.strokes, stunsRef.current, rushesRef.current) < course.totalKana) {
           stunStartsRef.current.push(hitAtMs);
-          const nextStuns = stunIntervals(stunStartsRef.current, WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS);
+          const nextStuns = matchStuns(mode, stunStartsRef.current, attackStartsRef.current);
           // 上限に届いていたら合計は増えない。そのときはひるみの音を鳴らさない（止まっていないのに鳴ると嘘になる）
           stunned = totalStunMs(nextStuns) > totalStunMs(stunsRef.current);
           stunsRef.current = nextStuns;
           setStuns(nextStuns);
+          setWeakStunMs(weakStunTotalMs(stunStartsRef.current));
+        }
+      }
+
+      // BATTLE RACE: コンボ攻撃とガード（src/lib/battleRace.ts）。自分のキー入力や判定は止めず、CPU の進み方だけを変える
+      let battleSound: SoundName | null = null;
+      if (mode === "battle" && atKey.phase === "racing") {
+        const step = battleStep(battleRef.current, {
+          wordIndex: currentWord,
+          isCorrect: result.isCorrect,
+          wordFinished: result.isFinished,
+        });
+        battleRef.current = step.state;
+        setBattle(step.state);
+        // 起きた時刻も、キーを押した時刻（event.timeStamp）で決める。勝ち負けと同じ時計
+        const atMs = elapsedMsBetween(atKey.zeroAt, fromEventTime(event.timeStamp));
+        // CPU がもう試合を打ち切っていたら、止めも加速もしない（タイムも変わらない）
+        const cpuRunning = cpuKanaAt(atMs, cpuPace, course.strokes, stunsRef.current, rushesRef.current) < course.totalKana;
+        if (step.attack) {
+          let effective = false;
+          if (cpuRunning) {
+            attackStartsRef.current.push(atMs);
+            const nextStuns = matchStuns(mode, stunStartsRef.current, attackStartsRef.current);
+            // 合計の上限に届いていたら、止まる時間は増えない（「効かなかった」と伝える）
+            effective = totalStunMs(nextStuns) > totalStunMs(stunsRef.current);
+            stunsRef.current = nextStuns;
+            setStuns(nextStuns);
+          }
+          setAttackFlash({ id: step.state.attacks, effective });
+          battleSound = effective ? "attack" : step.guardBlocked ? "guard" : null;
+        } else if (step.guardBlocked) {
+          battleSound = "guard";
+        }
+        if (step.guardFailed) {
+          if (cpuRunning) {
+            const nextRushes = [cpuRushFrom(atMs)];
+            rushesRef.current = nextRushes;
+            setRushes(nextRushes);
+          }
+          battleSound = "rush";
         }
       }
 
@@ -488,7 +578,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
           setWordIndex(nextWord);
           // ミスの跡は語ごと。次の語は、まっさらな状態から
           missedKanaRef.current = new Set<number>();
-          playSound(stunned ? "stun" : "word");
+          playSound(battleSound ?? (stunned ? "stun" : "word"));
           // ミスの跡（どのかなでミスしたか）は語ごとに消すが、ミスの回数（MISS）は試合を通して数える
           const nextView = snapshot(nextEngine, { key: event.key, isCorrect: result.isCorrect }, NO_MISSES);
           setView((prev) => ({ ...nextView, missCount: prev?.missCount ?? 0 }));
@@ -496,7 +586,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         }
       }
       if (!result.isFinished) {
-        playSound(stunned ? "stun" : result.isCorrect ? "key" : "miss");
+        playSound(battleSound ?? (stunned ? "stun" : result.isCorrect ? "key" : "miss"));
       }
 
       // 打ち切ったら、タイムを決める。打ち切ったキーを押した時刻は event.timeStamp（performance.now と同じ時計）。
@@ -509,16 +599,18 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         updateRace(finishedRace);
         elapsedMs = raceElapsedMs(finishedRace) ?? 0;
         // CPU のカーソルを、自分がゴールした瞬間の位置にそろえる（タイマーが少し遅れていても、ずれを残さない）
-        setCpuKana(cpuKanaAt(elapsedMs, cpuPace, course.strokes, stunsRef.current));
+        setCpuKana(cpuKanaAt(elapsedMs, cpuPace, course.strokes, stunsRef.current, rushesRef.current));
         setCpuStunned(false);
+        setCpuRushing(false);
         // 勝ち負けも、同じ時計（0 の時刻と event.timeStamp）から決める。
         // 打てるのは競走中だけなので、ここでは必ず finished になっている
         if (finishedRace.phase === "finished") {
           race = raceResult(
             finishedRace.zeroAt,
             finishedRace.finishAt,
-            // CPU のタイムには、ゴール前に実際に止まっていた時間を足す（重なりは二重に数えない）
-            cpuFinishMs(cpuPace, course.strokes.length, stunsRef.current),
+            // CPU のタイムには、ゴール前に実際に止まっていた時間を足す（重なりは二重に数えない）。
+            // BATTLE RACE で加速していた分は、タイムが縮む
+            cpuFinishMs(cpuPace, course.strokes.length, stunsRef.current, rushesRef.current),
           );
           playSound(race.outcome === "win" ? "win" : "lose");
           // 記録の保存は親に任せる。最初のキーの時刻は、打ち切ったキーより前に必ず入っている
@@ -547,9 +639,15 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                 topMissKeys: topMissedKeys(attributeMissesToNextCorrectKey(logsRef.current)),
                 shiftMisses: countShiftMisses(attributeMissesToNextCorrectKey(logsRef.current)),
                 race,
+                // ◆ で実際に止まった時間。BATTLE RACE ではコンボ攻撃の分を除く（その分は battle の欄に出す）
                 weak: weakByWord.some((indexes) => indexes.size > 0)
-                  ? { hits: weakHitCountRef.current, stunMs: totalStunMs(stunsRef.current), keys: shownWeakKeys }
+                  ? {
+                      hits: weakHitCountRef.current,
+                      stunMs: appliedWeakStunMs(stunStartsRef.current, stunsRef.current),
+                      keys: shownWeakKeys,
+                    }
                   : null,
+                battle: mode === "battle" ? summarizeBattle(battleRef.current, stunsRef.current) : null,
               }
             : null,
       };
@@ -569,7 +667,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [session, updateRace, cpuPace, onFinished, weakByWord, shownWeakKeys]);
+  }, [session, updateRace, cpuPace, onFinished, weakByWord, shownWeakKeys, mode]);
 
   if (!session.ok || view === null) {
     return (
@@ -600,15 +698,22 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
     ? m.cpuFinished
     : cpuStunned
       ? m.cpuStunnedStatus
-      : cpuOnThisWord
-        ? ""
-        : m.cpuWordStatus(`${cpuAt.word + 1} / ${topics.length}`);
-  // レースの進み具合の2行。done は打ち終えた語の数、current はいま打っている語（打ち切ったら -1）
+      : cpuRushing
+        ? m.cpuRushStatus
+        : cpuOnThisWord
+          ? ""
+          : m.cpuWordStatus(`${cpuAt.word + 1} / ${topics.length}`);
+  // CPU のカーソルの札。止まっている間は「ひるみ！」、加速している間は「加速！」（色ではなく文字で伝える）
+  const cpuTag = cpuStunned ? m.cpuStunnedLabel : cpuRushing ? m.cpuRushLabel : m.cpuLabel;
+  const cpuTagClass = cpuStunned ? styles.cpuStunnedTag : cpuRushing ? styles.cpuRushTag : styles.cpuName;
+  // レースの進み具合の2行。done は打ち終えた語の数、current はいま打っている語（打ち切ったら -1）。
+  // BATTLE RACE では、CPU の行の名前も「ひるみ！」「加速！」に変える。CPU が別の語にいて ▼ が見えないときも、
+  // 攻撃や加速が効いていることが分かるようにするため（通常レースの見た目は変えない）
   const trackRows = [
     { id: "you", label: m.racePlayerLabel, done: wordIndex, current: wordIndex },
     {
       id: "cpu",
-      label: m.cpuLabel,
+      label: mode === "battle" ? cpuTag : m.cpuLabel,
       done: cpuAt.finished ? topics.length : cpuAt.word,
       current: cpuAt.finished ? -1 : cpuAt.word,
     },
@@ -621,6 +726,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
       <GameHeader m={m}>
         <SoundToggle m={m} />
         <span className={styles.round}>{counter}</span>
+        {mode === "battle" ? <span className={styles.battleTag}>{m.battleTag}</span> : null}
         <span className={styles.categoryTag}>{categoryName(topic.category, m)}</span>
         <span className={styles.rival}>
           <span className={styles.vs}>{m.labelVs}</span>
@@ -684,6 +790,17 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
               </div>
             ))}
           </div>
+          {/* BATTLE RACE だけ: コンボ（あと何語で攻撃か）とガード（加速攻撃の予告と結果）の1段 */}
+          {mode === "battle" ? (
+            <BattleBar
+              m={m}
+              state={battle}
+              wordIndex={wordIndex}
+              attackFlash={attackFlash}
+              cpuRushing={cpuRushing}
+              cpuFinished={cpuAt.finished}
+            />
+          ) : null}
           <p className={styles.targetTag}>{m.labelTarget}</p>
           <p className={styles.text}>{topic.text}</p>
           {/*
@@ -712,10 +829,8 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                           key={`cpu-${cpuKana}`}
                           className={cpuStunned ? `${styles.cpuMarker} ${styles.cpuStunned}` : styles.cpuMarker}
                         >
-                          {/* 止まっている間は「CPU」の代わりに「ひるみ！」の札を出す（色ではなく文字で伝える） */}
-                          <span className={cpuStunned ? styles.cpuStunnedTag : styles.cpuName}>
-                            {cpuStunned ? m.cpuStunnedLabel : m.cpuLabel}
-                          </span>
+                          {/* 止まっている間は「CPU」の代わりに「ひるみ！」、加速している間は「加速！」の札を出す */}
+                          <span className={cpuTagClass}>{cpuTag}</span>
                           <span className={styles.cpuArrow}>▼</span>
                         </span>
                       ) : null}

@@ -12,7 +12,7 @@ import { cpuSpeedName, type Messages } from "@/lib/messages";
 import { shouldStartOnKey } from "@/lib/startKey";
 import frameStyles from "./Frame.module.css";
 import buttonStyles from "./GameButton.module.css";
-import type { Language } from "@/types/typing";
+import type { GameMode, Language } from "@/types/typing";
 import { GameHeader } from "./GameHeader";
 import { LanguageToggle } from "./LanguageToggle";
 import { SoundToggle } from "./SoundToggle";
@@ -36,6 +36,48 @@ interface StartScreenProps {
   /** 打つ言葉（日本語 / 英語）と、選び直したときに呼ぶ */
   readonly language: Language;
   readonly onLanguageChange: (language: Language) => void;
+  /** 試合の種類（通常レース / BATTLE RACE）と、選び直したときに呼ぶ */
+  readonly mode: GameMode;
+  readonly onModeChange: (mode: GameMode) => void;
+}
+
+interface ModeCardProps {
+  readonly m: Messages;
+  readonly value: GameMode;
+  readonly selected: boolean;
+  readonly onSelect: () => void;
+  readonly en: string;
+  readonly name: string;
+  readonly note: string;
+}
+
+/**
+ * 試合の種類を選ぶカード1枚（2026-11-23）。CPU のカードと同じく、中身は本物のラジオボタン（矢印キーで選び直せる）。
+ * 縦に場所を取らないよう、英字の札・名前・一言を横に並べた低いカードにする
+ */
+function ModeCard({ m, value, selected, onSelect, en, name, note }: ModeCardProps) {
+  const className = [
+    frameStyles.frame,
+    styles.card,
+    styles.modeCard,
+    value === "battle" ? styles.modeCardBattle : undefined,
+    selected ? styles.cardSelected : undefined,
+  ]
+    .filter((part): part is string => part !== undefined)
+    .join(" ");
+  return (
+    <label className={className}>
+      <input type="radio" className={styles.radio} name="game-mode" value={value} checked={selected} onChange={onSelect} />
+      <span className={styles.cardEn} aria-hidden="true">
+        {en}
+      </span>
+      <span className={styles.modeText}>
+        <span className={styles.cardName}>{name}</span>
+        <span className={styles.cardNote}>{note}</span>
+      </span>
+      {selected ? <span className={styles.selectedTag}>{m.selectedTag}</span> : null}
+    </label>
+  );
 }
 
 /** 成長する CPU の選択肢の横に出す文。いまの WPM か、あと何回で始まるか */
@@ -120,6 +162,8 @@ export function StartScreen({
   focusRecordsButton,
   language,
   onLanguageChange,
+  mode,
+  onModeChange,
 }: StartScreenProps) {
   const startButtonRef = useRef<HTMLButtonElement>(null);
   const recordsButtonRef = useRef<HTMLButtonElement>(null);
@@ -186,6 +230,34 @@ export function StartScreen({
       <p className={styles.touchNotice} role="note">
         {m.startTouchNotice}
       </p>
+
+      {/* 試合の種類（通常レース / BATTLE RACE）。CPU の速さとは別のまとまりにする */}
+      <fieldset className={styles.rivals}>
+        <legend className={styles.rivalLegend}>
+          <span className={styles.eyebrow}>{m.modeSelectLabel}</span>
+          <span className={styles.rivalTitle}>{m.modeLegend}</span>
+        </legend>
+        <div className={styles.modeCards}>
+          <ModeCard
+            m={m}
+            value="race"
+            selected={mode === "race"}
+            onSelect={() => onModeChange("race")}
+            en={m.modeRaceEn}
+            name={m.modeRaceName}
+            note={m.modeRaceNote}
+          />
+          <ModeCard
+            m={m}
+            value="battle"
+            selected={mode === "battle"}
+            onSelect={() => onModeChange("battle")}
+            en={m.modeBattleEn}
+            name={m.modeBattleName}
+            note={m.modeBattleNote}
+          />
+        </div>
+      </fieldset>
 
       {/* fieldset と legend で「CPU の速さをえらぶ」のまとまりだと、読み上げにも伝わる */}
       <fieldset className={styles.rivals}>

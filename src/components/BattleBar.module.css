@@ -1,0 +1,198 @@
+/*
+ * BATTLE RACE の1段（コンボとガード）。色・フォントは globals.css の変数だけを使う。
+ * 色だけに頼らない: コンボは ● / ○ の形、ガードは文と枠の形（点線 = 予告、太い実線 = いまガード中）で伝える。
+ * 赤と緑は使わない（盤面と同じ決まり）。文が変わっても高さは同じにして、下のお題が上下に動かないようにする
+ */
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: min(62rem, 100%);
+}
+
+.combo,
+.guard {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.9rem;
+  border: 2px solid var(--color-panel-border);
+  background: var(--color-panel-bg);
+  text-align: left;
+}
+
+.combo {
+  flex: 1 1 22rem;
+}
+
+.guard {
+  flex: 1.3 1 26rem;
+}
+
+/* 項目名（COMBO / GUARD）。英字の札 */
+.label {
+  flex: none;
+  color: var(--color-text-muted);
+  font-family: var(--font-label);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+}
+
+.pips {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.pipOn {
+  color: var(--color-accent);
+}
+
+.pipOff {
+  color: var(--color-text-muted);
+}
+
+.comboText,
+.guardText {
+  color: var(--color-text-sub);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+/* コンボ攻撃が出た直後: 黄色の枠と文字、少し弾む（動きを減らす設定では止める） */
+.comboFlash {
+  border-color: var(--color-weak);
+}
+
+.comboFlash .comboText {
+  color: var(--color-weak);
+  animation: battle-pop 0.35s ease-out;
+}
+
+/* 弾むときは左端を起点にして、左の ● ○ に重ならないようにする */
+.comboText,
+.guardText {
+  transform-origin: left center;
+}
+
+/* ガードの段階ごとの枠 */
+.guard_upcoming {
+  border-style: solid;
+}
+
+/* 予告: 橙の点線の枠。点線は「まだ来ていない」の形 */
+.guard_warning {
+  border-color: var(--color-miss);
+  border-style: dashed;
+}
+
+.guard_warning .guardText {
+  color: var(--color-text);
+  animation: battle-blink 0.9s ease-in-out infinite;
+}
+
+/* いまガードの語: 白い太い実線の枠 + うすい水色の地（いま打つかなの枠と同じ考え方） */
+.guard_active {
+  border-width: 3px;
+  border-color: var(--color-text);
+  background: var(--color-accent-wash);
+}
+
+.guard_active .guardText {
+  color: var(--color-text);
+}
+
+/* ガード成功: 水色の枠と文字 */
+.guard_blocked {
+  border-color: var(--color-accent);
+}
+
+.guard_blocked .guardText {
+  color: var(--color-accent);
+  animation: battle-pop 0.35s ease-out;
+}
+
+/* ガード失敗: CPU の紫の枠と文字（CPU が得をした、の色） */
+.guard_failed {
+  border-color: var(--color-cpu);
+}
+
+.guard_failed .guardText {
+  color: var(--color-cpu-light);
+}
+
+/* CPU がゴールした後は、目立たせない */
+.guardQuiet {
+  border-color: var(--color-panel-border);
+  border-style: solid;
+  background: var(--color-panel-bg);
+}
+
+.guardQuiet .guardText {
+  color: var(--color-text-muted);
+  animation: none;
+}
+
+@keyframes battle-pop {
+  from {
+    transform: scale(1.12);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@keyframes battle-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comboFlash .comboText,
+  .guard_warning .guardText,
+  .guard_blocked .guardText {
+    animation: none;
+  }
+}
+
+/* 背の低い画面（ノートPC）では、盤面のほかの段と同じく縦を詰める */
+@media (max-height: 799px) {
+  .combo,
+  .guard {
+    min-height: 2.1rem;
+    padding: 0.2rem 0.8rem;
+  }
+
+  .comboText,
+  .guardText {
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-height: 680px) {
+  .combo,
+  .guard {
+    min-height: 1.8rem;
+    padding: 0.1rem 0.7rem;
+  }
+
+  .pips {
+    font-size: 15px;
+  }
+
+  .comboText,
+  .guardText {
+    font-size: 0.8rem;
+  }
+}

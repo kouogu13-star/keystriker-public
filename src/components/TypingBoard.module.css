@@ -307,6 +307,26 @@
   white-space: nowrap;
 }
 
+/* BATTLE RACE で CPU が加速している間の「加速！」の札。紫の枠だけ（ひるみの塗りの札と形で見分ける） */
+.cpuRushTag {
+  padding: 0 4px;
+  border: 2px solid var(--color-cpu);
+  color: var(--color-cpu-light);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* ヘッダーの BATTLE の札（BATTLE RACE のときだけ）。黄色の枠 */
+.battleTag {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--color-weak);
+  color: var(--color-weak);
+  font-family: var(--font-label);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
 /* ▼ は飾りなので、光らせてよい */
 .cpuArrow {
   font-size: 18px;
@@ -544,7 +564,8 @@
   }
 
   .cpuName,
-  .cpuStunnedTag {
+  .cpuStunnedTag,
+  .cpuRushTag {
     font-size: 12px;
   }
 
@@ -616,7 +637,8 @@
   }
 
   .cpuName,
-  .cpuStunnedTag {
+  .cpuStunnedTag,
+  .cpuRushTag {
     font-size: 11px;
   }
 

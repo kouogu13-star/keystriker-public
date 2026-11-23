@@ -179,6 +179,44 @@
   font-weight: 900;
 }
 
+/*
+ * 試合の種類のカード（2026-11-23）。2枚を横に並べる。縦に場所を取らないよう、札・名前・一言を横に並べた低いカードにする。
+ * 選んでいる印（白い枠＋紫の内枠＋「選択中」の札）は CPU のカードと同じ
+ */
+.modeCards {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.modeCard {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 1.2rem;
+  min-height: 76px;
+  padding: 0.7rem 1.4rem;
+}
+
+/* 札の幅をそろえて、2枚の名前の位置を合わせる */
+.modeCard .cardEn {
+  flex: none;
+  width: 4.6rem;
+}
+
+.modeText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding-right: 4.5rem; /* 右上の「選択中」の札と重ならないように */
+}
+
+/* BATTLE RACE のカードは、英字の札を黄色にして見分けやすくする（名前の文字でも見分けられる） */
+.modeCardBattle .cardEn {
+  color: var(--color-weak);
+}
+
 .notice {
   padding: 0 60px;
   color: var(--color-text-sub);
@@ -291,6 +329,11 @@
     min-height: 128px;
     padding: 0.8rem 1.4rem;
   }
+
+  .modeCard {
+    min-height: 60px;
+    padding: 0.5rem 1.4rem;
+  }
 }
 
 @media (max-width: 1000px) {
@@ -313,7 +356,8 @@
     margin-right: 16px;
   }
 
-  .cards {
+  .cards,
+  .modeCards {
     grid-template-columns: minmax(0, 1fr);
   }
 }
