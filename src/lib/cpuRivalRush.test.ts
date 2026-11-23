@@ -47,11 +47,56 @@ describe("cpuKanaAt（加速の区間）", () => {
     expect(cpuKanaAt(2100, PACE, COURSE, stuns, [RUSH])).toBe(cpuKanaAt(2499, PACE, COURSE, stuns, [RUSH]));
   });
 
-  it("加速が無いとき（空の配列）は、止まる区間だけの計算とまったく同じ", () => {
-    const stuns = stunIntervals([500, 1500, 1550, 3000], 200, 1000);
-    for (let elapsed = 0; elapsed <= 6000; elapsed += 37) {
-      expect(cpuKanaAt(elapsed, PACE, COURSE, stuns, [])).toBe(cpuKanaAt(elapsed, PACE, COURSE, stuns));
-      expect(cpuNextChangeMs(elapsed, PACE, COURSE, stuns, [])).toBe(cpuNextChangeMs(elapsed, PACE, COURSE, stuns));
+  it("加速が無いときは、作り替える前の式（止まっていた時間を引くだけ）と同じ結果になる", () => {
+    // 作り替える前（ca42d33）の cpuRival.ts の式を、ここに手で書き写して比べる。
+    // 新しい関数どうしを比べるだけだと、どちらも同じ新しいコードを通るので、失敗しようがないため（Claude Code のレビュー）
+    const oldActiveMs = (elapsed: number, stuns: readonly StunInterval[]): number => {
+      let stopped = 0;
+      for (const stun of stuns) {
+        if (stun.startMs >= elapsed) {
+          break;
+        }
+        stopped += Math.min(stun.endMs, elapsed) - stun.startMs;
+      }
+      return elapsed - stopped;
+    };
+    const oldRealMs = (activeMs: number, stuns: readonly StunInterval[]): number => {
+      let real = 0;
+      let active = 0;
+      for (const stun of stuns) {
+        if (activeMs - active <= stun.startMs - real) {
+          return real + (activeMs - active);
+        }
+        active += stun.startMs - real;
+        real = stun.endMs;
+      }
+      return real + (activeMs - active);
+    };
+    const oldKanaAt = (elapsed: number, stuns: readonly StunInterval[]): number => {
+      const active = oldActiveMs(elapsed, stuns);
+      if (!(active >= PACE.reactionMs)) {
+        return 0;
+      }
+      const typed = 1 + Math.floor(((active - PACE.reactionMs) * PACE.wpm * 5) / 60_000);
+      const index = Math.min(typed, COURSE.length) - 1;
+      return index < 0 ? 0 : (COURSE[index] ?? 0);
+    };
+    const oldNextChangeMs = (elapsed: number, stuns: readonly StunInterval[]): number | null => {
+      const current = oldKanaAt(elapsed, stuns);
+      const nextIndex = COURSE.findIndex((kana) => kana > current);
+      if (nextIndex < 0) {
+        return null;
+      }
+      const keyAt = PACE.reactionMs + (nextIndex * 60_000) / (PACE.wpm * 5);
+      return Math.max(0, Math.ceil(oldRealMs(keyAt, stuns) - Math.max(0, elapsed)));
+    };
+    const stunSets = [[], stunIntervals([500, 1500, 1550, 3000], 200, 1000), stunIntervals([0, 2200, 2300], 500, 900)];
+    for (const stuns of stunSets) {
+      for (let elapsed = 0; elapsed <= 9000; elapsed += 37) {
+        expect(cpuKanaAt(elapsed, PACE, COURSE, stuns)).toBe(oldKanaAt(elapsed, stuns));
+        expect(cpuNextChangeMs(elapsed, PACE, COURSE, stuns)).toBe(oldNextChangeMs(elapsed, stuns));
+      }
+      expect(cpuFinishMs(PACE, 26, stuns)).toBe(oldRealMs(PACE.reactionMs + (25 * 60_000) / (PACE.wpm * 5), stuns));
     }
   });
 

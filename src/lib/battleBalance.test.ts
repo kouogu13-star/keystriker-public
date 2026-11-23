@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   BATTLE_STUN_TOTAL_CAP_MS,
   battleStep,
+  COMBO_ATTACK_STUN_MS,
   CPU_RUSH_MS,
   CPU_RUSH_RATE,
   cpuRushFrom,
@@ -11,6 +12,7 @@ import {
   startBattle,
 } from "./battleRace";
 import { cpuFinishMs, type CpuPace, type RushInterval } from "./cpuRival";
+import { WEAK_POINT_STUN_TOTAL_CAP_MS } from "./cpuSpeed";
 import { kitFor } from "./languageKit";
 import { pickMatchItems, seededRandom } from "./match";
 import { topicsFor } from "./topics";
@@ -20,6 +22,7 @@ import type { Language } from "../types/typing";
 // 人の打ち方は単純な形にする: 1キーの時間は WPM で決まった一定の値、キーごとに missRate の割合でミスし、
 // ミスすると1キー分の時間を失う（間違えたキー + 打ち直し）。打ち始めは 0.5秒。CPU は通常の動き方（反応 0.4秒）。
 // 同じお題・同じ人の打ち方で、通常レースと BATTLE RACE の CPU のタイムを比べる。
+// ◆（苦手キー）のひるみは、weakStartsMs で決まった時刻に打ったことにする（通常レースにも BATTLE RACE にも同じだけ入れる）
 
 interface Player {
   readonly wpm: number;
@@ -31,12 +34,17 @@ interface MatchOutcome {
   readonly raceCpuMs: number;
   readonly battleCpuMs: number;
   readonly attacks: number;
-  readonly guardFailed: boolean;
 }
 
 const PLAYER_REACTION_MS = 500;
 
-function simulateMatch(language: Language, seed: number, player: Player, cpu: CpuPace): MatchOutcome {
+function simulateMatch(
+  language: Language,
+  seed: number,
+  player: Player,
+  cpu: CpuPace,
+  weakStartsMs: readonly number[],
+): MatchOutcome {
   const random = seededRandom(seed);
   const kit = kitFor(language);
   const words = pickMatchItems(topicsFor(language), seed).map((topic) => kit.strokeProgress(topic.reading).length);
@@ -45,6 +53,8 @@ function simulateMatch(language: Language, seed: number, player: Player, cpu: Cp
   let state = startBattle(pickGuardWord(words.length, random));
   const attackStarts: number[] = [];
   let rushes: RushInterval[] = [];
+  const cpuStillRunning = (at: number): boolean =>
+    at < cpuFinishMs(cpu, totalKeys, matchStuns("battle", weakStartsMs, attackStarts), rushes);
   let now = PLAYER_REACTION_MS - keyMs;
   words.forEach((keys, wordIndex) => {
     for (let key = 0; key < keys; key += 1) {
@@ -52,44 +62,51 @@ function simulateMatch(language: Language, seed: number, player: Player, cpu: Cp
         now += keyMs;
         const step = battleStep(state, { wordIndex, isCorrect: false, wordFinished: false });
         state = step.state;
-        const running = now < cpuFinishMs(cpu, totalKeys, matchStuns("battle", [], attackStarts), rushes);
-        if (step.guardFailed && running) {
+        if (step.guardFailed && cpuStillRunning(now)) {
           rushes = [cpuRushFrom(now)];
         }
       }
       now += keyMs;
       const step = battleStep(state, { wordIndex, isCorrect: true, wordFinished: key === keys - 1 });
       state = step.state;
-      const running = now < cpuFinishMs(cpu, totalKeys, matchStuns("battle", [], attackStarts), rushes);
-      if (step.attack && running) {
+      if (step.attack && cpuStillRunning(now)) {
         attackStarts.push(now);
       }
     }
   });
   return {
     playerMs: now,
-    raceCpuMs: cpuFinishMs(cpu, totalKeys),
-    battleCpuMs: cpuFinishMs(cpu, totalKeys, matchStuns("battle", [], attackStarts), rushes),
+    raceCpuMs: cpuFinishMs(cpu, totalKeys, matchStuns("race", weakStartsMs, [])),
+    battleCpuMs: cpuFinishMs(cpu, totalKeys, matchStuns("battle", weakStartsMs, attackStarts), rushes),
     attacks: attackStarts.length,
-    guardFailed: state.guard === "failed",
   };
 }
 
-function simulateMany(language: Language, player: Player, cpuWpm: number, matches: number): MatchOutcome[] {
+function simulateMany(
+  language: Language,
+  player: Player,
+  cpuWpm: number,
+  matches: number,
+  weakStartsMs: readonly number[] = [],
+): MatchOutcome[] {
   const cpu: CpuPace = { wpm: cpuWpm, reactionMs: 400 };
-  return Array.from({ length: matches }, (_, index) => simulateMatch(language, 1000 + index * 7919, player, cpu));
+  return Array.from({ length: matches }, (_, index) =>
+    simulateMatch(language, 1000 + index * 7919, player, cpu, weakStartsMs),
+  );
 }
 
 function winRate(outcomes: readonly MatchOutcome[], pick: (outcome: MatchOutcome) => number): number {
   return outcomes.filter((outcome) => outcome.playerMs < pick(outcome)).length / outcomes.length;
 }
 
-describe("BATTLE RACE の釣り合い（たくさんの試合で）", () => {
-  const languages: readonly Language[] = ["ja", "en"];
+const LANGUAGES: readonly Language[] = ["ja", "en"];
+// 試合の前半で ◆ を6回打った人（0.2秒 × 6 で、◆ だけの上限 1.0秒を使い切る）
+const WEAK_SPENT_EARLY: readonly number[] = [1500, 3000, 4500, 6000, 7500, 9000];
+const MAX_RUSH_GAIN_MS = CPU_RUSH_MS * (CPU_RUSH_RATE - 1);
 
-  it("CPU のタイムの変わり幅は、得しても損しても決めた範囲に収まる（ひるみ最大 1.5秒、加速で最大 0.9秒）", () => {
-    const maxRushGain = CPU_RUSH_MS * (CPU_RUSH_RATE - 1);
-    for (const language of languages) {
+describe("BATTLE RACE の釣り合い（たくさんの試合で）", () => {
+  it("CPU のタイムの変わり幅は、決めた範囲に収まる（ひるみで最大 +1.5秒、加速で最大 −0.9秒）", () => {
+    for (const language of LANGUAGES) {
       for (const player of [
         { wpm: 30, missRate: 0.02 },
         { wpm: 45, missRate: 0.08 },
@@ -98,16 +115,35 @@ describe("BATTLE RACE の釣り合い（たくさんの試合で）", () => {
         for (const outcome of simulateMany(language, player, player.wpm, 150)) {
           const diff = outcome.battleCpuMs - outcome.raceCpuMs;
           expect(diff).toBeLessThanOrEqual(BATTLE_STUN_TOTAL_CAP_MS + 1);
-          expect(diff).toBeGreaterThanOrEqual(-maxRushGain - 1);
+          expect(diff).toBeGreaterThanOrEqual(-MAX_RUSH_GAIN_MS - 1);
         }
       }
     }
   });
 
-  it("ミスの少ない人ほど、BATTLE RACE で勝ちやすくなる（正確さが勝ち負けに効く）", () => {
-    for (const language of languages) {
-      const careful = simulateMany(language, { wpm: 45, missRate: 0.02 }, 47, 300);
-      const sloppy = simulateMany(language, { wpm: 45, missRate: 0.12 }, 40, 300);
+  it("◆ で 1.0秒を使い切った人でも、コンボ攻撃は残りの 0.5秒まで効く（◆ と上限を取り合っても範囲に収まる）", () => {
+    for (const language of LANGUAGES) {
+      const outcomes = simulateMany(language, { wpm: 45, missRate: 0.02 }, 45, 200, WEAK_SPENT_EARLY);
+      for (const outcome of outcomes) {
+        // 通常レースの CPU のタイムには、もう ◆ の 1.0秒が入っている。BATTLE RACE で足せるのは、残りの 0.5秒まで
+        const diff = outcome.battleCpuMs - outcome.raceCpuMs;
+        expect(diff).toBeLessThanOrEqual(BATTLE_STUN_TOTAL_CAP_MS - WEAK_POINT_STUN_TOTAL_CAP_MS + 1);
+        expect(diff).toBeGreaterThanOrEqual(-MAX_RUSH_GAIN_MS - 1);
+      }
+      // コンボ攻撃が出た試合の多くで、実際に CPU が止まる時間が増えている（上限に食われて 0 になってはいない）
+      const withAttack = outcomes.filter((outcome) => outcome.attacks > 0);
+      expect(withAttack.length).toBeGreaterThan(0);
+      const gained = withAttack.filter((outcome) => outcome.battleCpuMs > outcome.raceCpuMs);
+      expect(gained.length / withAttack.length).toBeGreaterThan(0.5);
+      expect(Math.max(...withAttack.map((o) => o.battleCpuMs - o.raceCpuMs))).toBeLessThanOrEqual(COMBO_ATTACK_STUN_MS + 1);
+    }
+  });
+
+  it("同じ速さの CPU を相手にしたとき、ミスの少ない人ほど BATTLE RACE で得をする（正確さが勝ち負けに効く）", () => {
+    for (const language of LANGUAGES) {
+      // 相手の速さをそろえて、ミスの差だけを見る
+      const careful = simulateMany(language, { wpm: 45, missRate: 0.02 }, 45, 300);
+      const sloppy = simulateMany(language, { wpm: 45, missRate: 0.12 }, 45, 300);
       const carefulGain = winRate(careful, (o) => o.battleCpuMs) - winRate(careful, (o) => o.raceCpuMs);
       const sloppyGain = winRate(sloppy, (o) => o.battleCpuMs) - winRate(sloppy, (o) => o.raceCpuMs);
       expect(carefulGain).toBeGreaterThan(sloppyGain);
@@ -116,11 +152,16 @@ describe("BATTLE RACE の釣り合い（たくさんの試合で）", () => {
     }
   });
 
-  it("速さの差が大きい試合は、バトルでひっくり返らない（速さが一番効く）", () => {
-    for (const language of languages) {
-      // 自分 45 WPM・ミス少なめ、CPU 70 WPM: 通常レースでも BATTLE RACE でも勝てない
-      const outcomes = simulateMany(language, { wpm: 45, missRate: 0.02 }, 70, 200);
-      expect(winRate(outcomes, (o) => o.battleCpuMs)).toBe(0);
+  it("勝ち負けが動くのは、ほぼ互角のときだけ（速さが一番効く）", () => {
+    for (const language of LANGUAGES) {
+      const player = { wpm: 45, missRate: 0.02 };
+      // 互角: 通常レースでは勝てない相手でも、BATTLE RACE なら勝てる試合がそれなりにある
+      const even = simulateMany(language, player, 45, 300);
+      expect(winRate(even, (o) => o.raceCpuMs)).toBeLessThan(0.05);
+      expect(winRate(even, (o) => o.battleCpuMs)).toBeGreaterThan(0.2);
+      // 少しだけ速い相手（+5 WPM）: バトルの得だけでは、ほとんどひっくり返らない
+      const faster = simulateMany(language, player, 50, 300);
+      expect(winRate(faster, (o) => o.battleCpuMs)).toBeLessThan(0.1);
     }
   });
 });

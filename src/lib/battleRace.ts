@@ -157,6 +157,51 @@ export function guardPhase(state: BattleState, wordIndex: number): GuardPhase {
   return wordIndex < state.guardWord ? "upcoming" : "none";
 }
 
+/**
+ * ガードの欄に出す文の種類（BattleBar がこれを文言に直す）。
+ * CPU がゴールした後は、加速攻撃はもう来ない。ゴールした後にガードの語でミスしても加速はしないので、
+ * 「加速した」とは出さず cpuFinished にする（Claude Code のレビュー、2026-11-23）
+ */
+export type GuardView = "none" | "upcoming" | "warning" | "active" | "blocked" | "failedRushing" | "failed" | "cpuFinished";
+
+export interface GuardStatus {
+  /** CPU がもうゴールしたか */
+  readonly cpuFinished: boolean;
+  /** ガードに失敗して、実際に CPU が加速したか */
+  readonly rushApplied: boolean;
+  /** いま CPU が加速しているか */
+  readonly cpuRushing: boolean;
+}
+
+export function guardView(phase: GuardPhase, status: GuardStatus): GuardView {
+  if (status.cpuFinished && (phase === "upcoming" || phase === "warning" || phase === "active")) {
+    return "cpuFinished";
+  }
+  if (phase === "failed") {
+    if (!status.rushApplied) {
+      return "cpuFinished";
+    }
+    return status.cpuRushing ? "failedRushing" : "failed";
+  }
+  return phase;
+}
+
+/** コンボ攻撃が効いたかと、その理由。hit = CPU が止まった、capped = ひるみの上限で増えなかった、cpuFinished = CPU がもうゴールしていた */
+export type AttackResult = "hit" | "capped" | "cpuFinished";
+
+/**
+ * コンボ攻撃の結果を決める。
+ * @param cpuRunning 攻撃が出た時刻に、CPU がまだゴールしていないか
+ * @param stunBeforeMs 攻撃を足す前の、止まる時間の合計
+ * @param stunAfterMs 攻撃を足した後の、止まる時間の合計（上限に届いていれば増えない）
+ */
+export function attackResult(cpuRunning: boolean, stunBeforeMs: number, stunAfterMs: number): AttackResult {
+  if (!cpuRunning) {
+    return "cpuFinished";
+  }
+  return stunAfterMs > stunBeforeMs ? "hit" : "capped";
+}
+
 /** ◆（苦手キー）だけで止まった区間。1回 0.2秒、合計 1.0秒まで（通常レースと同じ） */
 function weakStuns(weakStartsMs: readonly number[]): StunInterval[] {
   return stunIntervals(weakStartsMs, WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS);
@@ -241,12 +286,15 @@ export interface BattleSummary {
   readonly guard: GuardResult | "none";
   /** CPU が止まった時間の合計（◆ とコンボ攻撃。ミリ秒） */
   readonly stunMs: number;
+  /** ガードに失敗して、実際に CPU が加速したか（CPU がゴールした後の失敗では false） */
+  readonly rushApplied: boolean;
 }
 
-export function summarizeBattle(state: BattleState, stuns: readonly StunInterval[]): BattleSummary {
+export function summarizeBattle(state: BattleState, stuns: readonly StunInterval[], rushApplied: boolean): BattleSummary {
   return {
     attacks: state.attacks,
     guard: state.guardWord === null ? "none" : state.guard,
     stunMs: totalStunMs(stuns),
+    rushApplied,
   };
 }

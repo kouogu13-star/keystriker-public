@@ -268,6 +268,7 @@ export interface Messages {
   readonly resultGuardLabel: string;
   readonly resultGuardBlocked: string;
   readonly resultGuardFailed: string;
+  readonly resultGuardFailedNoRush: string;
   readonly resultGuardNone: string;
   readonly resultCpuStoppedLabel: string;
 }
@@ -448,6 +449,7 @@ const ja: Messages = {
   resultGuardLabel: "GUARD",
   resultGuardBlocked: "成功",
   resultGuardFailed: "失敗",
+  resultGuardFailedNoRush: "失敗（加速なし）",
   resultGuardNone: "なし",
   resultCpuStoppedLabel: "CPU が止まった合計",
 };

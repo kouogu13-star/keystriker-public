@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { KeystrokeLog, SessionRecord } from "@/types/typing";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
+import { LocalSessionRepository, type KeyValueStorage } from "./localSessionRepository";
 import { buildSessionRecord, parseSessionRecord } from "./sessionRecord";
 
 // 記録の「試合の種類」（2026-11-23〜）。BATTLE RACE の回だけ mode: "battle" を持ち、無い記録は通常レース
@@ -47,6 +48,27 @@ describe("記録の試合の種類（mode）", () => {
   it("読めない mode の値でも、記録は捨てずに通常レースとして読む", () => {
     const parsed = parseSessionRecord({ ...BASE, mode: "unknown" });
     expect(parsed).toEqual(BASE);
+  });
+
+  it("保存場所に書いて読み直しても、BATTLE RACE の記録の mode は消えない（後から別の記録を保存しても）", async () => {
+    // 保存するたびに、全部の記録を読み直して書き直す。そのときに mode が落ちないかを、偽物の保存場所で確かめる
+    const data = new Map<string, string>();
+    const storage: KeyValueStorage = {
+      getItem: (key) => data.get(key) ?? null,
+      setItem: (key, value) => {
+        data.set(key, value);
+      },
+    };
+    const repository = new LocalSessionRepository(() => storage);
+    await repository.save({ ...BASE, id: "battle-1", mode: "battle" });
+    await repository.save({ ...BASE, id: "race-1" });
+    await repository.save({ ...BASE, id: "race-2" });
+    const saved = await repository.findAll();
+    expect(saved.map((record) => [record.id, record.mode ?? "race"])).toEqual([
+      ["battle-1", "battle"],
+      ["race-1", "race"],
+      ["race-2", "race"],
+    ]);
   });
 
   it("作るときは、BATTLE RACE のときだけ mode を入れる（通常レースの記録の形は今までと同じ）", () => {

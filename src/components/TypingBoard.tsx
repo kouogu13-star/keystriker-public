@@ -21,6 +21,7 @@ import {
 } from "@/lib/cpuRival";
 import {
   appliedWeakStunMs,
+  attackResult,
   battleStep,
   cpuRushFrom,
   matchStuns,
@@ -545,18 +546,17 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         // CPU がもう試合を打ち切っていたら、止めも加速もしない（タイムも変わらない）
         const cpuRunning = cpuKanaAt(atMs, cpuPace, course.strokes, stunsRef.current, rushesRef.current) < course.totalKana;
         if (step.attack) {
-          let effective = false;
+          const stunBeforeMs = totalStunMs(stunsRef.current);
           if (cpuRunning) {
             attackStartsRef.current.push(atMs);
             const nextStuns = matchStuns(mode, stunStartsRef.current, attackStartsRef.current);
-            // 合計の上限に届いていたら、止まる時間は増えない（「効かなかった」と伝える）
-            effective = totalStunMs(nextStuns) > totalStunMs(stunsRef.current);
             stunsRef.current = nextStuns;
             setStuns(nextStuns);
           }
-          // 効かなかったときは、理由（上限か、CPU がもうゴールしていたか）を分けて伝える
-          setAttackFlash({ id: step.state.attacks, result: !cpuRunning ? "cpuFinished" : effective ? "hit" : "capped" });
-          battleSound = effective ? "attack" : step.guardBlocked ? "guard" : null;
+          // 効いたかと、効かなかった理由（ひるみの上限か、CPU がもうゴールしていたか）。決まりは battleRace.ts の attackResult
+          const attack = attackResult(cpuRunning, stunBeforeMs, totalStunMs(stunsRef.current));
+          setAttackFlash({ id: step.state.attacks, result: attack });
+          battleSound = attack === "hit" ? "attack" : step.guardBlocked ? "guard" : null;
         } else if (step.guardBlocked) {
           battleSound = "guard";
         }
@@ -647,7 +647,10 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                       keys: shownWeakKeys,
                     }
                   : null,
-                battle: mode === "battle" ? summarizeBattle(battleRef.current, stunsRef.current) : null,
+                battle:
+                  mode === "battle"
+                    ? summarizeBattle(battleRef.current, stunsRef.current, rushesRef.current.length > 0)
+                    : null,
               }
             : null,
       };

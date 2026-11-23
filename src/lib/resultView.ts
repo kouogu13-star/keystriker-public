@@ -67,11 +67,14 @@ export function buildWeakHitsRow(hits: number, stunMs: number, m: Messages): Res
  * 止まった時間は ◆ とコンボ攻撃を合わせたもの（重なりは二重に数えない）。時間はタイムと同じ 0.1秒単位
  */
 export function buildBattleRows(summary: BattleSummary, m: Messages): ResultRow[] {
+  // CPU がゴールした後にガードの語でミスしたときは、失敗でも加速はしていない。盤面の表示（加速攻撃はなし）とそろえる
   const guard =
     summary.guard === "blocked"
       ? m.resultGuardBlocked
       : summary.guard === "failed"
-        ? m.resultGuardFailed
+        ? summary.rushApplied
+          ? m.resultGuardFailed
+          : m.resultGuardFailedNoRush
         : m.resultGuardNone;
   return [
     {

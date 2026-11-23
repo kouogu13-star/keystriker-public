@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
 import {
   appliedWeakStunMs,
+  attackResult,
   BATTLE_STUN_TOTAL_CAP_MS,
   battleStep,
   COMBO_ATTACK_STUN_MS,
@@ -9,6 +10,7 @@ import {
   CPU_RUSH_RATE,
   cpuRushFrom,
   guardPhase,
+  guardView,
   matchStuns,
   pickGuardWord,
   startBattle,
@@ -173,7 +175,9 @@ describe("wordsToNextAttack と guardPhase", () => {
 });
 
 describe("matchStuns（CPU が止まる区間）", () => {
-  it("通常レースは、今までの ◆ の計算とまったく同じ（コンボ攻撃は使わない）", () => {
+  // 通常レースは ◆ の計算（stunIntervals）をそのまま使い、コンボ攻撃を混ぜないことを確かめる。
+  // stunIntervals 自体が前と同じ結果かは、変えていない cpuRival.test.ts と matchSimulation.test.ts が守っている
+  it("通常レースは ◆ の計算をそのまま使う（コンボ攻撃は混ぜない）", () => {
     const weak = [1000, 1100, 3000, 5000, 7000, 9000, 11000];
     expect(matchStuns("race", weak, [2000, 4000])).toEqual(
       stunIntervals(weak, WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS),
@@ -240,11 +244,57 @@ describe("cpuRushFrom と summarizeBattle", () => {
 
   it("結果のまとめ。加速攻撃の無い試合のガードは none", () => {
     const stuns = matchStuns("battle", [], [1000]);
-    expect(summarizeBattle({ ...startBattle(3), attacks: 1, guard: "blocked" }, stuns)).toEqual({
+    expect(summarizeBattle({ ...startBattle(3), attacks: 1, guard: "blocked" }, stuns, false)).toEqual({
       attacks: 1,
       guard: "blocked",
       stunMs: COMBO_ATTACK_STUN_MS,
+      rushApplied: false,
     });
-    expect(summarizeBattle(startBattle(null), []).guard).toBe("none");
+    expect(summarizeBattle(startBattle(null), [], false).guard).toBe("none");
+    expect(summarizeBattle({ ...startBattle(3), guard: "failed" }, [], true).rushApplied).toBe(true);
+  });
+});
+
+describe("attackResult（コンボ攻撃が効いたか）", () => {
+  it("止まる時間が増えたら hit", () => {
+    expect(attackResult(true, 200, 700)).toBe("hit");
+  });
+
+  it("上限に届いていて増えなければ capped", () => {
+    expect(attackResult(true, BATTLE_STUN_TOTAL_CAP_MS, BATTLE_STUN_TOTAL_CAP_MS)).toBe("capped");
+  });
+
+  it("CPU がもうゴールしていたら、止まる時間に関係なく cpuFinished（上限とは言わない）", () => {
+    expect(attackResult(false, 0, 0)).toBe("cpuFinished");
+    expect(attackResult(false, BATTLE_STUN_TOTAL_CAP_MS, BATTLE_STUN_TOTAL_CAP_MS)).toBe("cpuFinished");
+  });
+});
+
+describe("guardView（ガードの欄に出す文の種類）", () => {
+  const running = { cpuFinished: false, rushApplied: false, cpuRushing: false };
+
+  it("ふつうは段階のまま", () => {
+    expect(guardView("upcoming", running)).toBe("upcoming");
+    expect(guardView("warning", running)).toBe("warning");
+    expect(guardView("active", running)).toBe("active");
+    expect(guardView("blocked", running)).toBe("blocked");
+    expect(guardView("none", running)).toBe("none");
+  });
+
+  it("失敗して加速したら、加速している間は failedRushing、終わったら failed", () => {
+    expect(guardView("failed", { ...running, rushApplied: true, cpuRushing: true })).toBe("failedRushing");
+    expect(guardView("failed", { ...running, rushApplied: true, cpuRushing: false })).toBe("failed");
+    // 加速した後に CPU がゴールしても、加速したことは本当なので failed のまま
+    expect(guardView("failed", { cpuFinished: true, rushApplied: true, cpuRushing: false })).toBe("failed");
+  });
+
+  it("CPU がゴールした後は、予告・ガード中も、加速しなかった失敗も cpuFinished（加速したとは言わない）", () => {
+    const finished = { cpuFinished: true, rushApplied: false, cpuRushing: false };
+    expect(guardView("upcoming", finished)).toBe("cpuFinished");
+    expect(guardView("warning", finished)).toBe("cpuFinished");
+    expect(guardView("active", finished)).toBe("cpuFinished");
+    expect(guardView("failed", finished)).toBe("cpuFinished");
+    // 成功は、CPU がゴールした後でも成功のまま
+    expect(guardView("blocked", finished)).toBe("blocked");
   });
 });

@@ -3,17 +3,22 @@
 // 色だけに頼らない: コンボは ●（たまった）と ○（まだ）の形、ガードは段階ごとの文と枠の形で伝える。
 // 高さは文が変わっても同じにして、下のお題やかなの列が上下に動かないようにする。
 
-import { COMBO_WORDS_PER_ATTACK, guardPhase, wordsToNextAttack, type BattleState, type GuardPhase } from "@/lib/battleRace";
+import {
+  COMBO_WORDS_PER_ATTACK,
+  guardPhase,
+  guardView,
+  wordsToNextAttack,
+  type AttackResult,
+  type BattleState,
+  type GuardView,
+} from "@/lib/battleRace";
 import type { Messages } from "@/lib/messages";
 import styles from "./BattleBar.module.css";
 
-/**
- * コンボ攻撃が出た直後の表示。result は効いたかどうかと、その理由
- * （hit = CPU が止まった、capped = ひるみの上限で効かなかった、cpuFinished = CPU がもうゴールしていた）
- */
+/** コンボ攻撃が出た直後の表示。result は効いたかどうかと、その理由（battleRace.ts の attackResult） */
 export interface AttackFlash {
   readonly id: number;
-  readonly result: "hit" | "capped" | "cpuFinished";
+  readonly result: AttackResult;
 }
 
 interface BattleBarProps {
@@ -31,23 +36,9 @@ interface BattleBarProps {
   readonly rushApplied: boolean;
 }
 
-function guardText(
-  phase: GuardPhase,
-  state: BattleState,
-  cpuRushing: boolean,
-  cpuFinished: boolean,
-  rushApplied: boolean,
-  m: Messages,
-): string {
-  // 結果が決まる前に CPU がゴールしていたら、加速攻撃はもう来ない。
-  // ゴールした後にガードの語でミスしても、加速はしていないので「加速した」とは出さない（Claude Code のレビュー、2026-11-23）
-  if (cpuFinished && (phase === "upcoming" || phase === "warning" || phase === "active")) {
-    return m.guardCpuFinished;
-  }
-  if (phase === "failed" && !rushApplied) {
-    return m.guardCpuFinished;
-  }
-  switch (phase) {
+/** ガードの文の種類（battleRace.ts の guardView）を、文言に直す。switch で全部書くので、種類を足して書き忘れると型エラーになる */
+function guardText(view: GuardView, state: BattleState, m: Messages): string {
+  switch (view) {
     case "none":
       return "";
     case "upcoming":
@@ -58,8 +49,12 @@ function guardText(
       return m.guardActive;
     case "blocked":
       return m.guardBlocked;
+    case "failedRushing":
+      return m.guardFailedRushing;
     case "failed":
-      return cpuRushing ? m.guardFailedRushing : m.guardFailed;
+      return m.guardFailed;
+    case "cpuFinished":
+      return m.guardCpuFinished;
   }
 }
 
@@ -100,7 +95,7 @@ export function BattleBar({ m, state, wordIndex, attackFlash, cpuRushing, cpuFin
         <div className={guardClass}>
           <span className={styles.label}>{m.labelGuard}</span>
           <span className={styles.guardText} aria-live="polite">
-            {guardText(phase, state, cpuRushing, cpuFinished, rushApplied, m)}
+            {guardText(guardView(phase, { cpuFinished, rushApplied, cpuRushing }), state, m)}
           </span>
         </div>
       )}
