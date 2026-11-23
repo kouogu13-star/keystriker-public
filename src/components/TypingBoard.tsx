@@ -554,17 +554,17 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
             stunsRef.current = nextStuns;
             setStuns(nextStuns);
           }
-          setAttackFlash({ id: step.state.attacks, effective });
+          // 効かなかったときは、理由（上限か、CPU がもうゴールしていたか）を分けて伝える
+          setAttackFlash({ id: step.state.attacks, result: !cpuRunning ? "cpuFinished" : effective ? "hit" : "capped" });
           battleSound = effective ? "attack" : step.guardBlocked ? "guard" : null;
         } else if (step.guardBlocked) {
           battleSound = "guard";
         }
-        if (step.guardFailed) {
-          if (cpuRunning) {
-            const nextRushes = [cpuRushFrom(atMs)];
-            rushesRef.current = nextRushes;
-            setRushes(nextRushes);
-          }
+        // CPU がもうゴールしていたら加速しないので、加速の音も鳴らさない（鳴ると嘘になる。ミスの音のままにする）
+        if (step.guardFailed && cpuRunning) {
+          const nextRushes = [cpuRushFrom(atMs)];
+          rushesRef.current = nextRushes;
+          setRushes(nextRushes);
           battleSound = "rush";
         }
       }
@@ -799,6 +799,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
               attackFlash={attackFlash}
               cpuRushing={cpuRushing}
               cpuFinished={cpuAt.finished}
+              rushApplied={rushes.length > 0}
             />
           ) : null}
           <p className={styles.targetTag}>{m.labelTarget}</p>

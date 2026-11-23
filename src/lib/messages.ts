@@ -250,6 +250,7 @@ export interface Messages {
   readonly comboToAttack: (value: string) => string;
   readonly comboAttack: string;
   readonly comboAttackCapped: string;
+  readonly comboAttackCpuFinished: string;
   /** ガードの欄。項目名と、段階ごとの文（upcoming の value は何語目か） */
   readonly labelGuard: string;
   readonly guardUpcoming: (value: string) => string;
@@ -431,6 +432,7 @@ const ja: Messages = {
   comboToAttack: (value) => `ミスなしであと ${value} 語 → CPU をひるませる`,
   comboAttack: "COMBO ATTACK！ CPU がひるんだ",
   comboAttackCapped: "COMBO ATTACK！（ひるみの上限で効かなかった）",
+  comboAttackCpuFinished: "COMBO ATTACK！（CPU はもうゴールしている）",
   labelGuard: "GUARD",
   guardUpcoming: (value) => `${value} 語目に CPU の加速攻撃が来る`,
   guardWarning: "！ 次の語で CPU の加速攻撃。ミスなしで打てばガード",

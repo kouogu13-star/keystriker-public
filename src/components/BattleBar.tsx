@@ -7,10 +7,13 @@ import { COMBO_WORDS_PER_ATTACK, guardPhase, wordsToNextAttack, type BattleState
 import type { Messages } from "@/lib/messages";
 import styles from "./BattleBar.module.css";
 
-/** コンボ攻撃が出た直後の表示（effective は、実際に CPU が止まったか。上限やゴール済みで効かなかったら false） */
+/**
+ * コンボ攻撃が出た直後の表示。result は効いたかどうかと、その理由
+ * （hit = CPU が止まった、capped = ひるみの上限で効かなかった、cpuFinished = CPU がもうゴールしていた）
+ */
 export interface AttackFlash {
   readonly id: number;
-  readonly effective: boolean;
+  readonly result: "hit" | "capped" | "cpuFinished";
 }
 
 interface BattleBarProps {
@@ -24,11 +27,24 @@ interface BattleBarProps {
   readonly cpuRushing: boolean;
   /** CPU がもうゴールしたか */
   readonly cpuFinished: boolean;
+  /** ガードに失敗して、実際に CPU が加速したか（CPU がゴールした後の失敗では加速しない） */
+  readonly rushApplied: boolean;
 }
 
-function guardText(phase: GuardPhase, state: BattleState, cpuRushing: boolean, cpuFinished: boolean, m: Messages): string {
-  // 結果が決まる前に CPU がゴールしていたら、加速攻撃はもう来ない
+function guardText(
+  phase: GuardPhase,
+  state: BattleState,
+  cpuRushing: boolean,
+  cpuFinished: boolean,
+  rushApplied: boolean,
+  m: Messages,
+): string {
+  // 結果が決まる前に CPU がゴールしていたら、加速攻撃はもう来ない。
+  // ゴールした後にガードの語でミスしても、加速はしていないので「加速した」とは出さない（Claude Code のレビュー、2026-11-23）
   if (cpuFinished && (phase === "upcoming" || phase === "warning" || phase === "active")) {
+    return m.guardCpuFinished;
+  }
+  if (phase === "failed" && !rushApplied) {
     return m.guardCpuFinished;
   }
   switch (phase) {
@@ -47,7 +63,7 @@ function guardText(phase: GuardPhase, state: BattleState, cpuRushing: boolean, c
   }
 }
 
-export function BattleBar({ m, state, wordIndex, attackFlash, cpuRushing, cpuFinished }: BattleBarProps) {
+export function BattleBar({ m, state, wordIndex, attackFlash, cpuRushing, cpuFinished, rushApplied }: BattleBarProps) {
   const remaining = wordsToNextAttack(state.combo);
   // たまったコンボの数（0〜2）。3つたまった瞬間に攻撃が出て、0 に戻る
   const filled = COMBO_WORDS_PER_ATTACK - remaining;
@@ -73,16 +89,18 @@ export function BattleBar({ m, state, wordIndex, attackFlash, cpuRushing, cpuFin
         <span key={attackFlash === null ? "combo" : `attack-${attackFlash.id}`} className={styles.comboText} aria-live="polite">
           {attackFlash === null
             ? m.comboToAttack(String(remaining))
-            : attackFlash.effective
+            : attackFlash.result === "hit"
               ? m.comboAttack
-              : m.comboAttackCapped}
+              : attackFlash.result === "capped"
+                ? m.comboAttackCapped
+                : m.comboAttackCpuFinished}
         </span>
       </div>
       {phase === "none" ? null : (
         <div className={guardClass}>
           <span className={styles.label}>{m.labelGuard}</span>
           <span className={styles.guardText} aria-live="polite">
-            {guardText(phase, state, cpuRushing, cpuFinished, m)}
+            {guardText(phase, state, cpuRushing, cpuFinished, rushApplied, m)}
           </span>
         </div>
       )}
