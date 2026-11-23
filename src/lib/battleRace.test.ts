@@ -1,0 +1,250 @@
+import { describe, expect, it } from "vitest";
+// テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
+import {
+  appliedWeakStunMs,
+  BATTLE_STUN_TOTAL_CAP_MS,
+  battleStep,
+  COMBO_ATTACK_STUN_MS,
+  CPU_RUSH_MS,
+  CPU_RUSH_RATE,
+  cpuRushFrom,
+  guardPhase,
+  matchStuns,
+  pickGuardWord,
+  startBattle,
+  stunCapMs,
+  summarizeBattle,
+  weakPointsSpent,
+  weakStunTotalMs,
+  wordsToNextAttack,
+  type BattleKey,
+  type BattleState,
+} from "./battleRace";
+import { stunIntervals, totalStunMs } from "./cpuRival";
+import { WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS } from "./cpuSpeed";
+
+/** 1語を、ミスなしで keys 打で打ち切る */
+function cleanWord(state: BattleState, wordIndex: number, keys = 3): { state: BattleState; attack: boolean; blocked: boolean } {
+  let current = state;
+  let attack = false;
+  let blocked = false;
+  for (let index = 0; index < keys; index += 1) {
+    const step = battleStep(current, { wordIndex, isCorrect: true, wordFinished: index === keys - 1 });
+    current = step.state;
+    attack ||= step.attack;
+    blocked ||= step.guardBlocked;
+  }
+  return { state: current, attack, blocked };
+}
+
+const MISS = (wordIndex: number): BattleKey => ({ wordIndex, isCorrect: false, wordFinished: false });
+const FINISH = (wordIndex: number): BattleKey => ({ wordIndex, isCorrect: true, wordFinished: true });
+
+describe("pickGuardWord", () => {
+  it("10語の試合では、4〜7語目（0 始まりで 3〜6）から選ぶ", () => {
+    expect(pickGuardWord(10, () => 0)).toBe(3);
+    expect(pickGuardWord(10, () => 0.26)).toBe(4);
+    expect(pickGuardWord(10, () => 0.5)).toBe(5);
+    expect(pickGuardWord(10, () => 0.999999)).toBe(6);
+  });
+
+  it("範囲の外の数や数でない値が来ても、選べる語の中に収める", () => {
+    expect(pickGuardWord(10, () => 1)).toBe(6);
+    expect(pickGuardWord(10, () => -3)).toBe(3);
+    expect(pickGuardWord(10, () => Number.NaN)).toBe(3);
+  });
+
+  it("予告を出す前の語が取れない短い試合では、加速攻撃なし（null）", () => {
+    expect(pickGuardWord(3, () => 0.5)).toBeNull();
+    expect(pickGuardWord(1, () => 0.5)).toBeNull();
+    expect(pickGuardWord(0, () => 0.5)).toBeNull();
+  });
+
+  it("語の数が少なければ、最後の語までに収める", () => {
+    // 5語なら 0 始まりで 3〜4
+    expect(pickGuardWord(5, () => 0.999)).toBe(4);
+  });
+});
+
+describe("battleStep のコンボ攻撃", () => {
+  it("ミスなしの語が3つ続くと、3語目を打ち切ったキーでコンボ攻撃が出る", () => {
+    let state = startBattle(null);
+    const first = cleanWord(state, 0);
+    const second = cleanWord(first.state, 1);
+    const third = cleanWord(second.state, 2);
+    state = third.state;
+    expect([first.attack, second.attack, third.attack]).toEqual([false, false, true]);
+    expect(state.combo).toBe(3);
+    expect(state.attacks).toBe(1);
+  });
+
+  it("6語目・9語目でも出る（二重には出ない）", () => {
+    let state = startBattle(null);
+    const attacks: boolean[] = [];
+    for (let word = 0; word < 10; word += 1) {
+      const result = cleanWord(state, word);
+      state = result.state;
+      attacks.push(result.attack);
+    }
+    expect(attacks.map((attack, index) => (attack ? index + 1 : null)).filter((word) => word !== null)).toEqual([3, 6, 9]);
+    expect(state.attacks).toBe(3);
+  });
+
+  it("ミスした瞬間にコンボは 0 に戻り、その語はコンボに数えない", () => {
+    let state = cleanWord(cleanWord(startBattle(null), 0).state, 1).state;
+    expect(state.combo).toBe(2);
+    state = battleStep(state, MISS(2)).state;
+    expect(state.combo).toBe(0);
+    const finished = battleStep(state, FINISH(2));
+    expect(finished.attack).toBe(false);
+    expect(finished.state.combo).toBe(0);
+    // 次の語は、まっさらな状態から数える
+    expect(finished.state.wordClean).toBe(true);
+    expect(cleanWord(finished.state, 3).state.combo).toBe(1);
+  });
+
+  it("語の途中の正しいキーでは、何も起きない", () => {
+    const step = battleStep(startBattle(null), { wordIndex: 0, isCorrect: true, wordFinished: false });
+    expect(step).toEqual({ state: startBattle(null), attack: false, guardFailed: false, guardBlocked: false });
+  });
+});
+
+describe("battleStep のガード", () => {
+  it("ガードの語をミスなしで打ち切ると成功（1回だけ）", () => {
+    let state = startBattle(1);
+    state = cleanWord(state, 0).state;
+    const guarded = cleanWord(state, 1);
+    expect(guarded.blocked).toBe(true);
+    expect(guarded.state.guard).toBe("blocked");
+    // その後の語では、もう何も起きない
+    const after = battleStep(guarded.state, MISS(2));
+    expect(after.guardFailed).toBe(false);
+    expect(after.state.guard).toBe("blocked");
+  });
+
+  it("ガードの語でミスした瞬間に失敗。2回目のミスでは、もう失敗は起きない", () => {
+    const state = cleanWord(startBattle(1), 0).state;
+    const first = battleStep(state, MISS(1));
+    expect(first.guardFailed).toBe(true);
+    expect(first.state.guard).toBe("failed");
+    const second = battleStep(first.state, MISS(1));
+    expect(second.guardFailed).toBe(false);
+    // 打ち切っても成功にはならない
+    const finished = battleStep(second.state, FINISH(1));
+    expect(finished.guardBlocked).toBe(false);
+    expect(finished.state.guard).toBe("failed");
+  });
+
+  it("ガードの語より前のミスは、ガードに関係ない", () => {
+    const step = battleStep(startBattle(3), MISS(2));
+    expect(step.guardFailed).toBe(false);
+    expect(step.state.guard).toBe("pending");
+  });
+
+  it("加速攻撃の無い試合では、何をしてもガードは起きない", () => {
+    const step = battleStep(startBattle(null), MISS(0));
+    expect(step.guardFailed).toBe(false);
+  });
+
+  it("ガード成功とコンボ攻撃は、同じキーで両方起きることがある", () => {
+    let state = startBattle(2);
+    state = cleanWord(state, 0).state;
+    state = cleanWord(state, 1).state;
+    const third = cleanWord(state, 2);
+    expect(third.attack).toBe(true);
+    expect(third.blocked).toBe(true);
+  });
+});
+
+describe("wordsToNextAttack と guardPhase", () => {
+  it("次のコンボ攻撃まで、あと何語か", () => {
+    expect([0, 1, 2, 3, 4, 5, 6].map(wordsToNextAttack)).toEqual([3, 2, 1, 3, 2, 1, 3]);
+  });
+
+  it("ガードの見せ方は、語の位置と結果で決まる", () => {
+    const state = startBattle(4);
+    expect(guardPhase(state, 0)).toBe("upcoming");
+    expect(guardPhase(state, 3)).toBe("warning");
+    expect(guardPhase(state, 4)).toBe("active");
+    expect(guardPhase({ ...state, guard: "blocked" }, 5)).toBe("blocked");
+    expect(guardPhase({ ...state, guard: "failed" }, 4)).toBe("failed");
+    expect(guardPhase(startBattle(null), 0)).toBe("none");
+  });
+});
+
+describe("matchStuns（CPU が止まる区間）", () => {
+  it("通常レースは、今までの ◆ の計算とまったく同じ（コンボ攻撃は使わない）", () => {
+    const weak = [1000, 1100, 3000, 5000, 7000, 9000, 11000];
+    expect(matchStuns("race", weak, [2000, 4000])).toEqual(
+      stunIntervals(weak, WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS),
+    );
+  });
+
+  it("BATTLE RACE のコンボ攻撃は 0.5秒止める", () => {
+    expect(matchStuns("battle", [], [2000])).toEqual([{ startMs: 2000, endMs: 2000 + COMBO_ATTACK_STUN_MS }]);
+  });
+
+  it("◆ だけの合計は、BATTLE RACE でも 1.0秒まで", () => {
+    const weak = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000];
+    expect(totalStunMs(matchStuns("battle", weak, []))).toBe(WEAK_POINT_STUN_TOTAL_CAP_MS);
+  });
+
+  it("◆ を使い切った後でも、コンボ攻撃は合計 1.5秒まで効く", () => {
+    const weak = [1000, 2000, 3000, 4000, 5000];
+    const stuns = matchStuns("battle", weak, [10000, 20000]);
+    // ◆ 1.0秒 + コンボ攻撃 0.5秒で上限。2回目のコンボ攻撃は効かない
+    expect(totalStunMs(stuns)).toBe(BATTLE_STUN_TOTAL_CAP_MS);
+    expect(stuns[stuns.length - 1]).toEqual({ startMs: 10000, endMs: 10500 });
+  });
+
+  it("止まっている途中のひるみは延ばし直す（足さない）", () => {
+    // ◆ 1000〜1200 の途中、1100 にコンボ攻撃 → 1000〜1600 の1区間
+    expect(matchStuns("battle", [1000], [1100])).toEqual([{ startMs: 1000, endMs: 1600 }]);
+  });
+});
+
+describe("◆ の使い切りと、実際に止まった時間", () => {
+  it("◆ だけで 1.0秒に届いたら使い切り", () => {
+    const weak = [1000, 2000, 3000, 4000, 5000];
+    expect(weakStunTotalMs(weak)).toBe(1000);
+    expect(weakPointsSpent("race", weakStunTotalMs(weak), matchStuns("race", weak, []))).toBe(true);
+  });
+
+  it("BATTLE RACE では、コンボ攻撃と合わせて 1.5秒に届いたときも使い切り", () => {
+    const weak = [1000];
+    const stuns = matchStuns("battle", weak, [2000, 3000, 4000]);
+    expect(weakStunTotalMs(weak)).toBe(200);
+    expect(weakPointsSpent("battle", weakStunTotalMs(weak), stuns)).toBe(true);
+    // 通常レースなら、コンボ攻撃は無いので使い切りではない
+    expect(weakPointsSpent("race", weakStunTotalMs(weak), matchStuns("race", weak, []))).toBe(false);
+  });
+
+  it("◆ で実際に止まった時間は、合計の上限で切られた分を数えない", () => {
+    // コンボ攻撃3回で 1.5秒を使い切った後の ◆ は、効いていない
+    const weak = [9000];
+    const stuns = matchStuns("battle", weak, [1000, 2000, 3000]);
+    expect(appliedWeakStunMs(weak, stuns)).toBe(0);
+    expect(appliedWeakStunMs([1000], matchStuns("battle", [1000], []))).toBe(200);
+  });
+
+  it("上限は試合の種類ごと", () => {
+    expect(stunCapMs("race")).toBe(WEAK_POINT_STUN_TOTAL_CAP_MS);
+    expect(stunCapMs("battle")).toBe(BATTLE_STUN_TOTAL_CAP_MS);
+  });
+});
+
+describe("cpuRushFrom と summarizeBattle", () => {
+  it("ガードに失敗した時刻から3秒間、1.3倍", () => {
+    expect(cpuRushFrom(1234.6)).toEqual({ startMs: 1235, endMs: 1235 + CPU_RUSH_MS, rate: CPU_RUSH_RATE });
+  });
+
+  it("結果のまとめ。加速攻撃の無い試合のガードは none", () => {
+    const stuns = matchStuns("battle", [], [1000]);
+    expect(summarizeBattle({ ...startBattle(3), attacks: 1, guard: "blocked" }, stuns)).toEqual({
+      attacks: 1,
+      guard: "blocked",
+      stunMs: COMBO_ATTACK_STUN_MS,
+    });
+    expect(summarizeBattle(startBattle(null), []).guard).toBe("none");
+  });
+});

@@ -73,7 +73,16 @@ interface SessionRecordBase {
   /** 正しく打ったキーの数 */
   readonly correctKeys: number;
   readonly misses: readonly SessionMiss[];
+  /**
+   * 試合の種類（2026-11-23〜）。BATTLE RACE の回だけ "battle" が入る。
+   * 無い記録は通常レース（それより前の記録も、通常レースの記録も、この欄を持たない）。
+   * 打つ速さや正確さは、どちらの種類でも自分の打鍵だけから測るので、成長する CPU や RECORD 画面には区別せずに使える
+   */
+  readonly mode?: GameMode;
 }
+
+/** 試合の種類。通常レースと、攻撃と防御のある BATTLE RACE */
+export type GameMode = "race" | "battle";
 
 /** 版1（2026-10-23〜）。押すべきキーごとの回数を持たない */
 export interface SessionRecordV1 extends SessionRecordBase {

@@ -1,0 +1,252 @@
+// BATTLE RACE（タイピングレースに攻撃と防御を足した試合）のルール。画面に依存しない純粋な関数にして、単体テストで確かめる。
+// 決まり（おぐこう確定 2026-11-23。数値は試作用の仮置きで、遊んでから見直す）:
+//   - 基本は通常レースと同じ。10語を CPU より先に打ち切った方の勝ち
+//   - コンボ攻撃: 語をミスなしで打ち切るとコンボが1つ増え、3つたまるたびに CPU が 0.5秒ひるむ（3・6・9語目…）。
+//     ミスした瞬間にコンボは 0 に戻る
+//   - 苦手キーの ◆ は今までどおり（1回 0.2秒、◆ だけの合計は 1.0秒まで）
+//   - ひるみの合計は、◆ とコンボ攻撃を合わせて 1.5秒まで。◆ を使い切った人にも、コンボ攻撃が効く余地を残すため
+//     （0.15秒・合計 1.0秒の案だと、CPU 40 WPM で 0.5キー分しか止まらず、画面で見えなかった）
+//   - CPU の加速攻撃: 1試合に1回。ガードする語を試合の最初に決めて見せておき、その1つ前の語で「次に来る」と予告する。
+//     ガードの語をミスなしで打ち切ればガード成功。ミスした瞬間にガード失敗で、そこから CPU が3秒間 1.3倍の速さで進む
+//   - 攻撃も防御も、自分のキー入力や判定は止めない・遅らせない（変えるのは CPU の進み方だけ）。攻撃や防御のための別のキーも無い
+// 通常レース（mode が "race"）の CPU の止まり方は、今までの stunIntervals と同じ結果になる（matchStuns）。
+
+import type { GameMode } from "@/types/typing";
+import { WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS } from "./cpuSpeed";
+import { stunIntervals, stunIntervalsOf, totalStunMs, type RushInterval, type StunInterval } from "./cpuRival";
+
+/** コンボ攻撃が出る、ミスなしの語の数（3語ごと） */
+export const COMBO_WORDS_PER_ATTACK = 3;
+/** コンボ攻撃1回で CPU がひるむ時間（ミリ秒） */
+export const COMBO_ATTACK_STUN_MS = 500;
+/** BATTLE RACE で CPU がひるむ時間の合計の上限（◆ とコンボ攻撃を合わせて。ミリ秒） */
+export const BATTLE_STUN_TOTAL_CAP_MS = 1500;
+/** ガードに失敗したときに CPU が加速する時間（ミリ秒） */
+export const CPU_RUSH_MS = 3000;
+/** 加速している間の CPU の速さの倍率 */
+export const CPU_RUSH_RATE = 1.3;
+/** ガードする語を選ぶ範囲（0 始まり）。10語の試合なら 4〜7語目。予告を出すため、1語目にはしない */
+export const GUARD_WORD_EARLIEST = 3;
+export const GUARD_WORD_LATEST = 6;
+
+/**
+ * ガードする語（0 始まり）を選ぶ。選べる語が無い短い試合では null（加速攻撃なし）。
+ * @param wordCount 試合の語の数
+ * @param random 0 以上 1 未満の数を返す関数（ふつうは Math.random。テストでは決まった値を渡す）
+ */
+export function pickGuardWord(wordCount: number, random: () => number): number | null {
+  const first = Math.max(1, GUARD_WORD_EARLIEST);
+  const last = Math.min(GUARD_WORD_LATEST, wordCount - 1);
+  if (!Number.isInteger(wordCount) || last < first) {
+    return null;
+  }
+  const roll = random();
+  // 範囲の外の数や数でない値が来ても、選べる語の中に収める
+  const unit = Number.isFinite(roll) ? Math.min(Math.max(roll, 0), 1 - Number.EPSILON) : 0;
+  return first + Math.floor(unit * (last - first + 1));
+}
+
+/** ガードの結果。pending はまだ（予告の前・予告中・ガードの語を打っている途中） */
+export type GuardResult = "pending" | "blocked" | "failed";
+
+/** 1試合のバトルの状態 */
+export interface BattleState {
+  /** ミスなしで打ち切った語が、いま何語続いているか */
+  readonly combo: number;
+  /** いま打っている語を、ここまでミスなしで打てているか */
+  readonly wordClean: boolean;
+  /** コンボ攻撃が出た回数（CPU がもうゴールしていて効かなかった回も数える） */
+  readonly attacks: number;
+  /** ガードする語（0 始まり）。加速攻撃の無い試合は null */
+  readonly guardWord: number | null;
+  readonly guard: GuardResult;
+}
+
+/** 試合の最初の状態 */
+export function startBattle(guardWord: number | null): BattleState {
+  return { combo: 0, wordClean: true, attacks: 0, guardWord, guard: "pending" };
+}
+
+/** 判定に回した1キーの結果 */
+export interface BattleKey {
+  /** キーを押したときに打っていた語（0 始まり） */
+  readonly wordIndex: number;
+  readonly isCorrect: boolean;
+  /** このキーで語を打ち切ったか */
+  readonly wordFinished: boolean;
+}
+
+/** 1キーを受けた後の状態と、このキーで起きたこと */
+export interface BattleStep {
+  readonly state: BattleState;
+  /** このキーでコンボ攻撃が出た */
+  readonly attack: boolean;
+  /** このキーでガードに失敗した（CPU の加速攻撃が始まる） */
+  readonly guardFailed: boolean;
+  /** このキーでガードに成功した */
+  readonly guardBlocked: boolean;
+}
+
+/**
+ * 1キーを受けて、コンボとガードを進める。
+ * ガードの成功・失敗は1試合に1回だけ決まる（決まった後のミスや打ち切りでは、もう何も起きない）
+ */
+export function battleStep(state: BattleState, key: BattleKey): BattleStep {
+  let next = state;
+  let attack = false;
+  let guardFailed = false;
+  let guardBlocked = false;
+  const onGuardWord = state.guardWord !== null && key.wordIndex === state.guardWord && state.guard === "pending";
+  if (!key.isCorrect) {
+    // ミスした瞬間にコンボは 0 に戻り、この語はもうコンボに数えない
+    next = { ...next, combo: 0, wordClean: false };
+    if (onGuardWord) {
+      next = { ...next, guard: "failed" };
+      guardFailed = true;
+    }
+  }
+  if (key.wordFinished) {
+    if (next.wordClean) {
+      const combo = next.combo + 1;
+      attack = combo % COMBO_WORDS_PER_ATTACK === 0;
+      next = { ...next, combo, attacks: next.attacks + (attack ? 1 : 0) };
+      if (onGuardWord && next.guard === "pending") {
+        next = { ...next, guard: "blocked" };
+        guardBlocked = true;
+      }
+    }
+    // 次の語は、まっさらな状態から
+    next = { ...next, wordClean: true };
+  }
+  return { state: next, attack, guardFailed, guardBlocked };
+}
+
+/** 次のコンボ攻撃まで、あと何語ミスなしで打ち切ればよいか（1〜3） */
+export function wordsToNextAttack(combo: number): number {
+  const filled = ((Math.trunc(combo) % COMBO_WORDS_PER_ATTACK) + COMBO_WORDS_PER_ATTACK) % COMBO_WORDS_PER_ATTACK;
+  return COMBO_WORDS_PER_ATTACK - filled;
+}
+
+/**
+ * ガードの見せ方。
+ * - none: 加速攻撃の無い試合
+ * - upcoming: まだ先（「◯語目に加速攻撃が来る」）
+ * - warning: いまの語の次がガードの語（予告）
+ * - active: いまガードの語を打っている
+ * - blocked / failed: 結果が決まった
+ */
+export type GuardPhase = "none" | "upcoming" | "warning" | "active" | "blocked" | "failed";
+
+export function guardPhase(state: BattleState, wordIndex: number): GuardPhase {
+  if (state.guardWord === null) {
+    return "none";
+  }
+  if (state.guard === "blocked") {
+    return "blocked";
+  }
+  if (state.guard === "failed") {
+    return "failed";
+  }
+  if (wordIndex === state.guardWord) {
+    return "active";
+  }
+  if (wordIndex === state.guardWord - 1) {
+    return "warning";
+  }
+  // ガードの語を過ぎても pending のままなのは、ふつうは起きない（打ち切った時点で blocked になる）
+  return wordIndex < state.guardWord ? "upcoming" : "none";
+}
+
+/** ◆（苦手キー）だけで止まった区間。1回 0.2秒、合計 1.0秒まで（通常レースと同じ） */
+function weakStuns(weakStartsMs: readonly number[]): StunInterval[] {
+  return stunIntervals(weakStartsMs, WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS);
+}
+
+/**
+ * 試合で CPU が止まっている区間。
+ * 通常レースは ◆ だけ（今までと同じ計算）。BATTLE RACE は、上限をかけた ◆ の区間とコンボ攻撃を重ね、合計を 1.5秒までにする
+ * @param weakStartsMs ◆ をミスなしで打ち終えた時刻（0 からのミリ秒）
+ * @param attackStartsMs コンボ攻撃が出た時刻（0 からのミリ秒）。通常レースでは使わない
+ */
+export function matchStuns(
+  mode: GameMode,
+  weakStartsMs: readonly number[],
+  attackStartsMs: readonly number[],
+): StunInterval[] {
+  const weak = weakStuns(weakStartsMs);
+  if (mode !== "battle") {
+    return weak;
+  }
+  return stunIntervalsOf(
+    [
+      ...weak.map((stun) => ({ startMs: stun.startMs, lengthMs: stun.endMs - stun.startMs })),
+      ...attackStartsMs.map((startMs) => ({ startMs, lengthMs: COMBO_ATTACK_STUN_MS })),
+    ],
+    BATTLE_STUN_TOTAL_CAP_MS,
+  );
+}
+
+/** ◆ だけで止まった時間の合計（上限 1.0秒をかけた後）。◆ を ◇ に変えるかの判定に使う */
+export function weakStunTotalMs(weakStartsMs: readonly number[]): number {
+  return totalStunMs(weakStuns(weakStartsMs));
+}
+
+/**
+ * ◆ を使い切ったか（◇ にして、もう効かないことを伝える）。
+ * ◆ だけの合計が 1.0秒に届いたとき。BATTLE RACE では、◆ とコンボ攻撃を合わせた合計が 1.5秒に届いたときも
+ */
+export function weakPointsSpent(mode: GameMode, weakStunMs: number, stuns: readonly StunInterval[]): boolean {
+  if (weakStunMs >= WEAK_POINT_STUN_TOTAL_CAP_MS) {
+    return true;
+  }
+  return mode === "battle" && totalStunMs(stuns) >= BATTLE_STUN_TOTAL_CAP_MS;
+}
+
+/** ひるみの合計の上限（試合の種類ごと） */
+export function stunCapMs(mode: GameMode): number {
+  return mode === "battle" ? BATTLE_STUN_TOTAL_CAP_MS : WEAK_POINT_STUN_TOTAL_CAP_MS;
+}
+
+/** 2つの区間の並びが重なっている時間の合計。結果に「◆ で実際に止まった時間」を出すのに使う */
+export function overlapMs(a: readonly StunInterval[], b: readonly StunInterval[]): number {
+  let total = 0;
+  for (const first of a) {
+    for (const second of b) {
+      const start = Math.max(first.startMs, second.startMs);
+      const end = Math.min(first.endMs, second.endMs);
+      if (end > start) {
+        total += end - start;
+      }
+    }
+  }
+  return total;
+}
+
+/** ◆ で実際に止まった時間（BATTLE RACE で、合計の上限に切られた分は数えない） */
+export function appliedWeakStunMs(weakStartsMs: readonly number[], stuns: readonly StunInterval[]): number {
+  return overlapMs(weakStuns(weakStartsMs), stuns);
+}
+
+/** ガードに失敗した時刻から、CPU が加速する区間を作る（時刻は整数のミリ秒に丸める） */
+export function cpuRushFrom(atMs: number): RushInterval {
+  const startMs = Math.round(atMs);
+  return { startMs, endMs: startMs + CPU_RUSH_MS, rate: CPU_RUSH_RATE };
+}
+
+/** 結果の画面に出す、バトルのまとめ */
+export interface BattleSummary {
+  /** コンボ攻撃が出た回数 */
+  readonly attacks: number;
+  /** ガードの結果。加速攻撃の無い試合は "none" */
+  readonly guard: GuardResult | "none";
+  /** CPU が止まった時間の合計（◆ とコンボ攻撃。ミリ秒） */
+  readonly stunMs: number;
+}
+
+export function summarizeBattle(state: BattleState, stuns: readonly StunInterval[]): BattleSummary {
+  return {
+    attacks: state.attacks,
+    guard: state.guardWord === null ? "none" : state.guard,
+    stunMs: totalStunMs(stuns),
+  };
+}

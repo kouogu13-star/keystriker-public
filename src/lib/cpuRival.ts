@@ -4,6 +4,8 @@
 //   k キー目を押すのは「反応時間 + (k − 1) × 1キーの時間」。1キーの時間 = 60,000 ÷ (WPM × 5) ミリ秒
 // 固定の3段階（反応 0.4秒）も、成長する CPU（自分の記録から決めた反応時間と WPM）も、この同じ関数で動かす。
 // 自分の打つ速さを「最初に押したキーから」測るのと、ぴったり同じ形にするため（sessionRecord.ts の typingWpm）。
+// 進み方が変わるのは、止まる区間（◆ のひるみ、BATTLE RACE のコンボ攻撃）と、加速の区間（BATTLE RACE の加速攻撃）だけ。
+// どちらも「CPU が進めた時間」を数え直すだけで、1キーの時間（速さ）そのものは変えない。
 // 画面に依存しない純粋な関数にして、「経過時間 → いま何かな目か」を単体テストで確かめる。
 // 位置は毎回「経過時間」から計算し直す（前の位置に足していかない）。
 // タブを裏に回して画面の更新が止まっても、ずれがたまらず、戻った瞬間に正しい位置へ飛ぶため。
@@ -45,7 +47,26 @@ export function stunIntervals(
   stunMs: number,
   totalCapMs: number = Number.POSITIVE_INFINITY,
 ): StunInterval[] {
-  const merged = mergeStuns(stunStartsMs, stunMs);
+  return stunIntervalsOf(
+    stunStartsMs.map((startMs) => ({ startMs, lengthMs: stunMs })),
+    totalCapMs,
+  );
+}
+
+/** ひるみ1回分。止まり始める時刻（0 からのミリ秒）と、止まる長さ */
+export interface StunHit {
+  readonly startMs: number;
+  readonly lengthMs: number;
+}
+
+/**
+ * 長さの違うひるみ（BATTLE RACE の ◆ 0.2秒とコンボ攻撃 0.5秒、2026-11-23）をまとめて、止まっている区間を作る。
+ * 重ね方と上限のかけ方は stunIntervals と同じ（止まっている途中のひるみは延ばし直す。足さない）
+ * @param hits ひるみの一覧。順番はばらばらでもよい
+ * @param totalCapMs 1試合で止まれる時間の合計の上限。上限に届いたら、その先の区間は切り詰めるか捨てる
+ */
+export function stunIntervalsOf(hits: readonly StunHit[], totalCapMs: number = Number.POSITIVE_INFINITY): StunInterval[] {
+  const merged = mergeStuns(hits);
   const capped: StunInterval[] = [];
   let remaining = Math.max(0, totalCapMs);
   for (const stun of merged) {
@@ -71,14 +92,14 @@ export function totalStunMs(stuns: readonly StunInterval[]): number {
  * 「使い切った」の判定（合計 >= 上限）が外れて ◆ が ◇ に変わらず、上限の後にひるみの音が鳴ることもあった
  * （公開前レビュー 3-1、2026-11-07）。1ミリ秒未満のずれは遊んでいても分からない
  */
-function mergeStuns(stunStartsMs: readonly number[], stunMs: number): StunInterval[] {
-  const length = Math.max(0, Math.round(stunMs));
-  const sorted = stunStartsMs
-    .filter((start) => Number.isFinite(start))
-    .map((start) => Math.round(start))
-    .sort((a, b) => a - b);
+function mergeStuns(hits: readonly StunHit[]): StunInterval[] {
+  // 数でない時刻や長さのひるみは使わない（区間の端が NaN になると、後の計算が全部くずれるため）
+  const sorted = hits
+    .filter((hit) => Number.isFinite(hit.startMs) && Number.isFinite(hit.lengthMs))
+    .map((hit) => ({ start: Math.round(hit.startMs), length: Math.max(0, Math.round(hit.lengthMs)) }))
+    .sort((a, b) => a.start - b.start);
   const intervals: StunInterval[] = [];
-  for (const start of sorted) {
+  for (const { start, length } of sorted) {
     const end = start + length;
     const last = intervals[intervals.length - 1];
     if (last !== undefined && start <= last.endMs) {
@@ -91,31 +112,123 @@ function mergeStuns(stunStartsMs: readonly number[], stunMs: number): StunInterv
   return intervals;
 }
 
-/** 0 から elapsedMs までのうち、CPU が止まっていなかった（進めた）時間 */
-function activeMsAt(elapsedMs: number, stuns: readonly StunInterval[]): number {
-  let stopped = 0;
-  for (const stun of stuns) {
-    if (stun.startMs >= elapsedMs) {
-      break;
-    }
-    stopped += Math.min(stun.endMs, elapsedMs) - stun.startMs;
-  }
-  return elapsedMs - stopped;
+/**
+ * CPU が速く進む区間（BATTLE RACE の加速攻撃。おぐこう確定 2026-11-23）。区間の中では rate 倍の速さで進む。
+ * 止まっている区間と重なったところは、止まる方を優先する（ひるんでいる間は加速していても進まない）。
+ * 加速の区間どうしは重ならない前提（1試合に1回）。重なったら、先に見つかった方の rate を使う
+ */
+export interface RushInterval {
+  readonly startMs: number;
+  readonly endMs: number;
+  /** 進む速さの倍率。0 より大きい有限の数でないものは使わない */
+  readonly rate: number;
 }
 
-/** CPU が進めた時間が activeMs になる、0 からの本当の時刻。止まっていた時間の分だけ後ろにずれる */
-function realMsForActive(activeMs: number, stuns: readonly StunInterval[]): number {
+/** CPU の進む速さが 1 倍でない区間（止まる = 0 倍、加速 = rate 倍）。重ならず、時刻の順に並ぶ */
+interface RateSegment {
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly rate: number;
+}
+
+function isUsableRush(rush: RushInterval): boolean {
+  return Number.isFinite(rush.startMs) && Number.isFinite(rush.endMs) && Number.isFinite(rush.rate) && rush.rate > 0;
+}
+
+/** ある時刻の CPU の進む速さの倍率 */
+function rateAt(ms: number, stuns: readonly StunInterval[], rushes: readonly RushInterval[]): number {
+  if (stuns.some((stun) => stun.startMs <= ms && ms < stun.endMs)) {
+    return 0;
+  }
+  const rush = rushes.find((item) => isUsableRush(item) && item.startMs <= ms && ms < item.endMs);
+  return rush?.rate ?? 1;
+}
+
+/**
+ * 止まる区間と加速の区間から、速さが 1 倍でない区間の並びを作る。
+ * 加速が無いとき（通常レース）は、止まる区間をそのまま 0 倍の区間にする（今までの計算と同じ結果になる）
+ */
+function rateSegments(stuns: readonly StunInterval[], rushes: readonly RushInterval[]): RateSegment[] {
+  const usableRushes = rushes.filter(isUsableRush);
+  if (usableRushes.length === 0) {
+    return stuns.map((stun) => ({ startMs: stun.startMs, endMs: stun.endMs, rate: 0 }));
+  }
+  // 区間の端を全部並べ、端と端の間ごとに速さを決める
+  const points = [...new Set([...stuns, ...usableRushes].flatMap((item) => [item.startMs, item.endMs]))].sort(
+    (a, b) => a - b,
+  );
+  const segments: RateSegment[] = [];
+  for (let index = 0; index + 1 < points.length; index += 1) {
+    const startMs = points[index];
+    const endMs = points[index + 1];
+    if (startMs === undefined || endMs === undefined) {
+      continue;
+    }
+    const rate = rateAt(startMs, stuns, usableRushes);
+    if (rate === 1) {
+      continue;
+    }
+    const last = segments[segments.length - 1];
+    if (last !== undefined && last.endMs === startMs && last.rate === rate) {
+      segments[segments.length - 1] = { ...last, endMs };
+    } else {
+      segments.push({ startMs, endMs, rate });
+    }
+  }
+  return segments;
+}
+
+/** 0 から elapsedMs までに CPU が進めた時間。止まっていた分は引き、加速していた分は足す */
+function activeMsAt(elapsedMs: number, segments: readonly RateSegment[]): number {
+  let active = elapsedMs;
+  for (const segment of segments) {
+    if (segment.startMs >= elapsedMs) {
+      break;
+    }
+    active += (segment.rate - 1) * (Math.min(segment.endMs, elapsedMs) - segment.startMs);
+  }
+  return active;
+}
+
+/** CPU が進めた時間が activeMs になる、0 からの本当の時刻。止まっていた分だけ後ろに、加速していた分だけ前にずれる */
+function realMsForActive(activeMs: number, segments: readonly RateSegment[]): number {
   let real = 0;
   let active = 0;
-  for (const stun of stuns) {
-    // 次に止まるまでに進める時間で足りるなら、そこで着く
-    if (activeMs - active <= stun.startMs - real) {
+  for (const segment of segments) {
+    // 次の区間までにふつうの速さで進める時間で足りるなら、そこで着く
+    if (activeMs - active <= segment.startMs - real) {
       return real + (activeMs - active);
     }
-    active += stun.startMs - real;
-    real = stun.endMs;
+    active += segment.startMs - real;
+    real = segment.startMs;
+    // 区間の中で着くなら、その速さで割り戻す（止まっている区間では進まないので、着かない）
+    const gained = (segment.endMs - segment.startMs) * segment.rate;
+    if (segment.rate > 0 && activeMs - active <= gained) {
+      return real + (activeMs - active) / segment.rate;
+    }
+    active += gained;
+    real = segment.endMs;
   }
   return real + (activeMs - active);
+}
+
+/** いま CPU が加速しているか（「加速！」を出すのに使う）。止まっている間は、加速の区間の中でも false */
+export function isCpuRushingAt(
+  elapsedMs: number,
+  rushes: readonly RushInterval[],
+  stuns: readonly StunInterval[] = [],
+): boolean {
+  const rate = rateAt(elapsedMs, stuns, rushes);
+  return rate > 1;
+}
+
+/** 次に加速が始まるか終わるまでのミリ秒（切り上げ）。この先に加速の端が無ければ null（表示を切り替える時刻に使う） */
+export function rushBoundaryInMs(elapsedMs: number, rushes: readonly RushInterval[]): number | null {
+  const ahead = rushes
+    .filter(isUsableRush)
+    .flatMap((rush) => [rush.startMs, rush.endMs])
+    .filter((ms) => ms > elapsedMs);
+  return ahead.length === 0 ? null : Math.ceil(Math.min(...ahead) - elapsedMs);
 }
 
 /** いま CPU が止まっているか（「ひるみ！」を出すのに使う） */
@@ -187,6 +300,7 @@ function keyPressedAtMs(pace: CpuPace, key: number): number {
  * @param pace CPU の動き方
  * @param progress 基本の打ち方で、1キーごとの「打ち切ったかなの数」（basicStrokeProgress の返り値）
  * @param stuns CPU が止まっている区間（stunIntervals）。止まっている間は進まない
+ * @param rushes CPU が加速している区間（BATTLE RACE の加速攻撃）。通常レースでは空
  * @throws InvalidWpmError wpm が 0 以下、または数でないとき
  * @throws InvalidReactionError reactionMs がマイナス、または数でないとき
  */
@@ -195,10 +309,11 @@ export function cpuKanaAt(
   pace: CpuPace,
   progress: readonly number[],
   stuns: readonly StunInterval[] = [],
+  rushes: readonly RushInterval[] = [],
 ): number {
   assertValidPace(pace);
-  // 止まっていた時間を引いた「CPU が進めた時間」で、位置を計算する
-  const activeMs = activeMsAt(elapsedMs, stuns);
+  // 止まっていた時間を引き、加速していた分を足した「CPU が進めた時間」で、位置を計算する
+  const activeMs = activeMsAt(elapsedMs, rateSegments(stuns, rushes));
   if (!(activeMs >= pace.reactionMs)) {
     // 反応時間より前（と、数でない時間）は、まだ1キーも押していない
     return 0;
@@ -224,8 +339,9 @@ export function cpuNextChangeMs(
   pace: CpuPace,
   progress: readonly number[],
   stuns: readonly StunInterval[] = [],
+  rushes: readonly RushInterval[] = [],
 ): number | null {
-  const current = cpuKanaAt(elapsedMs, pace, progress, stuns);
+  const current = cpuKanaAt(elapsedMs, pace, progress, stuns, rushes);
   // 「ん」の nn の1打目のように、キーを打ってもかなの数が増えないところは飛ばして、次に増えるキーを探す
   const nextIndex = progress.findIndex((kana) => kana > current);
   if (nextIndex < 0) {
@@ -233,8 +349,8 @@ export function cpuNextChangeMs(
   }
   // nextIndex 番目（0 始まり）のキーは、(nextIndex + 1) キー目。それを押す時刻まで待つ。
   // 切り上げて整数のミリ秒にし、待った後に確実に次の位置へ進んでいるようにする
-  // 止まっている区間があれば、その分だけ後ろにずれた本当の時刻にする
-  const changeAtMs = realMsForActive(keyPressedAtMs(pace, nextIndex + 1), stuns);
+  // 止まっている区間があれば、その分だけ後ろにずれた本当の時刻にする（加速していれば前にずれる）
+  const changeAtMs = realMsForActive(keyPressedAtMs(pace, nextIndex + 1), rateSegments(stuns, rushes));
   return Math.max(0, Math.ceil(changeAtMs - Math.max(0, elapsedMs)));
 }
 
@@ -246,10 +362,16 @@ export function cpuNextChangeMs(
  * @param pace CPU の動き方
  * @param totalKeys 基本の打ち方のキー数（basicStrokeProgress の返り値の長さ）
  * @param stuns CPU が止まっている区間（stunIntervals）
+ * @param rushes CPU が加速している区間（BATTLE RACE の加速攻撃）。ゴールした後に始まった区間は、タイムに効かない
  * @throws InvalidWpmError wpm が 0 以下、または数でないとき
  * @throws InvalidReactionError reactionMs がマイナス、または数でないとき
  */
-export function cpuFinishMs(pace: CpuPace, totalKeys: number, stuns: readonly StunInterval[] = []): number {
+export function cpuFinishMs(
+  pace: CpuPace,
+  totalKeys: number,
+  stuns: readonly StunInterval[] = [],
+  rushes: readonly RushInterval[] = [],
+): number {
   assertValidPace(pace);
-  return realMsForActive(keyPressedAtMs(pace, totalKeys), stuns);
+  return realMsForActive(keyPressedAtMs(pace, totalKeys), rateSegments(stuns, rushes));
 }
