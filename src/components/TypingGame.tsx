@@ -25,7 +25,7 @@ import { TypingBoard } from "./TypingBoard";
 
 /**
  * useReducer に渡す形（状態と操作だけを受け取る）に合わせる。お題の数はここで固定して渡す。
- * 日本語と英語のお題は同じ数（25）なので、日本語の数を渡す（topicsEnglish.test.ts で同じ数か確かめている）
+ * 日本語と英語のお題は同じ数（各100）なので、日本語の数を渡す（topicsEnglish.test.ts で同じ数か確かめている）
  */
 function reducer(state: GameState, action: GameAction): GameState {
   return nextGameState(state, action, TOPICS.length);
