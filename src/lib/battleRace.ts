@@ -7,7 +7,9 @@
 //   - ひるみの合計は、◆ とコンボ攻撃を合わせて 1.5秒まで。◆ を使い切った人にも、コンボ攻撃が効く余地を残すため
 //     （0.15秒・合計 1.0秒の案だと、CPU 40 WPM で 0.5キー分しか止まらず、画面で見えなかった）
 //   - CPU の加速攻撃: 1試合に1回。ガードする語を試合の最初に決めて見せておき、その1つ前の語で「次に来る」と予告する。
-//     ガードの語をミスなしで打ち切ればガード成功。ミスした瞬間にガード失敗で、そこから CPU が3秒間 1.3倍の速さで進む
+//     ガードの語は、ミス1回までなら打ち切ればガード成功。2回目のミスの瞬間にガード失敗で、そこから CPU が3秒間 1.3倍の速さで進む
+//     （はじめは「ミスなし」だったが、ミスの多い人はガードに7割前後失敗し、通常レースより勝てなくなる試算になったため、
+//      ミス1回までに広げた。おぐこうが判断を任せた、2026-11-23）
 //   - 攻撃も防御も、自分のキー入力や判定は止めない・遅らせない（変えるのは CPU の進み方だけ）。攻撃や防御のための別のキーも無い
 // 通常レース（mode が "race"）の CPU の止まり方は、今までの stunIntervals と同じ結果になる（matchStuns）。
 
@@ -25,6 +27,8 @@ export const BATTLE_STUN_TOTAL_CAP_MS = 1500;
 export const CPU_RUSH_MS = 3000;
 /** 加速している間の CPU の速さの倍率 */
 export const CPU_RUSH_RATE = 1.3;
+/** ガードの語で許すミスの数。これを超えたら（1 なら2回目のミスで）ガード失敗 */
+export const GUARD_MISSES_ALLOWED = 1;
 /** ガードする語を選ぶ範囲（0 始まり）。10語の試合なら 4〜7語目。予告を出すため、1語目にはしない */
 export const GUARD_WORD_EARLIEST = 3;
 export const GUARD_WORD_LATEST = 6;
@@ -60,11 +64,13 @@ export interface BattleState {
   /** ガードする語（0 始まり）。加速攻撃の無い試合は null */
   readonly guardWord: number | null;
   readonly guard: GuardResult;
+  /** ガードの語でミスした回数（GUARD_MISSES_ALLOWED を超えたらガード失敗） */
+  readonly guardMisses: number;
 }
 
 /** 試合の最初の状態 */
 export function startBattle(guardWord: number | null): BattleState {
-  return { combo: 0, wordClean: true, attacks: 0, guardWord, guard: "pending" };
+  return { combo: 0, wordClean: true, attacks: 0, guardWord, guard: "pending", guardMisses: 0 };
 }
 
 /** 判定に回した1キーの結果 */
@@ -101,8 +107,13 @@ export function battleStep(state: BattleState, key: BattleKey): BattleStep {
     // ミスした瞬間にコンボは 0 に戻り、この語はもうコンボに数えない
     next = { ...next, combo: 0, wordClean: false };
     if (onGuardWord) {
-      next = { ...next, guard: "failed" };
-      guardFailed = true;
+      // ガードの語のミスは数えて、許す数を超えた瞬間にガード失敗
+      const guardMisses = next.guardMisses + 1;
+      next = { ...next, guardMisses };
+      if (guardMisses > GUARD_MISSES_ALLOWED) {
+        next = { ...next, guard: "failed" };
+        guardFailed = true;
+      }
     }
   }
   if (key.wordFinished) {
@@ -110,10 +121,11 @@ export function battleStep(state: BattleState, key: BattleKey): BattleStep {
       const combo = next.combo + 1;
       attack = combo % COMBO_WORDS_PER_ATTACK === 0;
       next = { ...next, combo, attacks: next.attacks + (attack ? 1 : 0) };
-      if (onGuardWord && next.guard === "pending") {
-        next = { ...next, guard: "blocked" };
-        guardBlocked = true;
-      }
+    }
+    // ガードの語を、許す数までのミスで打ち切ったらガード成功（ミスなしでなくてよい）
+    if (onGuardWord && next.guard === "pending") {
+      next = { ...next, guard: "blocked" };
+      guardBlocked = true;
     }
     // 次の語は、まっさらな状態から
     next = { ...next, wordClean: true };
@@ -162,9 +174,20 @@ export function guardPhase(state: BattleState, wordIndex: number): GuardPhase {
  * CPU がゴールした後は、加速攻撃はもう来ない。ゴールした後にガードの語でミスしても加速はしないので、
  * 「加速した」とは出さず cpuFinished にする（Claude Code のレビュー、2026-11-23）
  */
-export type GuardView = "none" | "upcoming" | "warning" | "active" | "blocked" | "failedRushing" | "failed" | "cpuFinished";
+export type GuardView =
+  | "none"
+  | "upcoming"
+  | "warning"
+  | "active"
+  | "activeLastChance"
+  | "blocked"
+  | "failedRushing"
+  | "failed"
+  | "cpuFinished";
 
 export interface GuardStatus {
+  /** ガードの語でミスした回数。許す数まで使い切ったら「もうミスできない」と出す */
+  readonly guardMisses: number;
   /** CPU がもうゴールしたか */
   readonly cpuFinished: boolean;
   /** ガードに失敗して、実際に CPU が加速したか */
@@ -182,6 +205,9 @@ export function guardView(phase: GuardPhase, status: GuardStatus): GuardView {
       return "cpuFinished";
     }
     return status.cpuRushing ? "failedRushing" : "failed";
+  }
+  if (phase === "active" && status.guardMisses >= GUARD_MISSES_ALLOWED) {
+    return "activeLastChance";
   }
   return phase;
 }

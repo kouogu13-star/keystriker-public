@@ -47,6 +47,8 @@ function guardText(view: GuardView, state: BattleState, m: Messages): string {
       return m.guardWarning;
     case "active":
       return m.guardActive;
+    case "activeLastChance":
+      return m.guardActiveLastChance;
     case "blocked":
       return m.guardBlocked;
     case "failedRushing":
@@ -64,7 +66,14 @@ export function BattleBar({ m, state, wordIndex, attackFlash, cpuRushing, cpuFin
   const filled = COMBO_WORDS_PER_ATTACK - remaining;
   const pips = Array.from({ length: COMBO_WORDS_PER_ATTACK }, (_, index) => index < filled);
   const phase = guardPhase(state, wordIndex);
-  const guardClass = [styles.guard, styles[`guard_${phase}`], cpuFinished ? styles.guardQuiet : undefined]
+  const view = guardView(phase, { guardMisses: state.guardMisses, cpuFinished, rushApplied, cpuRushing });
+  const guardClass = [
+    styles.guard,
+    styles[`guard_${phase}`],
+    // ガードの語で1回ミスして、もうミスできないとき（枠を橙の実線にして、文でも伝える）
+    view === "activeLastChance" ? styles.guardLastChance : undefined,
+    cpuFinished ? styles.guardQuiet : undefined,
+  ]
     .filter((name): name is string => name !== undefined)
     .join(" ");
 
@@ -95,7 +104,7 @@ export function BattleBar({ m, state, wordIndex, attackFlash, cpuRushing, cpuFin
         <div className={guardClass}>
           <span className={styles.label}>{m.labelGuard}</span>
           <span className={styles.guardText} aria-live="polite">
-            {guardText(guardView(phase, { cpuFinished, rushApplied, cpuRushing }), state, m)}
+            {guardText(view, state, m)}
           </span>
         </div>
       )}

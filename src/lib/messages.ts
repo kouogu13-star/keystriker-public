@@ -256,6 +256,7 @@ export interface Messages {
   readonly guardUpcoming: (value: string) => string;
   readonly guardWarning: string;
   readonly guardActive: string;
+  readonly guardActiveLastChance: string;
   readonly guardBlocked: string;
   readonly guardFailedRushing: string;
   readonly guardFailed: string;
@@ -427,7 +428,7 @@ const ja: Messages = {
   modeBattleEn: "BATTLE",
   modeBattleName: "BATTLE RACE",
   // 数（3語・0.5秒）は battleRace.ts の COMBO_WORDS_PER_ATTACK・COMBO_ATTACK_STUN_MS と合わせる
-  modeBattleNote: "3語ミスなしで攻撃。予告が来たら、ミスなしでガード",
+  modeBattleNote: "3語ミスなしで攻撃。予告が来たら、ミス1回までならガード",
   battleTag: "BATTLE",
   labelCombo: "COMBO",
   comboToAttack: (value) => `ミスなしであと ${value} 語 → CPU をひるませる`,
@@ -436,8 +437,10 @@ const ja: Messages = {
   comboAttackCpuFinished: "COMBO ATTACK！（CPU はもうゴールしている）",
   labelGuard: "GUARD",
   guardUpcoming: (value) => `${value} 語目に CPU の加速攻撃が来る`,
-  guardWarning: "！ 次の語で CPU の加速攻撃。ミスなしで打てばガード",
-  guardActive: "この語をミスなしで打ち切ればガード",
+  // 数（ミス1回まで）は battleRace.ts の GUARD_MISSES_ALLOWED と合わせる
+  guardWarning: "！ 次の語で CPU の加速攻撃。ミス1回までならガードできる",
+  guardActive: "この語をミス1回までで打ち切ればガード",
+  guardActiveLastChance: "！ もうミスできない。このまま打ち切ればガード",
   // 数（3秒）は battleRace.ts の CPU_RUSH_MS と合わせる
   guardFailedRushing: "ガード失敗… CPU が3秒間 加速中",
   guardFailed: "ガード失敗（CPU が加速した）",

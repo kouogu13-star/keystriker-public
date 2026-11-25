@@ -66,7 +66,8 @@ export const TOPICS: readonly Topic[] = [
   { id: "jobHunting-13", category: "jobHunting", text: "初任給", reading: "しょにんきゅう" },
   { id: "jobHunting-14", category: "jobHunting", text: "業界研究", reading: "ぎょうかいけんきゅう" },
   { id: "jobHunting-15", category: "jobHunting", text: "最終面接", reading: "さいしゅうめんせつ" },
-  { id: "jobHunting-16", category: "jobHunting", text: "ガクチカ", reading: "がくちか" },
+  // 16 は「ガクチカ」だったが、就活の言葉を知らない人に分かりにくいので差し替えた（2026-11-25、おぐこうが判断を任せた）
+  { id: "jobHunting-16", category: "jobHunting", text: "自己PR", reading: "じこぴーあーる" },
   { id: "jobHunting-17", category: "jobHunting", text: "逆質問", reading: "ぎゃくしつもん" },
   { id: "jobHunting-18", category: "jobHunting", text: "OB訪問", reading: "おーびーほうもん" },
   { id: "jobHunting-19", category: "jobHunting", text: "社会人", reading: "しゃかいじん" },

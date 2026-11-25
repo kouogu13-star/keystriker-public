@@ -9,6 +9,7 @@ import {
   CPU_RUSH_MS,
   CPU_RUSH_RATE,
   cpuRushFrom,
+  GUARD_MISSES_ALLOWED,
   guardPhase,
   guardView,
   matchStuns,
@@ -124,17 +125,42 @@ describe("battleStep のガード", () => {
     expect(after.state.guard).toBe("blocked");
   });
 
-  it("ガードの語でミスした瞬間に失敗。2回目のミスでは、もう失敗は起きない", () => {
-    const state = cleanWord(startBattle(1), 0).state;
-    const first = battleStep(state, MISS(1));
-    expect(first.guardFailed).toBe(true);
-    expect(first.state.guard).toBe("failed");
-    const second = battleStep(first.state, MISS(1));
-    expect(second.guardFailed).toBe(false);
+  it(`ガードの語のミスは ${GUARD_MISSES_ALLOWED} 回まで許す。そのまま打ち切ればガード成功（コンボには数えない）`, () => {
+    let state = cleanWord(startBattle(1), 0).state;
+    for (let miss = 0; miss < GUARD_MISSES_ALLOWED; miss += 1) {
+      const step = battleStep(state, MISS(1));
+      expect(step.guardFailed).toBe(false);
+      state = step.state;
+    }
+    expect(state.guard).toBe("pending");
+    expect(state.guardMisses).toBe(GUARD_MISSES_ALLOWED);
+    const finished = battleStep(state, FINISH(1));
+    expect(finished.guardBlocked).toBe(true);
+    expect(finished.state.guard).toBe("blocked");
+    // ミスした語なので、コンボは 0 のまま
+    expect(finished.attack).toBe(false);
+    expect(finished.state.combo).toBe(0);
+  });
+
+  it("許す数を超えたミスの瞬間に失敗。その後のミスでは、もう失敗は起きない", () => {
+    let state = cleanWord(startBattle(1), 0).state;
+    for (let miss = 0; miss < GUARD_MISSES_ALLOWED; miss += 1) {
+      state = battleStep(state, MISS(1)).state;
+    }
+    const over = battleStep(state, MISS(1));
+    expect(over.guardFailed).toBe(true);
+    expect(over.state.guard).toBe("failed");
+    const again = battleStep(over.state, MISS(1));
+    expect(again.guardFailed).toBe(false);
     // 打ち切っても成功にはならない
-    const finished = battleStep(second.state, FINISH(1));
+    const finished = battleStep(again.state, FINISH(1));
     expect(finished.guardBlocked).toBe(false);
     expect(finished.state.guard).toBe("failed");
+  });
+
+  it("ガードの語以外のミスは、ガードのミスに数えない", () => {
+    const state = battleStep(battleStep(startBattle(3), MISS(1)).state, MISS(2)).state;
+    expect(state.guardMisses).toBe(0);
   });
 
   it("ガードの語より前のミスは、ガードに関係ない", () => {
@@ -271,7 +297,16 @@ describe("attackResult（コンボ攻撃が効いたか）", () => {
 });
 
 describe("guardView（ガードの欄に出す文の種類）", () => {
-  const running = { cpuFinished: false, rushApplied: false, cpuRushing: false };
+  const running = { guardMisses: 0, cpuFinished: false, rushApplied: false, cpuRushing: false };
+
+  it("ガードの語で許す数までミスしたら、もうミスできないことを伝える（activeLastChance）", () => {
+    expect(guardView("active", { ...running, guardMisses: GUARD_MISSES_ALLOWED })).toBe("activeLastChance");
+    expect(guardView("active", { ...running, guardMisses: GUARD_MISSES_ALLOWED - 1 })).toBe("active");
+    // CPU がゴールした後は、ミスの数に関係なく加速攻撃はなし
+    expect(guardView("active", { ...running, guardMisses: GUARD_MISSES_ALLOWED, cpuFinished: true })).toBe(
+      "cpuFinished",
+    );
+  });
 
   it("ふつうは段階のまま", () => {
     expect(guardView("upcoming", running)).toBe("upcoming");
@@ -285,11 +320,11 @@ describe("guardView（ガードの欄に出す文の種類）", () => {
     expect(guardView("failed", { ...running, rushApplied: true, cpuRushing: true })).toBe("failedRushing");
     expect(guardView("failed", { ...running, rushApplied: true, cpuRushing: false })).toBe("failed");
     // 加速した後に CPU がゴールしても、加速したことは本当なので failed のまま
-    expect(guardView("failed", { cpuFinished: true, rushApplied: true, cpuRushing: false })).toBe("failed");
+    expect(guardView("failed", { ...running, cpuFinished: true, rushApplied: true, cpuRushing: false })).toBe("failed");
   });
 
   it("CPU がゴールした後は、予告・ガード中も、加速しなかった失敗も cpuFinished（加速したとは言わない）", () => {
-    const finished = { cpuFinished: true, rushApplied: false, cpuRushing: false };
+    const finished = { guardMisses: 0, cpuFinished: true, rushApplied: false, cpuRushing: false };
     expect(guardView("upcoming", finished)).toBe("cpuFinished");
     expect(guardView("warning", finished)).toBe("cpuFinished");
     expect(guardView("active", finished)).toBe("cpuFinished");

@@ -108,6 +108,16 @@
   color: var(--color-text);
 }
 
+/* ガードの語で1回ミスして、もうミスできないとき: 枠を橙の実線にする（点線の予告とは形で見分ける）。文でも伝える */
+.guardLastChance {
+  border-color: var(--color-miss);
+}
+
+.guardLastChance .guardText {
+  color: var(--color-miss);
+  animation: battle-pop 0.35s ease-out;
+}
+
 /* ガード成功: 水色の枠と文字 */
 .guard_blocked {
   border-color: var(--color-accent);
@@ -161,6 +171,7 @@
 @media (prefers-reduced-motion: reduce) {
   .comboFlash .comboText,
   .guard_warning .guardText,
+  .guardLastChance .guardText,
   .guard_blocked .guardText {
     animation: none;
   }
