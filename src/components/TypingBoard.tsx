@@ -99,6 +99,12 @@ interface BoardView {
   readonly missCount: number;
   /** 打ち切ったときの結果。打っている間は null（表示は打ち切ったときだけ） */
   readonly result: ResultData | null;
+  /**
+   * 日本語のローマ字の行（2026-11-29）。この語で正しく打ったキーと、ここから先の打ち方（先頭が次に押すキー）。
+   * 英語は打つ文字がそのまま見えているので、どちらも空
+   */
+  readonly romajiTyped: string;
+  readonly romajiRest: string;
 }
 
 type Session =
@@ -123,9 +129,12 @@ interface MissRecord {
 
 const NO_MISSES: MissRecord = { missedIndexes: new Set<number>(), missCount: 0 };
 
-function snapshot(engine: BoardEngine, lastKey: LastKey | null, misses: MissRecord): BoardView {
+function snapshot(engine: BoardEngine, lastKey: LastKey | null, misses: MissRecord, romajiTyped = ""): BoardView {
   const progress = engine.getProgress();
+  const romajiRest = engine.previewKeys?.() ?? "";
   return {
+    romajiTyped,
+    romajiRest,
     completedKana: progress.completedKana,
     typedInCurrentKana: progress.typedInCurrentKana,
     nextKey: engine.peekExpectedKey(),
@@ -196,7 +205,12 @@ function statusMessage(view: BoardView, race: RaceState, imeOn: boolean, m: Mess
   }
   const shown = describeKey(view.lastKey.key, m);
   // ミスの文には ✕ が付く（色が見えなくてもミスだとわかるように。文言は messages.ts）
-  return view.lastKey.isCorrect ? m.keyCorrect(shown) : m.keyMiss(shown);
+  if (view.lastKey.isCorrect) {
+    return m.keyCorrect(shown);
+  }
+  // ミスしても状態は進まないので、いま次に押すキーが、そのまま正しいキー。押したキーと並べて伝える（2026-11-29）
+  const expected = view.nextKey === null ? "" : m.keyMissExpected(describeKey(view.nextKey, m));
+  return `${m.keyMiss(shown)}${expected}`;
 }
 
 interface TypingBoardProps {
@@ -353,6 +367,8 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   const [weakHits, setWeakHits] = useState(0);
   // ミスしたかなの位置（キーの処理の中で「ミスなしで打ち終えたか」を見るため。表示用の view とは別に持つ）
   const missedKanaRef = useRef<Set<number>>(new Set<number>());
+  // この語で正しく打ったキー（日本語のローマ字の行の、打てた分。語が変わったら空にする）
+  const romajiTypedRef = useRef("");
   // いま CPU が止まっているか（「ひるみ！」を出す）
   const [cpuStunned, setCpuStunned] = useState(false);
   // 競走中だけ CPU を動かす。0 の時刻からの経過時間で位置を計算し、次に動く時刻まで待つ（cpuNextChangeMs）。
@@ -503,6 +519,11 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         );
       }
 
+      // ローマ字の行の「打てた分」。正しく押したキーを、その人の打ち方のまま足していく
+      if (result.isCorrect) {
+        romajiTypedRef.current += event.key.toLowerCase();
+      }
+
       // C2: 弱点のかなをミスなしで打ち終えたら、CPU を止める（おぐこう確定 2026-10-26）
       if (!result.isCorrect) {
         missedKanaRef.current.add(indexBeforeKey);
@@ -578,6 +599,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
           setWordIndex(nextWord);
           // ミスの跡は語ごと。次の語は、まっさらな状態から
           missedKanaRef.current = new Set<number>();
+          romajiTypedRef.current = "";
           playSound(battleSound ?? (stunned ? "stun" : "word"));
           // ミスの跡（どのかなでミスしたか）は語ごとに消すが、ミスの回数（MISS）は試合を通して数える
           const nextView = snapshot(nextEngine, { key: event.key, isCorrect: result.isCorrect }, NO_MISSES);
@@ -629,7 +651,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
       // エンジンの読み取りと成績の計算は、ここ（キーを処理した直後）で済ませる。
       // 下の更新関数の中で読むと、React が後で呼んだときに状態がずれるおそれがあるため
       const base: BoardView = {
-        ...snapshot(engine, lastKey, NO_MISSES),
+        ...snapshot(engine, lastKey, NO_MISSES, romajiTypedRef.current),
         // 結果は、打ち切ったときに一度だけ計算する
         result:
           race !== null
@@ -858,6 +880,25 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
               );
             })}
           </p>
+          {/*
+            日本語だけ: 打つローマ字の行（2026-11-29）。打てた分は水色、いま打つキーは枠、この先は薄く出す。
+            「げ」が g と e の2打だと、打つ前に分かるようにする（おぐこうの試遊で「キーの判定が分かりづらい」）。
+            ミスした直後は、いま打つキー（＝正しいキー）を橙の枠にして揺らす。読み上げは NEXT KEY と状態の文で伝える
+          */}
+          {kit.language === "ja" && (view.romajiTyped !== "" || view.romajiRest !== "") ? (
+            <p className={styles.romaji} aria-hidden="true">
+              <span className={styles.romajiTyped}>{view.romajiTyped}</span>
+              {view.romajiRest === "" ? null : (
+                <span
+                  key={justMissed ? `miss-${view.missCount}` : "current"}
+                  className={justMissed ? `${styles.romajiCurrent} ${styles.romajiMiss}` : styles.romajiCurrent}
+                >
+                  {view.romajiRest.charAt(0)}
+                </span>
+              )}
+              <span className={styles.romajiRest}>{view.romajiRest.slice(1)}</span>
+            </p>
+          ) : null}
           {/* 説明は、試合のどこかに弱点があれば、語が変わっても出したままにする（文の出し入れで画面が上下に動かないように） */}
           {hasWeakPoints ? (
             // 使い切ったら文も変える。読み上げにも伝わるよう aria-live にする（文の入れ替えは1試合に1回だけ）
@@ -891,7 +932,8 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                 {view.nextKey === null ? m.nextKeyNone : describeKey(view.nextKey, m)}
               </kbd>
               <span className={styles.typingInProgress}>
-                {view.typedInCurrentKana !== "" ? m.typingInProgress(view.typedInCurrentKana) : ""}
+                {/* 日本語の打ちかけは、かなの下のローマ字の行で見えるので、ここには出さない（2026-11-29） */}
+                {view.typedInCurrentKana !== "" && kit.language !== "ja" ? m.typingInProgress(view.typedInCurrentKana) : ""}
               </span>
             </div>
             <dl className={styles.counts}>

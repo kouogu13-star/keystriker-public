@@ -159,6 +159,37 @@ export class JapaneseEngine implements BoardEngine {
     return primary === undefined ? null : this.expectedKeyOf(primary);
   }
 
+  /**
+   * いまの状態から最後まで、基本の打ち方で打つときのキーの並び（画面にローマ字を出すため。状態は変えない）。
+   * 先頭の1文字は peekExpectedKey と同じ。打った分に合わせて変わる（「し」を sh まで打てば、残りは i から）。
+   * 表を別に持たず、判定と同じ advance と expectedKeyOf でたどるので、表示と判定がずれない（2026-11-29）
+   */
+  previewKeys(): string {
+    if (!this.started || this.finished) {
+      return "";
+    }
+    let state = this.primaryState();
+    let keys = "";
+    // 1かなは多くても4打。たどり方の間違いで止まらなくなるのを防ぐ上限
+    const limit = this.units.reduce((sum, unit) => sum + unit.kanaLength, 0) * 4 + 4;
+    while (state !== undefined && state.unitIndex < this.units.length && keys.length < limit) {
+      const key = this.expectedKeyOf(state);
+      if (key === null) {
+        break;
+      }
+      keys += key;
+      // handleKey と同じく、進めた解釈のうち基本の打ち方に最も近いものを選ぶ
+      let best: ParseState | undefined;
+      for (const advanced of this.advance(state, key)) {
+        if (best === undefined || compareRank(this.effectiveRank(advanced), this.effectiveRank(best)) < 0) {
+          best = advanced;
+        }
+      }
+      state = best;
+    }
+    return keys;
+  }
+
   /** お題を打ち切ったか */
   isFinished(): boolean {
     return this.finished;

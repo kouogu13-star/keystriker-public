@@ -149,4 +149,9 @@ export interface EngineProgress {
 export interface BoardEngine extends InputEngine {
   isFinished(): boolean;
   getProgress(): EngineProgress;
+  /**
+   * いまの状態から最後まで打つときのキーの並び（日本語のローマ字を画面に出すため、2026-11-29）。
+   * 英語は打つ文字がそのまま見えているので持たない
+   */
+  previewKeys?(): string;
 }

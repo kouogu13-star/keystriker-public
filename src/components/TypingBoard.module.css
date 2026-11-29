@@ -193,6 +193,42 @@
   --font-ratio: 1.39;
 }
 
+/*
+ * 日本語のローマ字の行（2026-11-29）。かなの列のすぐ下に、打つキーを1行で出す。
+ * 打てた分は水色、いま打つキーは白い枠（ミスした直後は橙の枠で揺らす）、この先は薄く。色だけでなく枠でも分かる
+ */
+.romaji {
+  margin-top: -0.4rem;
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.romajiTyped {
+  color: var(--color-correct);
+}
+
+.romajiCurrent {
+  display: inline-block;
+  padding: 0 0.15em;
+  border: 2px solid var(--color-text);
+  color: var(--color-text);
+  letter-spacing: 0;
+}
+
+.romajiMiss {
+  border-color: var(--color-miss);
+  color: var(--color-miss);
+  animation: shake 0.25s ease-in-out;
+}
+
+.romajiRest {
+  color: var(--color-text-muted);
+}
+
 /* 英語の空白の印 ␣。打つ文字ではないので薄く小さく */
 .spaceMark {
   color: var(--color-text-muted);
@@ -422,7 +458,8 @@
 @media (prefers-reduced-motion: reduce) {
   .shake,
   .cpuMarker,
-  .cpuStunned {
+  .cpuStunned,
+  .romajiMiss {
     animation: none;
   }
 }
@@ -600,6 +637,11 @@
     margin-top: 0.1rem;
   }
 
+  .romaji {
+    margin-top: -0.5rem;
+    font-size: 22px;
+  }
+
   .nextKeyCap {
     min-width: 68px;
     height: 68px;
@@ -676,6 +718,10 @@
 
   .dock {
     margin-top: 0;
+  }
+
+  .romaji {
+    font-size: 18px;
   }
 
   .nextKeyCap {

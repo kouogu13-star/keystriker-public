@@ -96,6 +96,8 @@ export interface Messages {
   readonly keyCorrect: (key: string) => string;
   /** 違うキーを押したとき。key は押したキー。✕ を付けて、色が見えなくてもミスだとわかるようにする */
   readonly keyMiss: (key: string) => string;
+  /** ミスの文の後ろに足す、正しいキー（2026-11-29） */
+  readonly keyMissExpected: (key: string) => string;
   /** 日本語入力（IME）がオンだと反応しない、という注意 */
   readonly imeHint: string;
   /** 日本語入力（IME）がオンのままキーを押したときに、状態の文として出す知らせ */
@@ -325,6 +327,7 @@ const ja: Messages = {
   raceLoseFar: (gap) => `最後まで打ち切れたね！ CPU との差は ${gap} 秒。少しずつ縮めていこう`,
   keyCorrect: (key) => `OK（${key}）`,
   keyMiss: (key) => `✕ ミス（${key} は違うよ）`,
+  keyMissExpected: (key) => `　正しくは ${key}`,
   imeHint: "日本語入力（IME）がオンだと反応しない。半角英数にしてから打ってね。",
   imeOnWarning: "！ 日本語入力（IME）がオンになっているよ。半角英数に切り替えると打てるよ",
   resultHeading: "結果",
