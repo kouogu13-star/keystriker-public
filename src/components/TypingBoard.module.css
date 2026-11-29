@@ -60,8 +60,11 @@
   align-items: center;
   /* レースの進み具合を足した分、すき間を少し詰めて、ノートPCの画面（高さ 730px 前後）でも下まで収める */
   gap: 0.7rem;
-  padding: 0.25rem 60px 1.5rem;
+  /* 左右の余白は、狭い画面ほど減らす（16〜60px）。かなの列の幅を少しでも取るため（2026-11-29） */
+  padding: 0.25rem clamp(16px, 4vw, 60px) 1.5rem;
   text-align: center;
+  /* かなの列が、この中の幅に合わせてマスを縮められるようにする（.reading の --cell-w） */
+  container-type: inline-size;
 }
 
 /* カウントダウンの数字（3・2・1・スタート！）。数字が消えても高さが残るよう、最小の高さを取る */
@@ -161,23 +164,33 @@
   overflow-wrap: anywhere;
 }
 
-/* かなの列。1マス幅 84px、マスの間 10px。狭い画面では折り返す */
+/*
+ * かなの列。1マス幅 84px、マスの間 10px。
+ * 折り返さずに1行に並べ、入りきらないときはマスと文字を縮める（2026-11-29）。
+ * 前は折り返していて、幅 770px の画面で「げーむじっき／ょう」と語の途中で割れ、小さい「ょ」が行の頭に残った。
+ * 盤面も縦に伸びて、レースの進み具合とバトルの欄が画面の外に出ていた（おぐこうの試遊）。
+ * マスの数は盤面が --cells で渡す。幅は .stage の中の幅（100cqi）から計算する
+ */
 .reading {
+  --gap: 10px;
+  --cell-max: 84px;
+  /* 文字の大きさは、マスの幅 × この割合（かなは 64 ÷ 84）。上限は --cell-font-max */
+  --font-ratio: 0.76;
+  --cell-font-max: 64px;
+  --cell-w: min(var(--cell-max), calc((100cqi - var(--gap) * (var(--cells, 1) - 1)) / var(--cells, 1)));
+
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 10px;
+  gap: var(--gap);
   margin-top: 0.5rem;
 }
 
-/* 英語のマス（2026-11-18）。英字はかなより細いので、マスを 46px、間を 2px に詰める */
+/* 英語のマス（2026-11-18）。英字はかなより細いので、マスを 46px、間を 2px に詰める。文字は 64px のまま（64 ÷ 46） */
 .readingEn {
-  gap: 2px;
-}
-
-.readingEn .column,
-.readingEn .cell {
-  width: 46px;
+  --gap: 2px;
+  --cell-max: 46px;
+  --font-ratio: 1.39;
 }
 
 /* 英語の空白の印 ␣。打つ文字ではないので薄く小さく */
@@ -200,7 +213,7 @@
   display: grid;
   grid-template-rows: 56px 96px 34px;
   justify-items: center;
-  width: 84px;
+  width: var(--cell-w, 84px);
 }
 
 /* 上の段: CPU の ▼ を上、✕ をかなのすぐ上に置く（段を分けて重ならないようにする） */
@@ -232,13 +245,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 84px;
+  width: var(--cell-w, 84px);
   height: 96px;
   border: 3px solid transparent;
   border-radius: var(--radius-cell);
   color: var(--color-text);
   font-family: var(--font-body);
-  font-size: 64px;
+  font-size: min(var(--cell-font-max, 64px), calc(var(--cell-w, 84px) * var(--font-ratio, 0.76)));
   font-weight: 900;
   line-height: 1;
   text-decoration-thickness: 5px;
@@ -579,7 +592,7 @@
 
   .cell {
     height: 84px;
-    font-size: 56px;
+    font-size: min(56px, calc(var(--cell-w, 84px) * var(--font-ratio, 0.76)));
     text-underline-offset: 10px;
   }
 
@@ -652,7 +665,7 @@
 
   .cell {
     height: 72px;
-    font-size: 48px;
+    font-size: min(48px, calc(var(--cell-w, 84px) * var(--font-ratio, 0.76)));
     text-decoration-thickness: 4px;
     text-underline-offset: 8px;
   }

@@ -5,7 +5,7 @@
 // 正誤は色だけに頼らず、下線（打てた）・枠（いま打つ）・✕印と点線（ミス）でも伝える。
 // 盤面を作るたびに 3・2・1 のカウントダウンをして、0 から打てるようにする。流れの決まりは src/lib/raceFlow.ts。
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   cpuFinishMs,
   cpuKanaAt,
@@ -812,7 +812,11 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
             段を分けて、✕・▼・枠・下線・◆ が重ならないようにする。かなの文字は光らせない
           */}
           {/* 英語は1文字が細いので、マスを詰める（readingEn）。かなの幅のままだと「g o l d」のように離れ、語の切れ目が分かりにくい */}
-          <p className={kit.language === "en" ? `${styles.reading} ${styles.readingEn}` : styles.reading}>
+          {/* マスの数を CSS に渡す。入りきらないときは、折り返さずにマスと文字を縮める（TypingBoard.module.css の .reading） */}
+          <p
+            className={kit.language === "en" ? `${styles.reading} ${styles.readingEn}` : styles.reading}
+            style={{ "--cells": cells.length } as CSSProperties}
+          >
             {cells.map((cell, index) => {
               const shaking = justMissed && cell.state === "current";
               return (
