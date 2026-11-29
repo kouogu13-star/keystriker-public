@@ -911,12 +911,19 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                 : m.weakLegend(shownWeakKeys.map((key) => describeKey(key, m).toUpperCase()).join("・"))}
             </p>
           ) : null}
-          <p className={styles.cpuStatus} aria-live="polite">
-            {cpuStatusText}
-          </p>
-          <p className={imeOn ? `${styles.status} ${styles.statusWarn}` : styles.status} aria-live="polite">
-            {statusMessage(view, race, imeOn, m)}
-          </p>
+          {/*
+            お知らせの1段（2026-11-29）。左に自分のキーの判定（OK・ミスと正しいキー・IME の知らせ）、右に CPU の様子。
+            前は2段に分けていたが、盤面の下に文の段が続いて読みにくかったので1段にまとめた。
+            読み上げは、それぞれの文が変わったときに別々に伝わるよう、aria-live を分けたままにする
+          */}
+          <div className={styles.notice}>
+            <p className={imeOn ? `${styles.status} ${styles.statusWarn}` : styles.status} aria-live="polite">
+              {statusMessage(view, race, imeOn, m)}
+            </p>
+            <p className={styles.cpuStatus} aria-live="polite">
+              {cpuStatusText}
+            </p>
+          </div>
 
           {/* 下: 左に NEXT KEY（水色の塗りの大きなキー）、右に MISS と WEAK HIT の数 */}
           <div className={styles.dock}>
@@ -948,7 +955,9 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
             </dl>
           </div>
 
-          <p className={styles.hint}>{m.imeHint}</p>
+          {/* IME の注意は、試合の1キー目を押すまでだけ出す（打ち始めたら要らないので消して、画面の文を減らす。2026-11-29）。
+              IME がオンのまま打ったときは、お知らせの段で別に伝える。盤面のいちばん下なので、消えても上の段は動かない */}
+          {wordIndex === 0 && view.lastKey === null ? <p className={styles.hint}>{m.imeHint}</p> : null}
         </div>
       )}
     </section>

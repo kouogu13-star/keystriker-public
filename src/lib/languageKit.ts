@@ -24,7 +24,9 @@ export interface LanguageKit {
 
 export const japaneseKit: LanguageKit = {
   language: "ja",
-  createEngine: () => new JapaneseEngine(),
+  // 盤面に出す打ち方（次のキー・ローマ字の行）は、よく見かけるヘボン式（shi・tsu・ju）を先に見せる（2026-11-29）。
+  // 判定はどの打ち方でも通り、CPU の進み方（basicStrokeProgress）は変えない
+  createEngine: () => new JapaneseEngine({ preferHepburn: true }),
   strokeProgress: basicStrokeProgress,
   weakIndexes: weakKanaIndexes,
 };

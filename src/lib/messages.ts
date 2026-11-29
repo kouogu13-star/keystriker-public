@@ -250,6 +250,8 @@ export interface Messages {
   /** コンボの欄。項目名、次の攻撃までの語の数（value）、攻撃が出たとき、上限で効かなかったとき */
   readonly labelCombo: string;
   readonly comboToAttack: (value: string) => string;
+  /** いまの語でミスを1回して、もう1回ミスするとコンボが 0 に戻るとき */
+  readonly comboLastChance: (value: string) => string;
   readonly comboAttack: string;
   readonly comboAttackCapped: string;
   readonly comboAttackCpuFinished: string;
@@ -430,11 +432,12 @@ const ja: Messages = {
   modeRaceNote: "10語を CPU より先に打ち切る",
   modeBattleEn: "BATTLE",
   modeBattleName: "BATTLE RACE",
-  // 数（3語・0.5秒）は battleRace.ts の COMBO_WORDS_PER_ATTACK・COMBO_ATTACK_STUN_MS と合わせる
-  modeBattleNote: "3語ミスなしで攻撃。予告が来たら、ミス1回までならガード",
+  // 数（3語・ミス1回まで）は battleRace.ts の COMBO_WORDS_PER_ATTACK・COMBO_MISSES_ALLOWED・GUARD_MISSES_ALLOWED と合わせる
+  modeBattleNote: "ミス1回までの語が3つ続くと攻撃。予告が来たら、ミス1回までならガード",
   battleTag: "BATTLE",
   labelCombo: "COMBO",
-  comboToAttack: (value) => `ミスなしであと ${value} 語 → CPU をひるませる`,
+  comboToAttack: (value) => `あと ${value} 語で攻撃（ミス1回まで OK）`,
+  comboLastChance: (value) => `！ もうミスできない（あと ${value} 語で攻撃）`,
   comboAttack: "COMBO ATTACK！ CPU がひるんだ",
   comboAttackCapped: "COMBO ATTACK！（ひるみの上限で効かなかった）",
   comboAttackCpuFinished: "COMBO ATTACK！（CPU はもうゴールしている）",

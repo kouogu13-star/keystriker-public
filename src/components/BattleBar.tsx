@@ -4,6 +4,7 @@
 // 高さは文が変わっても同じにして、下のお題やかなの列が上下に動かないようにする。
 
 import {
+  COMBO_MISSES_ALLOWED,
   COMBO_WORDS_PER_ATTACK,
   guardPhase,
   guardView,
@@ -92,7 +93,9 @@ export function BattleBar({ m, state, wordIndex, attackFlash, cpuRushing, cpuFin
         {/* 攻撃が出たときは、key を変えて文を作り直し、小さな動きを毎回やり直す */}
         <span key={attackFlash === null ? "combo" : `attack-${attackFlash.id}`} className={styles.comboText} aria-live="polite">
           {attackFlash === null
-            ? m.comboToAttack(String(remaining))
+            ? state.wordClean && state.wordMisses >= COMBO_MISSES_ALLOWED
+              ? m.comboLastChance(String(remaining))
+              : m.comboToAttack(String(remaining))
             : attackFlash.result === "hit"
               ? m.comboAttack
               : attackFlash.result === "capped"

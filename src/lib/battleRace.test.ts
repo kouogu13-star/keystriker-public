@@ -6,6 +6,7 @@ import {
   BATTLE_STUN_TOTAL_CAP_MS,
   battleStep,
   COMBO_ATTACK_STUN_MS,
+  COMBO_MISSES_ALLOWED,
   CPU_RUSH_MS,
   CPU_RUSH_RATE,
   cpuRushFrom,
@@ -93,11 +94,41 @@ describe("battleStep のコンボ攻撃", () => {
     expect(state.attacks).toBe(3);
   });
 
-  it("ミスした瞬間にコンボは 0 に戻り、その語はコンボに数えない", () => {
+  it(`1語のミスが ${COMBO_MISSES_ALLOWED} 回までなら、その語もコンボに数える`, () => {
     let state = cleanWord(cleanWord(startBattle(null), 0).state, 1).state;
+    for (let miss = 0; miss < COMBO_MISSES_ALLOWED; miss += 1) {
+      state = battleStep(state, MISS(2)).state;
+    }
+    expect(state.combo).toBe(2);
+    expect(state.wordClean).toBe(true);
+    expect(state.wordMisses).toBe(COMBO_MISSES_ALLOWED);
+    const finished = battleStep(state, FINISH(2));
+    expect(finished.attack).toBe(true);
+    expect(finished.state.combo).toBe(3);
+    // 次の語では、ミスの数え直し
+    expect(finished.state.wordMisses).toBe(0);
+  });
+
+  it("ミスの数は語ごとに数え直す（別の語の1回ずつでは 0 に戻らない）", () => {
+    let state = startBattle(null);
+    for (let word = 0; word < 3; word += 1) {
+      state = battleStep(state, MISS(word)).state;
+      state = battleStep(state, FINISH(word)).state;
+    }
+    expect(state.combo).toBe(3);
+    expect(state.attacks).toBe(1);
+  });
+
+  it("許す数を超えたミスの瞬間にコンボは 0 に戻り、その語はコンボに数えない", () => {
+    let state = cleanWord(cleanWord(startBattle(null), 0).state, 1).state;
+    expect(state.combo).toBe(2);
+    for (let miss = 0; miss < COMBO_MISSES_ALLOWED; miss += 1) {
+      state = battleStep(state, MISS(2)).state;
+    }
     expect(state.combo).toBe(2);
     state = battleStep(state, MISS(2)).state;
     expect(state.combo).toBe(0);
+    expect(state.wordClean).toBe(false);
     const finished = battleStep(state, FINISH(2));
     expect(finished.attack).toBe(false);
     expect(finished.state.combo).toBe(0);
@@ -125,7 +156,7 @@ describe("battleStep のガード", () => {
     expect(after.state.guard).toBe("blocked");
   });
 
-  it(`ガードの語のミスは ${GUARD_MISSES_ALLOWED} 回まで許す。そのまま打ち切ればガード成功（コンボには数えない）`, () => {
+  it(`ガードの語のミスは ${GUARD_MISSES_ALLOWED} 回まで許す。そのまま打ち切ればガード成功（コンボにも数える）`, () => {
     let state = cleanWord(startBattle(1), 0).state;
     for (let miss = 0; miss < GUARD_MISSES_ALLOWED; miss += 1) {
       const step = battleStep(state, MISS(1));
@@ -137,9 +168,9 @@ describe("battleStep のガード", () => {
     const finished = battleStep(state, FINISH(1));
     expect(finished.guardBlocked).toBe(true);
     expect(finished.state.guard).toBe("blocked");
-    // ミスした語なので、コンボは 0 のまま
+    // ミスが許す数までなので、コンボにも数える（1語目と合わせて 2）
     expect(finished.attack).toBe(false);
-    expect(finished.state.combo).toBe(0);
+    expect(finished.state.combo).toBe(2);
   });
 
   it("許す数を超えたミスの瞬間に失敗。その後のミスでは、もう失敗は起きない", () => {

@@ -40,6 +40,21 @@ interface ParseState {
   readonly rank: readonly number[];
 }
 
+/**
+ * 画面に出す打ち方（次のキー・ローマ字の行）で優先する、ヘボン式の打ち方（2026-11-29）。
+ * 判定はどの打ち方でも通る。CPU の進み方（basicStrokes.ts）も変えない。見せ方だけを、よく見かける形にする
+ */
+const HEPBURN = new Set([
+  "shi", "chi", "tsu", "fu", "ji",
+  "sha", "shu", "sho", "cha", "chu", "cho", "ja", "ju", "jo",
+  "she", "che", "je",
+]);
+
+export interface JapaneseEngineOptions {
+  /** 次に押すキーとローマ字の行で、ヘボン式（shi・tsu・ju など）を先に見せる。省略すると基本の打ち方（si・tu・zyu） */
+  readonly preferHepburn?: boolean;
+}
+
 /** 「っ」の重ね打ちを、基本の打ち方より優先して扱うための番号 */
 const DOUBLE_RANK = -1;
 
@@ -84,6 +99,22 @@ export class JapaneseEngine implements BoardEngine {
   private states: readonly ParseState[] = [];
   private started = false;
   private finished = false;
+  private readonly preferHepburn: boolean;
+
+  constructor(options: JapaneseEngineOptions = {}) {
+    this.preferHepburn = options.preferHepburn === true;
+  }
+
+  /** 見せる打ち方を選ぶ。ヘボン式を優先するときは、合う候補の中のヘボン式、無ければ先頭 */
+  private pickShown(candidates: readonly string[]): string | undefined {
+    if (this.preferHepburn) {
+      const hepburn = candidates.find((candidate) => HEPBURN.has(candidate));
+      if (hepburn !== undefined) {
+        return hepburn;
+      }
+    }
+    return candidates[0];
+  }
 
   /**
    * お題をセットして、最初の状態にする。
@@ -300,8 +331,8 @@ export class JapaneseEngine implements BoardEngine {
 
     // 打ちかけがあるとき: 合っている候補のうち、先頭のものの続き
     if (state.typed !== "") {
-      const candidate = unit.candidates.find(
-        (c) => c.startsWith(state.typed) && c.length > state.typed.length,
+      const candidate = this.pickShown(
+        unit.candidates.filter((c) => c.startsWith(state.typed) && c.length > state.typed.length),
       );
       return candidate === undefined ? null : candidate.charAt(state.typed.length);
     }
@@ -309,7 +340,7 @@ export class JapaneseEngine implements BoardEngine {
     // 「っ」は、次の子音を重ねるのが基本の打ち方
     if (unit.kind === "sokuon") {
       const following = this.units[state.unitIndex + 1];
-      const head = following?.kind === "normal" ? following.candidates[0]?.charAt(0) : undefined;
+      const head = following?.kind === "normal" ? this.pickShown(following.candidates)?.charAt(0) : undefined;
       if (
         head !== undefined &&
         DOUBLING_KEY.test(head) &&
@@ -319,7 +350,7 @@ export class JapaneseEngine implements BoardEngine {
       }
     }
 
-    const candidate = unit.candidates.find((c) => isAllowedAfterDouble(c, state.mustStart));
+    const candidate = this.pickShown(unit.candidates.filter((c) => isAllowedAfterDouble(c, state.mustStart)));
     return candidate === undefined ? null : candidate.charAt(0);
   }
 }

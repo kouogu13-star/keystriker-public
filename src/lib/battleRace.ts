@@ -1,8 +1,8 @@
 // BATTLE RACE（タイピングレースに攻撃と防御を足した試合）のルール。画面に依存しない純粋な関数にして、単体テストで確かめる。
 // 決まり（おぐこう確定 2026-11-23。数値は試作用の仮置きで、遊んでから見直す）:
 //   - 基本は通常レースと同じ。10語を CPU より先に打ち切った方の勝ち
-//   - コンボ攻撃: 語をミスなしで打ち切るとコンボが1つ増え、3つたまるたびに CPU が 0.5秒ひるむ（3・6・9語目…）。
-//     ミスした瞬間にコンボは 0 に戻る
+//   - コンボ攻撃: 語をミス1回までで打ち切るとコンボが1つ増え、3つたまるたびに CPU が 0.5秒ひるむ（3・6・9語目…）。
+//     1語で2回目のミスをした瞬間にコンボは 0 に戻る（2026-11-29 に「ミスなし」から広げた。COMBO_MISSES_ALLOWED）
 //   - 苦手キーの ◆ は今までどおり（1回 0.2秒、◆ だけの合計は 1.0秒まで）
 //   - ひるみの合計は、◆ とコンボ攻撃を合わせて 1.5秒まで。◆ を使い切った人にも、コンボ攻撃が効く余地を残すため
 //     （0.15秒・合計 1.0秒の案だと、CPU 40 WPM で 0.5キー分しか止まらず、画面で見えなかった）
@@ -17,8 +17,14 @@ import type { GameMode } from "@/types/typing";
 import { WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS } from "./cpuSpeed";
 import { stunIntervals, stunIntervalsOf, totalStunMs, type RushInterval, type StunInterval } from "./cpuRival";
 
-/** コンボ攻撃が出る、ミスなしの語の数（3語ごと） */
+/** コンボ攻撃が出る、コンボに数えた語の数（3語ごと） */
 export const COMBO_WORDS_PER_ATTACK = 3;
+/**
+ * コンボに数える語で許すミスの数。これを超えたら（1 なら2回目のミスで）コンボは 0 に戻る。
+ * はじめは「ミスなし」だったが、正確さ 87.6% のおぐこうの試し打ちでコンボ攻撃が1回も出ず、
+ * 攻撃がほぼ見えないルールになっていたため、ガードと同じ「ミス1回まで」にそろえた（2026-11-29）
+ */
+export const COMBO_MISSES_ALLOWED = 1;
 /** コンボ攻撃1回で CPU がひるむ時間（ミリ秒） */
 export const COMBO_ATTACK_STUN_MS = 500;
 /** BATTLE RACE で CPU がひるむ時間の合計の上限（◆ とコンボ攻撃を合わせて。ミリ秒） */
@@ -55,10 +61,12 @@ export type GuardResult = "pending" | "blocked" | "failed";
 
 /** 1試合のバトルの状態 */
 export interface BattleState {
-  /** ミスなしで打ち切った語が、いま何語続いているか */
+  /** ミス COMBO_MISSES_ALLOWED 回までで打ち切った語が、いま何語続いているか */
   readonly combo: number;
-  /** いま打っている語を、ここまでミスなしで打てているか */
+  /** いま打っている語が、まだコンボに数えられるか（ミスが許す数を超えていないか） */
   readonly wordClean: boolean;
+  /** いま打っている語でミスした回数 */
+  readonly wordMisses: number;
   /** コンボ攻撃が出た回数（CPU がもうゴールしていて効かなかった回も数える） */
   readonly attacks: number;
   /** ガードする語（0 始まり）。加速攻撃の無い試合は null */
@@ -70,7 +78,7 @@ export interface BattleState {
 
 /** 試合の最初の状態 */
 export function startBattle(guardWord: number | null): BattleState {
-  return { combo: 0, wordClean: true, attacks: 0, guardWord, guard: "pending", guardMisses: 0 };
+  return { combo: 0, wordClean: true, wordMisses: 0, attacks: 0, guardWord, guard: "pending", guardMisses: 0 };
 }
 
 /** 判定に回した1キーの結果 */
@@ -104,8 +112,12 @@ export function battleStep(state: BattleState, key: BattleKey): BattleStep {
   let guardBlocked = false;
   const onGuardWord = state.guardWord !== null && key.wordIndex === state.guardWord && state.guard === "pending";
   if (!key.isCorrect) {
-    // ミスした瞬間にコンボは 0 に戻り、この語はもうコンボに数えない
-    next = { ...next, combo: 0, wordClean: false };
+    // 1語で許すミスの数を超えた瞬間にコンボは 0 に戻り、この語はもうコンボに数えない
+    const wordMisses = next.wordMisses + 1;
+    next = { ...next, wordMisses };
+    if (wordMisses > COMBO_MISSES_ALLOWED) {
+      next = { ...next, combo: 0, wordClean: false };
+    }
     if (onGuardWord) {
       // ガードの語のミスは数えて、許す数を超えた瞬間にガード失敗
       const guardMisses = next.guardMisses + 1;
@@ -128,12 +140,12 @@ export function battleStep(state: BattleState, key: BattleKey): BattleStep {
       guardBlocked = true;
     }
     // 次の語は、まっさらな状態から
-    next = { ...next, wordClean: true };
+    next = { ...next, wordClean: true, wordMisses: 0 };
   }
   return { state: next, attack, guardFailed, guardBlocked };
 }
 
-/** 次のコンボ攻撃まで、あと何語ミスなしで打ち切ればよいか（1〜3） */
+/** 次のコンボ攻撃まで、あと何語（ミス1回までで）打ち切ればよいか（1〜3） */
 export function wordsToNextAttack(combo: number): number {
   const filled = ((Math.trunc(combo) % COMBO_WORDS_PER_ATTACK) + COMBO_WORDS_PER_ATTACK) % COMBO_WORDS_PER_ATTACK;
   return COMBO_WORDS_PER_ATTACK - filled;

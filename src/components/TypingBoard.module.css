@@ -429,11 +429,27 @@
   opacity: 0.6;
 }
 
-/* CPU ゴール・ひるんだ、を伝える文。高さを取っておき、文が出ても下が動かないようにする */
+/* お知らせの1段（2026-11-29）。自分の判定（.status）と CPU の様子（.cpuStatus）を横に並べる。
+   入りきらない狭い画面では折り返す。高さは段で取っておき、文が出ても下が動かないようにする */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.25rem 1.5rem;
+  min-height: 1.5rem;
+}
+
+/* CPU ゴール・ひるんだ・何語目、を伝える文 */
 .cpuStatus {
   min-height: 1.5rem;
   color: var(--color-cpu-light);
   font-weight: 700;
+}
+
+/* CPU の文が空のときは消して、判定の文がちょうど中央に来るようにする（すき間の分ずれないように） */
+.cpuStatus:empty {
+  display: none;
 }
 
 /* ミスしたときの揺れ（いま打つかな）。目印は ✕ と点線で、揺れは補助 */

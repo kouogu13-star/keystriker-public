@@ -47,11 +47,35 @@ describe("JapaneseEngine.previewKeys", () => {
     expect(engine.previewKeys()).toBe("");
   });
 
-  // 全部のお題で、出たローマ字のとおりに打つと、1文字ずつ減りながら、ちょうど最後まで打ち切れる
-  it.each(TOPICS.map((topic) => [topic.text, topic.reading] as const))(
-    "「%s」（%s）は、出たローマ字のとおりに打てば最後まで打てる",
-    (_text, reading) => {
-      const engine = started(reading);
+  it("ヘボン式を優先すると、shi・tsu・ju・sho・chi の形で見せる（判定は変わらない）", () => {
+    const hepburn = (reading: string): JapaneseEngine => {
+      const engine = new JapaneseEngine({ preferHepburn: true });
+      engine.start(reading, reading);
+      return engine;
+    };
+    expect(hepburn("じゅんけっしょう").previewKeys()).toBe("junkesshou");
+    expect(hepburn("ぎゃくしつもん").previewKeys()).toBe("gyakushitsumonn");
+    expect(hepburn("しっち").previewKeys()).toBe("shicchi");
+    expect(hepburn("ふじ").peekExpectedKey()).toBe("f");
+    // si で打っても通り、打った分に合わせて表示が変わる
+    const engine = hepburn("しあい");
+    expect(engine.handleKey("s").isCorrect).toBe(true);
+    expect(engine.previewKeys()).toBe("hiai");
+    expect(engine.handleKey("i").isCorrect).toBe(true);
+    expect(engine.previewKeys()).toBe("ai");
+  });
+
+  // 全部のお題で、出たローマ字のとおりに打つと、1文字ずつ減りながら、ちょうど最後まで打ち切れる（基本の形・ヘボン式の両方）
+  it.each(
+    TOPICS.flatMap((topic) => [
+      [topic.text, topic.reading, false] as const,
+      [topic.text, topic.reading, true] as const,
+    ]),
+  )(
+    "「%s」（%s）は、出たローマ字のとおりに打てば最後まで打てる（ヘボン式優先: %s）",
+    (_text, reading, preferHepburn) => {
+      const engine = new JapaneseEngine({ preferHepburn });
+      engine.start(reading, reading);
       let rest = engine.previewKeys();
       expect(rest.length).toBeGreaterThan(0);
       while (rest.length > 0) {
