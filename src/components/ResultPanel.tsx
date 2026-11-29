@@ -15,6 +15,7 @@ import {
   buildRaceSummary,
   buildResultRows,
   buildWeakHitsRow,
+  splitNumbers,
   type ResultRow,
 } from "@/lib/resultView";
 import type { SessionStats } from "@/lib/stats";
@@ -82,6 +83,26 @@ function Rows({ rows }: { readonly rows: readonly ResultRow[] }) {
   );
 }
 
+/**
+ * 大きな数の欄の文字。数は見出しの字のまま、単位（秒・回・% など）は本文の字で小さく出す。
+ * 見出しの字だと「回」が ■ のように潰れて見えたため（2026-11-29）。読み上げでは、つながった1つの文として読まれる
+ */
+function Figure({ text }: { readonly text: string }) {
+  return (
+    <>
+      {splitNumbers(text).map((part, index) =>
+        part.numeric ? (
+          part.text
+        ) : (
+          <span key={index} className={styles.unit}>
+            {part.text}
+          </span>
+        ),
+      )}
+    </>
+  );
+}
+
 export function ResultPanel({ result, m, growth, storageFailed, actions }: ResultPanelProps) {
   const statRows = buildResultRows(result.stats, m);
   const race = buildRaceSummary(result.race, m);
@@ -120,7 +141,7 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
             {playerRow === undefined ? null : (
               <div className={styles.side}>
                 <dt>{playerRow.label}</dt>
-                <dd className={styles.sideTime}>{playerRow.value}</dd>
+                <dd className={styles.sideTime}><Figure text={playerRow.value} /></dd>
               </div>
             )}
             {/* VS は見た目の区切り。読み上げでは、2つの組で伝わる */}
@@ -130,7 +151,7 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
             {cpuRow === undefined ? null : (
               <div className={`${styles.side} ${styles.sideCpu}`}>
                 <dt>{cpuRow.label}</dt>
-                <dd className={styles.sideTime}>{cpuRow.value}</dd>
+                <dd className={styles.sideTime}><Figure text={cpuRow.value} /></dd>
               </div>
             )}
           </dl>
@@ -154,7 +175,7 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
               {statLabel(row.id, m)}
               {row.id === "wpm" ? <span className={styles.statNote}>{m.labelWpmNote}</span> : null}
             </dt>
-            <dd className={styles.statValue}>{row.value}</dd>
+            <dd className={styles.statValue}><Figure text={row.value} /></dd>
           </div>
         ))}
       </dl>
@@ -174,7 +195,13 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
                   <p key={row.id} className={styles.extraLabel}>
                     {row.label}
                     {/* ガードの結果（成功・失敗）は日本語の文なので、太い見出しの字ではなく本文の字で出す */}
-                    <span className={row.id === "guard" ? styles.guardValue : styles.weakHitValue}>{row.value}</span>
+                    {row.id === "guard" ? (
+                      <span className={styles.guardValue}>{row.value}</span>
+                    ) : (
+                      <span className={styles.weakHitValue}>
+                        <Figure text={row.value} />
+                      </span>
+                    )}
                   </p>
                 ),
               )}
@@ -184,7 +211,7 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
             <div className={styles.extra}>
               <p className={styles.extraLabel}>
                 {m.labelWeakHit}
-                <span className={styles.weakHitValue}>{weakHitsRow.value}</span>
+                <span className={styles.weakHitValue}><Figure text={weakHitsRow.value} /></span>
               </p>
               {result.weak.keys.length > 0 ? (
                 <>

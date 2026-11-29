@@ -240,6 +240,18 @@
   letter-spacing: 0;
 }
 
+/*
+ * 大きな数の横の単位（秒・回・% など）。本文の字で、数より小さく出す（2026-11-29）。
+ * 見出しの字（Dela Gothic One）だと「回」の中の四角が潰れて ■ に見えたため
+ */
+.unit {
+  margin-left: 0.08em;
+  font-family: var(--font-body);
+  font-size: 0.5em;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
 /* BATTLE RACE のガードの結果（成功・失敗・なし）。日本語の短い文なので、本文の字で太く出す */
 .guardValue {
   color: var(--color-text);

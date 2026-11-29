@@ -27,6 +27,25 @@ export interface ResultRow {
   readonly value: string;
 }
 
+/** 結果の数の文字を、数の部分とそれ以外（単位や括弧）に分けたもの */
+export interface TextPart {
+  readonly text: string;
+  /** 数の部分か（数字と小数点） */
+  readonly numeric: boolean;
+}
+
+/**
+ * 「13 回」「38.0 秒」「87.6%」のような文字を、数とそれ以外に分ける。
+ * 数は太い見出しの字（Dela Gothic One）で、単位は本文の字で出すため。
+ * 見出しの字だと「回」の中の四角が潰れて ■ に見えた（2026-11-29、おぐこうの試遊。Claude Code の調べ）
+ */
+export function splitNumbers(text: string): TextPart[] {
+  return text
+    .split(/([0-9][0-9.,]*)/u)
+    .filter((part) => part !== "")
+    .map((part) => ({ text: part, numeric: /^[0-9]/u.test(part) }));
+}
+
 /**
  * 値に単位を付ける。値が無いとき（「—」）は単位を付けない。
  * 「— 秒」や「—%」のような、意味の通らない表示を防ぐため。
