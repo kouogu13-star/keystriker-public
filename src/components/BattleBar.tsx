@@ -11,6 +11,7 @@ import {
   wordsToNextAttack,
   type AttackResult,
   type BattleState,
+  type GuardPhase,
   type GuardView,
 } from "@/lib/battleRace";
 import type { Messages } from "@/lib/messages";
@@ -61,6 +62,22 @@ function guardText(view: GuardView, state: BattleState, m: Messages): string {
   }
 }
 
+/**
+ * コンボの文（攻撃が出た直後以外）。
+ * - この語でミスが許す数を超えた: もうこの語は数えないので、「次の語から あと ◯ 語」
+ * - この語でミスを許す数まで使った: 「もうミスできない」。ただしガードの語の間は、ガードの欄が同じことを言うので出さない
+ *   （同じ文が2か所に出て、読み上げでも2回続くのを避ける。2026-11-30 Claude Code のレビュー）
+ */
+function comboText(state: BattleState, phase: GuardPhase, remaining: number, m: Messages): string {
+  if (!state.wordClean) {
+    return m.comboNextWord(String(remaining));
+  }
+  if (state.wordMisses >= COMBO_MISSES_ALLOWED && phase !== "active") {
+    return m.comboLastChance(String(remaining));
+  }
+  return m.comboToAttack(String(remaining));
+}
+
 export function BattleBar({ m, state, wordIndex, attackFlash, cpuRushing, cpuFinished, rushApplied }: BattleBarProps) {
   const remaining = wordsToNextAttack(state.combo);
   // たまったコンボの数（0〜2）。3つたまった瞬間に攻撃が出て、0 に戻る
@@ -93,9 +110,7 @@ export function BattleBar({ m, state, wordIndex, attackFlash, cpuRushing, cpuFin
         {/* 攻撃が出たときは、key を変えて文を作り直し、小さな動きを毎回やり直す */}
         <span key={attackFlash === null ? "combo" : `attack-${attackFlash.id}`} className={styles.comboText} aria-live="polite">
           {attackFlash === null
-            ? state.wordClean && state.wordMisses >= COMBO_MISSES_ALLOWED
-              ? m.comboLastChance(String(remaining))
-              : m.comboToAttack(String(remaining))
+            ? comboText(state, phase, remaining, m)
             : attackFlash.result === "hit"
               ? m.comboAttack
               : attackFlash.result === "capped"

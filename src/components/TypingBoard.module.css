@@ -436,8 +436,32 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: center;
-  gap: 0.25rem 1.5rem;
+  row-gap: 0.25rem;
   min-height: 1.5rem;
+}
+
+/* 2つの文の間は、gap ではなく左右の余白で空ける。CPU の文が空のときに幅 0 になり、判定の文がちょうど中央に来る。
+   空でも display: none にはしない（aria-live の要素は、置いたままでないと出てきた文が読み上げられないことがあるため。
+   2026-11-30 Claude Code のレビュー） */
+.notice > .status,
+.notice > .cpuStatus {
+  padding-inline: 0.75rem;
+}
+
+.notice > .cpuStatus:empty {
+  padding-inline: 0;
+}
+
+/* 狭い画面（860px 以下）では、2つの文を最初から縦に並べ、2行分の高さを取っておく。
+   横に並べて入りきらないときだけ折り返すと、CPU の文（ひるみは 0.2〜0.5秒）が出入りするたびに
+   1行と2行を行き来して、下の NEXT KEY の段がガタつくため */
+@media (max-width: 860px) {
+  .notice {
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 3.25rem;
+  }
 }
 
 /* CPU ゴール・ひるんだ・何語目、を伝える文 */
@@ -445,11 +469,6 @@
   min-height: 1.5rem;
   color: var(--color-cpu-light);
   font-weight: 700;
-}
-
-/* CPU の文が空のときは消して、判定の文がちょうど中央に来るようにする（すき間の分ずれないように） */
-.cpuStatus:empty {
-  display: none;
 }
 
 /* ミスしたときの揺れ（いま打つかな）。目印は ✕ と点線で、揺れは補助 */

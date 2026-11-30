@@ -252,6 +252,8 @@ export interface Messages {
   readonly comboToAttack: (value: string) => string;
   /** いまの語でミスを1回して、もう1回ミスするとコンボが 0 に戻るとき */
   readonly comboLastChance: (value: string) => string;
+  /** いまの語でミスが許す数を超えて、この語はもうコンボに数えないとき */
+  readonly comboNextWord: (value: string) => string;
   readonly comboAttack: string;
   readonly comboAttackCapped: string;
   readonly comboAttackCpuFinished: string;
@@ -438,6 +440,7 @@ const ja: Messages = {
   labelCombo: "COMBO",
   comboToAttack: (value) => `あと ${value} 語で攻撃（ミス1回まで OK）`,
   comboLastChance: (value) => `！ もうミスできない（あと ${value} 語で攻撃）`,
+  comboNextWord: (value) => `この語は数えない。次の語から あと ${value} 語`,
   comboAttack: "COMBO ATTACK！ CPU がひるんだ",
   comboAttackCapped: "COMBO ATTACK！（ひるみの上限で効かなかった）",
   comboAttackCpuFinished: "COMBO ATTACK！（CPU はもうゴールしている）",

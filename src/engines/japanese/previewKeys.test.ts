@@ -55,7 +55,13 @@ describe("JapaneseEngine.previewKeys", () => {
     };
     expect(hepburn("じゅんけっしょう").previewKeys()).toBe("junkesshou");
     expect(hepburn("ぎゃくしつもん").previewKeys()).toBe("gyakushitsumonn");
-    expect(hepburn("しっち").previewKeys()).toBe("shicchi");
+    // 「っち」は、ヘボン式でよく見る tchi の形（cchi でも判定は通る）
+    expect(hepburn("しっち").previewKeys()).toBe("shitchi");
+    expect(hepburn("まっちゃ").previewKeys()).toBe("matcha");
+    const doubled = hepburn("まっちゃ");
+    for (const key of "macc") {
+      expect(doubled.handleKey(key).isCorrect).toBe(true);
+    }
     expect(hepburn("ふじ").peekExpectedKey()).toBe("f");
     // si で打っても通り、打った分に合わせて表示が変わる
     const engine = hepburn("しあい");

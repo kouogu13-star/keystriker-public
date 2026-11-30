@@ -340,7 +340,9 @@ export class JapaneseEngine implements BoardEngine {
     // 「っ」は、次の子音を重ねるのが基本の打ち方
     if (unit.kind === "sokuon") {
       const following = this.units[state.unitIndex + 1];
-      const head = following?.kind === "normal" ? this.pickShown(following.candidates)?.charAt(0) : undefined;
+      const shownNext = following?.kind === "normal" ? this.pickShown(following.candidates) : undefined;
+      // ヘボン式で見せるときは、「っち」「っちゃ」を cchi ではなく、よく見かける tchi・tcha にする（判定は両方通る）
+      const head = this.preferHepburn && shownNext?.startsWith("ch") === true ? "t" : shownNext?.charAt(0);
       if (
         head !== undefined &&
         DOUBLING_KEY.test(head) &&
