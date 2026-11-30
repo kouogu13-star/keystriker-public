@@ -48,6 +48,14 @@ Claude のチャットと Claude Code で、進捗を共有しながら進めて
    - フォルダの移動、dev サーバーの起動、設定ファイルの変更をしたら、次に貼る文の頭に書く
    - dev サーバーや build を動かすと、Next.js が tsconfig.json を自動で書き換える（整形と .next/dev/dev/types の1行）。コミットに混ぜず、git restore tsconfig.json で戻す
 
+## 作業場所の決まり（2026-11-30 おぐこう確定）
+
+C:\dev\typing-game は、おぐこうが VS Code でコードを見るための場所。
+
+- C:\dev\typing-game は常に main のままにする。ここでブランチを切り替えたり、作業ブランチを開いたままにしない
+- 作業は git worktree で別フォルダ（C:\dev\ks-〇〇）を作ってやる。C:\dev\ks-english はチャット側の作業場所なので触らない
+- main に新しいコミットが入ったら、typing-game でも git pull して最新にしておく。未コミットの変更があるときは pull せず、おぐこうに報告する
+
 ## Amlhere と Comet Gravity から引き継いだルール
 
 1. 始める前に
