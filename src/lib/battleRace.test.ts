@@ -4,6 +4,7 @@ import {
   appliedWeakStunMs,
   attackResult,
   BATTLE_STUN_TOTAL_CAP_MS,
+  BATTLE_WEAK_STUN_TOTAL_CAP_MS,
   battleStep,
   COMBO_ATTACK_STUN_MS,
   COMBO_MISSES_ALLOWED,
@@ -19,6 +20,7 @@ import {
   stunCapMs,
   summarizeBattle,
   weakPointsSpent,
+  weakStunCapMs,
   weakStunTotalMs,
   wordsToNextAttack,
   type BattleKey,
@@ -245,17 +247,29 @@ describe("matchStuns（CPU が止まる区間）", () => {
     expect(matchStuns("battle", [], [2000])).toEqual([{ startMs: 2000, endMs: 2000 + COMBO_ATTACK_STUN_MS }]);
   });
 
-  it("◆ だけの合計は、BATTLE RACE でも 1.0秒まで", () => {
+  it("◆ だけの合計は、通常レースは 1.0秒まで、BATTLE RACE は 0.5秒まで", () => {
     const weak = [1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000];
-    expect(totalStunMs(matchStuns("battle", weak, []))).toBe(WEAK_POINT_STUN_TOTAL_CAP_MS);
+    expect(totalStunMs(matchStuns("race", weak, []))).toBe(WEAK_POINT_STUN_TOTAL_CAP_MS);
+    expect(totalStunMs(matchStuns("battle", weak, []))).toBe(BATTLE_WEAK_STUN_TOTAL_CAP_MS);
   });
 
-  it("◆ を使い切った後でも、コンボ攻撃は合計 1.5秒まで効く", () => {
+  it("◆ の上限と合計の上限の差は、コンボ攻撃2回分", () => {
+    expect(BATTLE_STUN_TOTAL_CAP_MS - BATTLE_WEAK_STUN_TOTAL_CAP_MS).toBe(COMBO_ATTACK_STUN_MS * 2);
+  });
+
+  it("◆ を使い切った後でも、コンボ攻撃は2回効き、3回目は合計 1.5秒の上限で効かない", () => {
     const weak = [1000, 2000, 3000, 4000, 5000];
-    const stuns = matchStuns("battle", weak, [10000, 20000]);
-    // ◆ 1.0秒 + コンボ攻撃 0.5秒で上限。2回目のコンボ攻撃は効かない
+    const stuns = matchStuns("battle", weak, [10000, 20000, 30000]);
+    // ◆ 0.5秒 + コンボ攻撃 0.5秒 × 2 で上限
     expect(totalStunMs(stuns)).toBe(BATTLE_STUN_TOTAL_CAP_MS);
-    expect(stuns[stuns.length - 1]).toEqual({ startMs: 10000, endMs: 10500 });
+    expect(stuns.slice(-2)).toEqual([
+      { startMs: 10000, endMs: 10500 },
+      { startMs: 20000, endMs: 20500 },
+    ]);
+  });
+
+  it("◆ を打たない人は、コンボ攻撃3回で合計 1.5秒（今までと同じ）", () => {
+    expect(totalStunMs(matchStuns("battle", [], [10000, 20000, 30000, 40000]))).toBe(BATTLE_STUN_TOTAL_CAP_MS);
   });
 
   it("止まっている途中のひるみは延ばし直す（足さない）", () => {
@@ -265,32 +279,38 @@ describe("matchStuns（CPU が止まる区間）", () => {
 });
 
 describe("◆ の使い切りと、実際に止まった時間", () => {
-  it("◆ だけで 1.0秒に届いたら使い切り", () => {
+  it("◆ だけで上限に届いたら使い切り（通常レース 1.0秒、BATTLE RACE 0.5秒）", () => {
     const weak = [1000, 2000, 3000, 4000, 5000];
-    expect(weakStunTotalMs(weak)).toBe(1000);
-    expect(weakPointsSpent("race", weakStunTotalMs(weak), matchStuns("race", weak, []))).toBe(true);
+    expect(weakStunTotalMs("race", weak)).toBe(1000);
+    expect(weakPointsSpent("race", weakStunTotalMs("race", weak), matchStuns("race", weak, []))).toBe(true);
+    // BATTLE RACE は 3回（0.6秒のうち 0.5秒）で使い切り。2回（0.4秒）ではまだ
+    expect(weakPointsSpent("battle", weakStunTotalMs("battle", [1000, 2000]), matchStuns("battle", [1000, 2000], []))).toBe(false);
+    expect(weakStunTotalMs("battle", weak)).toBe(500);
+    expect(weakPointsSpent("battle", weakStunTotalMs("battle", weak), matchStuns("battle", weak, []))).toBe(true);
   });
 
   it("BATTLE RACE では、コンボ攻撃と合わせて 1.5秒に届いたときも使い切り", () => {
     const weak = [1000];
     const stuns = matchStuns("battle", weak, [2000, 3000, 4000]);
-    expect(weakStunTotalMs(weak)).toBe(200);
-    expect(weakPointsSpent("battle", weakStunTotalMs(weak), stuns)).toBe(true);
+    expect(weakStunTotalMs("battle", weak)).toBe(200);
+    expect(weakPointsSpent("battle", weakStunTotalMs("battle", weak), stuns)).toBe(true);
     // 通常レースなら、コンボ攻撃は無いので使い切りではない
-    expect(weakPointsSpent("race", weakStunTotalMs(weak), matchStuns("race", weak, []))).toBe(false);
+    expect(weakPointsSpent("race", weakStunTotalMs("race", weak), matchStuns("race", weak, []))).toBe(false);
   });
 
   it("◆ で実際に止まった時間は、合計の上限で切られた分を数えない", () => {
     // コンボ攻撃3回で 1.5秒を使い切った後の ◆ は、効いていない
     const weak = [9000];
     const stuns = matchStuns("battle", weak, [1000, 2000, 3000]);
-    expect(appliedWeakStunMs(weak, stuns)).toBe(0);
-    expect(appliedWeakStunMs([1000], matchStuns("battle", [1000], []))).toBe(200);
+    expect(appliedWeakStunMs("battle", weak, stuns)).toBe(0);
+    expect(appliedWeakStunMs("battle", [1000], matchStuns("battle", [1000], []))).toBe(200);
   });
 
   it("上限は試合の種類ごと", () => {
     expect(stunCapMs("race")).toBe(WEAK_POINT_STUN_TOTAL_CAP_MS);
     expect(stunCapMs("battle")).toBe(BATTLE_STUN_TOTAL_CAP_MS);
+    expect(weakStunCapMs("race")).toBe(WEAK_POINT_STUN_TOTAL_CAP_MS);
+    expect(weakStunCapMs("battle")).toBe(BATTLE_WEAK_STUN_TOTAL_CAP_MS);
   });
 });
 

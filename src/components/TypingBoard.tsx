@@ -338,11 +338,11 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   const cpuStrokes = session.ok ? session.course.strokes : null;
   // C2: CPU が止まっている区間（弱点をミスなしで打つたびに増える）。キーの処理の中では ref の方を読む
   const [stuns, setStuns] = useState<readonly StunInterval[]>([]);
-  // ◆ だけで止まった時間の合計（上限をかけた後）。◆ を ◇ に変えるかの判定に使う（キーの処理の中で計算して入れる）
+  // ◆ だけで止まった時間の合計（◆ の上限をかけた後。通常レース 1.0秒、BATTLE RACE 0.5秒）。◆ を ◇ に変えるかの判定に使う（キーの処理の中で計算して入れる）
   const [weakStunMs, setWeakStunMs] = useState(0);
   // ひるみの合計が上限に届いたか。届いたら弱点を打っても CPU は止まらないので、◆ を ◇ に変えて伝える
   // （効かない ◆ が残っていると、遊ぶ人には何が起きたか分からないため。おぐこう確定 2026-11-07）。
-  // BATTLE RACE では、◆ とコンボ攻撃を合わせた上限（1.5秒）に届いたときも ◇ にする（battleRace.ts）
+  // BATTLE RACE では、◆ だけの上限（0.5秒）か、◆ とコンボ攻撃を合わせた上限（1.5秒）に届いたら ◇ にする（battleRace.ts）
   const weakSpent = weakPointsSpent(mode, weakStunMs, stuns);
   const stunsRef = useRef<readonly StunInterval[]>([]);
   // 弱点を打った時刻（0 からのミリ秒）。ここから matchStuns で区間を作り直す
@@ -548,7 +548,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
           stunned = totalStunMs(nextStuns) > totalStunMs(stunsRef.current);
           stunsRef.current = nextStuns;
           setStuns(nextStuns);
-          setWeakStunMs(weakStunTotalMs(stunStartsRef.current));
+          setWeakStunMs(weakStunTotalMs(mode, stunStartsRef.current));
         }
       }
 
@@ -665,7 +665,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                 weak: weakByWord.some((indexes) => indexes.size > 0)
                   ? {
                       hits: weakHitCountRef.current,
-                      stunMs: appliedWeakStunMs(stunStartsRef.current, stunsRef.current),
+                      stunMs: appliedWeakStunMs(mode, stunStartsRef.current, stunsRef.current),
                       keys: shownWeakKeys,
                     }
                   : null,

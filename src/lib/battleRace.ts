@@ -3,8 +3,10 @@
 //   - 基本は通常レースと同じ。10語を CPU より先に打ち切った方の勝ち
 //   - コンボ攻撃: 語をミス1回までで打ち切るとコンボが1つ増え、3つたまるたびに CPU が 0.5秒ひるむ（3・6・9語目…）。
 //     1語で2回目のミスをした瞬間にコンボは 0 に戻る（2026-11-29 に「ミスなし」から広げた。COMBO_MISSES_ALLOWED）
-//   - 苦手キーの ◆ は今までどおり（1回 0.2秒、◆ だけの合計は 1.0秒まで）
-//   - ひるみの合計は、◆ とコンボ攻撃を合わせて 1.5秒まで。◆ を使い切った人にも、コンボ攻撃が効く余地を残すため
+//   - 苦手キーの ◆ は、1回 0.2秒は通常レースと同じ。◆ だけの合計は、通常レースは 1.0秒まで、BATTLE RACE は 0.5秒まで
+//   - ひるみの合計は、◆ とコンボ攻撃を合わせて 1.5秒まで。◆ を使い切った人にも、コンボ攻撃が2回（0.5秒 × 2）は効くように、
+//     BATTLE RACE の ◆ の上限を 0.5秒に下げた（2026-12-04。◆ が 1.0秒だと、使い切った人にはコンボ攻撃が1回しか効かなかった）。
+//     合計の上限 1.5秒は変えない（◆ を打たない人の効き方は今までと同じ）
 //     （0.15秒・合計 1.0秒の案だと、CPU 40 WPM で 0.5キー分しか止まらず、画面で見えなかった）
 //   - CPU の加速攻撃: 1試合に1回。ガードする語を試合の最初に決めて見せておき、その1つ前の語で「次に来る」と予告する。
 //     ガードの語は、ミス1回までなら打ち切ればガード成功。2回目のミスの瞬間にガード失敗で、そこから CPU が3秒間 1.3倍の速さで進む
@@ -29,6 +31,11 @@ export const COMBO_MISSES_ALLOWED = 1;
 export const COMBO_ATTACK_STUN_MS = 500;
 /** BATTLE RACE で CPU がひるむ時間の合計の上限（◆ とコンボ攻撃を合わせて。ミリ秒） */
 export const BATTLE_STUN_TOTAL_CAP_MS = 1500;
+/**
+ * BATTLE RACE で、◆（苦手キー）だけで CPU がひるむ時間の合計の上限（ミリ秒。通常レースは cpuSpeed.ts の 1000 のまま）。
+ * 合計の上限 1.5秒との差（1000）が、コンボ攻撃2回分（COMBO_ATTACK_STUN_MS × 2）になる
+ */
+export const BATTLE_WEAK_STUN_TOTAL_CAP_MS = 500;
 /** ガードに失敗したときに CPU が加速する時間（ミリ秒） */
 export const CPU_RUSH_MS = 3000;
 /** 加速している間の CPU の速さの倍率 */
@@ -240,14 +247,19 @@ export function attackResult(cpuRunning: boolean, stunBeforeMs: number, stunAfte
   return stunAfterMs > stunBeforeMs ? "hit" : "capped";
 }
 
-/** ◆（苦手キー）だけで止まった区間。1回 0.2秒、合計 1.0秒まで（通常レースと同じ） */
-function weakStuns(weakStartsMs: readonly number[]): StunInterval[] {
-  return stunIntervals(weakStartsMs, WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS);
+/** ◆（苦手キー）だけで止まる時間の合計の上限（試合の種類ごと）。通常レースは 1.0秒、BATTLE RACE は 0.5秒 */
+export function weakStunCapMs(mode: GameMode): number {
+  return mode === "battle" ? BATTLE_WEAK_STUN_TOTAL_CAP_MS : WEAK_POINT_STUN_TOTAL_CAP_MS;
+}
+
+/** ◆（苦手キー）だけで止まった区間。1回 0.2秒、合計は weakStunCapMs まで */
+function weakStuns(mode: GameMode, weakStartsMs: readonly number[]): StunInterval[] {
+  return stunIntervals(weakStartsMs, WEAK_POINT_STUN_MS, weakStunCapMs(mode));
 }
 
 /**
  * 試合で CPU が止まっている区間。
- * 通常レースは ◆ だけ（今までと同じ計算）。BATTLE RACE は、上限をかけた ◆ の区間とコンボ攻撃を重ね、合計を 1.5秒までにする
+ * 通常レースは ◆ だけ（今までと同じ計算）。BATTLE RACE は、上限（0.5秒）をかけた ◆ の区間とコンボ攻撃を重ね、合計を 1.5秒までにする
  * @param weakStartsMs ◆ をミスなしで打ち終えた時刻（0 からのミリ秒）
  * @param attackStartsMs コンボ攻撃が出た時刻（0 からのミリ秒）。通常レースでは使わない
  */
@@ -256,7 +268,7 @@ export function matchStuns(
   weakStartsMs: readonly number[],
   attackStartsMs: readonly number[],
 ): StunInterval[] {
-  const weak = weakStuns(weakStartsMs);
+  const weak = weakStuns(mode, weakStartsMs);
   if (mode !== "battle") {
     return weak;
   }
@@ -269,17 +281,18 @@ export function matchStuns(
   );
 }
 
-/** ◆ だけで止まった時間の合計（上限 1.0秒をかけた後）。◆ を ◇ に変えるかの判定に使う */
-export function weakStunTotalMs(weakStartsMs: readonly number[]): number {
-  return totalStunMs(weakStuns(weakStartsMs));
+/** ◆ だけで止まった時間の合計（◆ の上限をかけた後）。◆ を ◇ に変えるかの判定に使う */
+export function weakStunTotalMs(mode: GameMode, weakStartsMs: readonly number[]): number {
+  return totalStunMs(weakStuns(mode, weakStartsMs));
 }
 
 /**
  * ◆ を使い切ったか（◇ にして、もう効かないことを伝える）。
- * ◆ だけの合計が 1.0秒に届いたとき。BATTLE RACE では、◆ とコンボ攻撃を合わせた合計が 1.5秒に届いたときも
+ * ◆ だけの合計が、その試合の ◆ の上限（通常レース 1.0秒、BATTLE RACE 0.5秒）に届いたとき。
+ * BATTLE RACE では、◆ とコンボ攻撃を合わせた合計が 1.5秒に届いたときも
  */
 export function weakPointsSpent(mode: GameMode, weakStunMs: number, stuns: readonly StunInterval[]): boolean {
-  if (weakStunMs >= WEAK_POINT_STUN_TOTAL_CAP_MS) {
+  if (weakStunMs >= weakStunCapMs(mode)) {
     return true;
   }
   return mode === "battle" && totalStunMs(stuns) >= BATTLE_STUN_TOTAL_CAP_MS;
@@ -306,8 +319,12 @@ export function overlapMs(a: readonly StunInterval[], b: readonly StunInterval[]
 }
 
 /** ◆ で実際に止まった時間（BATTLE RACE で、合計の上限に切られた分は数えない） */
-export function appliedWeakStunMs(weakStartsMs: readonly number[], stuns: readonly StunInterval[]): number {
-  return overlapMs(weakStuns(weakStartsMs), stuns);
+export function appliedWeakStunMs(
+  mode: GameMode,
+  weakStartsMs: readonly number[],
+  stuns: readonly StunInterval[],
+): number {
+  return overlapMs(weakStuns(mode, weakStartsMs), stuns);
 }
 
 /** ガードに失敗した時刻から、CPU が加速する区間を作る（時刻は整数のミリ秒に丸める） */

@@ -104,7 +104,7 @@ RECORD 画面の折れ線グラフは、グラフのライブラリを入れず�
 |---|---|
 | フレームワーク | Next.js 16（App Router）、React 19 |
 | 言語 | TypeScript（any を使わない） |
-| テスト | Vitest（単体テスト 1747 件） |
+| テスト | Vitest（単体テスト 1749 件） |
 | 公開 | Vercel |
 | 保存 | ブラウザの localStorage（SessionRepository 経由） |
 

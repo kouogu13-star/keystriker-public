@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
 import {
   BATTLE_STUN_TOTAL_CAP_MS,
+  BATTLE_WEAK_STUN_TOTAL_CAP_MS,
   battleStep,
   COMBO_ATTACK_STUN_MS,
   CPU_RUSH_MS,
@@ -33,6 +34,8 @@ interface MatchOutcome {
   readonly playerMs: number;
   readonly raceCpuMs: number;
   readonly battleCpuMs: number;
+  /** BATTLE RACE で、コンボ攻撃だけを抜いた CPU のタイム（◆ と加速はそのまま）。コンボ攻撃が足した分を見るための比べ先 */
+  readonly battleNoComboCpuMs: number;
   readonly attacks: number;
 }
 
@@ -78,6 +81,7 @@ function simulateMatch(
     playerMs: now,
     raceCpuMs: cpuFinishMs(cpu, totalKeys, matchStuns("race", weakStartsMs, [])),
     battleCpuMs: cpuFinishMs(cpu, totalKeys, matchStuns("battle", weakStartsMs, attackStarts), rushes),
+    battleNoComboCpuMs: cpuFinishMs(cpu, totalKeys, matchStuns("battle", weakStartsMs, []), rushes),
     attacks: attackStarts.length,
   };
 }
@@ -103,6 +107,8 @@ const LANGUAGES: readonly Language[] = ["ja", "en"];
 // 試合の前半で ◆ を6回打った人（0.2秒 × 6 で、◆ だけの上限 1.0秒を使い切る）
 const WEAK_SPENT_EARLY: readonly number[] = [1500, 3000, 4500, 6000, 7500, 9000];
 const MAX_RUSH_GAIN_MS = CPU_RUSH_MS * (CPU_RUSH_RATE - 1);
+// BATTLE RACE の ◆ は、通常レースより 0.5秒 少ない（コンボ攻撃が出なければ、その分だけ CPU のタイムが短い）
+const BATTLE_WEAK_REDUCTION_MS = WEAK_POINT_STUN_TOTAL_CAP_MS - BATTLE_WEAK_STUN_TOTAL_CAP_MS;
 
 describe("BATTLE RACE の釣り合い（たくさんの試合で）", () => {
   it("CPU のタイムの変わり幅は、決めた範囲に収まる（ひるみで最大 +1.5秒、加速で最大 −0.9秒）", () => {
@@ -121,21 +127,24 @@ describe("BATTLE RACE の釣り合い（たくさんの試合で）", () => {
     }
   });
 
-  it("◆ で 1.0秒を使い切った人でも、コンボ攻撃は残りの 0.5秒まで効く（◆ と上限を取り合っても範囲に収まる）", () => {
+  it("◆ を使い切った人でも、コンボ攻撃は2回（1.0秒）効く（◆ と上限を取り合っても範囲に収まる）", () => {
     for (const language of LANGUAGES) {
       const outcomes = simulateMany(language, { wpm: 45, missRate: 0.02 }, 45, 200, WEAK_SPENT_EARLY);
       for (const outcome of outcomes) {
-        // 通常レースの CPU のタイムには、もう ◆ の 1.0秒が入っている。BATTLE RACE で足せるのは、残りの 0.5秒まで
+        // 通常レースの CPU のタイムには ◆ の 1.0秒が入り、BATTLE RACE の ◆ は 0.5秒まで。
+        // 差は、合計の上限 1.5秒 − 通常レースの ◆ 1.0秒 = +0.5秒 まで（◆ が 0.5秒 少ない分を、コンボ攻撃の 1.0秒 が埋める）
         const diff = outcome.battleCpuMs - outcome.raceCpuMs;
         expect(diff).toBeLessThanOrEqual(BATTLE_STUN_TOTAL_CAP_MS - WEAK_POINT_STUN_TOTAL_CAP_MS + 1);
-        expect(diff).toBeGreaterThanOrEqual(-MAX_RUSH_GAIN_MS - 1);
+        expect(diff).toBeGreaterThanOrEqual(-MAX_RUSH_GAIN_MS - BATTLE_WEAK_REDUCTION_MS - 1);
       }
-      // コンボ攻撃が出た試合の多くで、実際に CPU が止まる時間が増えている（上限に食われて 0 になってはいない）
-      const withAttack = outcomes.filter((outcome) => outcome.attacks > 0);
-      expect(withAttack.length).toBeGreaterThan(0);
-      const gained = withAttack.filter((outcome) => outcome.battleCpuMs > outcome.raceCpuMs);
-      expect(gained.length / withAttack.length).toBeGreaterThan(0.5);
-      expect(Math.max(...withAttack.map((o) => o.battleCpuMs - o.raceCpuMs))).toBeLessThanOrEqual(COMBO_ATTACK_STUN_MS + 1);
+      // コンボ攻撃が足した分（コンボ攻撃だけを抜いたタイムとの差）は、2回分の 1.0秒まで。
+      // 2回以上出た試合では、◆ を使い切っていても、ほぼ全部で 1.0秒ちょうど足している
+      const gainOf = (o: MatchOutcome): number => o.battleCpuMs - o.battleNoComboCpuMs;
+      expect(Math.max(...outcomes.map(gainOf))).toBeLessThanOrEqual(COMBO_ATTACK_STUN_MS * 2 + 1);
+      const twoOrMore = outcomes.filter((outcome) => outcome.attacks >= 2);
+      expect(twoOrMore.length).toBeGreaterThan(0);
+      const fullGain = twoOrMore.filter((o) => gainOf(o) >= COMBO_ATTACK_STUN_MS * 2 - 1);
+      expect(fullGain.length / twoOrMore.length).toBeGreaterThan(0.9);
     }
   });
 
