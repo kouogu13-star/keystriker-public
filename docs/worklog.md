@@ -30,3 +30,4 @@ CLAUDE.md から移した（2026-10-21）。毎回読み込まれる CLAUDE.md �
 | 2026-11-23 | 目盛りの直し | RECORD のグラフで、速さが高いと縦の目盛りの文字が重なっていたのを、目盛りを6本以内に収めるように直した（ef649b1・fb55bb3、チャット側の Claude）。Claude Code がレビューし、テスト1020件と一時フォルダの画面で確かめた。chore/docs-followups と一緒に main へ（ca42d33） |
 | 2026-11-23 | お題の増量 | 日本語・英語とも、各カテゴリ5語から20語にした（各100語。06〜20 は AI が作成、79c717d、チャット側の Claude）。Claude Code が読みと英語の言い方を見て、英語5つを直した（9d5d0a6）。feature/battle-race にあり、main には未反映 |
 | 2026-11-23〜25 | BATTLE RACE | 通常レースにコンボ攻撃（0.5秒、◆ と合わせて上限 1.5秒）と、予告つきの加速攻撃（ガードはミス1回まで、失敗で CPU が3秒間 1.3倍）を足したモード（1f0617f・bf53102・9457bd2、チャット側の Claude）。Claude Code が3回レビューし、低の指摘を 9d5d0a6・0e95d98 で直した。「ガクチカ」を「自己PR」に差し替えた。おぐこうの試遊はまだ。feature/battle-race にあり、main には未反映 |
+| 2026-12-05 | 引き継ぎ | docs/next.md が 2026-10-16 のまま止まっていて、/start が古い前提で始まったので、next.md と progress.md の「次にやること」を今の状態に書き直した（Claude Code、docs/20261205-next）。Obsidian の Vault を typing-game/docs だけにした |
