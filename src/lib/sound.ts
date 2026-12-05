@@ -122,6 +122,19 @@ function getContext(): AudioContext | null {
   return context;
 }
 
+/**
+ * 音を鳴らす準備（AudioContext）だけを、先に済ませる。スタートを押したときに呼ぶ。
+ * AudioContext を作るのは重く、測ると 0.26秒ほど画面が止まった（2026-12-05）。
+ * 前は最初の音（0 の瞬間の「スタート！」）で作っていたので、打ち始める瞬間に固まり、
+ * 「スタート！」の表示も遅れていた。スタートを押した操作の中で作れば、ブラウザにも止められない
+ */
+export function prepareSound(): void {
+  if (isMuted()) {
+    return;
+  }
+  getContext();
+}
+
 /** 音を鳴らす。消している設定のとき、音が使えない環境のときは何もしない（ゲームは止めない） */
 export function playSound(name: SoundName): void {
   if (isMuted()) {

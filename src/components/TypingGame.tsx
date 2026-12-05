@@ -14,6 +14,7 @@ import { getLanguage, getServerLanguage, setLanguage, subscribeLanguage } from "
 import { createBrowserSessionRepository } from "@/lib/localSessionRepository";
 import { matchSeed, pickMatchItems } from "@/lib/match";
 import { cpuSpeedName, getMessages } from "@/lib/messages";
+import { prepareSound } from "@/lib/sound";
 import { classifyStorageError, nextStorageFailed } from "@/lib/storageStatus";
 import { buildSessionRecord, createSessionId, type FinishedPlay } from "@/lib/sessionRecord";
 import { TOPICS, topicsFor } from "@/lib/topics";
@@ -107,6 +108,8 @@ export function TypingGame() {
   // 記録が増えて既定の選択が「成長する CPU」に変わっても、「速さを変える」で戻ったときは直前のままにするため
   // （Phase 1.5 の決まりを変えない。おぐこう確定 2026-10-23）
   const start = useCallback(() => {
+    // 音の準備は重いので、カウントダウンの前（スタートを押した操作の中）で済ませる。0 の瞬間に固まらないように
+    prepareSound();
     setFocusRecordsButton(false);
     setPickedChoice(choice);
     setGrowth(null);
