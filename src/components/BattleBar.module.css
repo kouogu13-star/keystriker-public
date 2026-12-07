@@ -65,6 +65,29 @@
   font-weight: 700;
 }
 
+/* 1語の中のミスの状態の印（! = あと1回ミスすると外れる、× = この語はもう数えない）。文は変えない。場所は常に取る */
+.comboMark {
+  flex: none;
+  width: 1ch;
+  color: var(--color-miss);
+  font-family: var(--font-label);
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* あと1回ミスすると外れる: 枠を橙の太い実線にする（形でも伝える） */
+.comboLastChance {
+  border-width: 3px;
+  border-color: var(--color-miss);
+}
+
+/* この語はもう数えない: 枠を点線にして、● ○ は 0 に戻る */
+.comboBroken {
+  border-color: var(--color-miss);
+  border-style: dashed;
+}
+
 /* コンボ攻撃が出た直後: 黄色の枠と文字、少し弾む（動きを減らす設定では止める） */
 .comboFlash {
   border-color: var(--color-weak);

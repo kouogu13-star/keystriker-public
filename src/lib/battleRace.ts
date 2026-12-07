@@ -70,6 +70,11 @@ export type GuardResult = "pending" | "blocked" | "failed";
 export interface BattleState {
   /** ミス COMBO_MISSES_ALLOWED 回までで打ち切った語が、いま何語続いているか */
   readonly combo: number;
+  /**
+   * いま打っている語を打ち始めたときの combo。語を打ち切ったときにだけ変わる。
+   * コンボの文（あと何語で攻撃か）は、1語の間に変わらないよう、これから作る（ミスで combo が 0 に戻っても文は動かさない）
+   */
+  readonly wordStartCombo: number;
   /** いま打っている語が、まだコンボに数えられるか（ミスが許す数を超えていないか） */
   readonly wordClean: boolean;
   /** いま打っている語でミスした回数 */
@@ -85,7 +90,7 @@ export interface BattleState {
 
 /** 試合の最初の状態 */
 export function startBattle(guardWord: number | null): BattleState {
-  return { combo: 0, wordClean: true, wordMisses: 0, attacks: 0, guardWord, guard: "pending", guardMisses: 0 };
+  return { combo: 0, wordStartCombo: 0, wordClean: true, wordMisses: 0, attacks: 0, guardWord, guard: "pending", guardMisses: 0 };
 }
 
 /** 判定に回した1キーの結果 */
@@ -147,7 +152,7 @@ export function battleStep(state: BattleState, key: BattleKey): BattleStep {
       guardBlocked = true;
     }
     // 次の語は、まっさらな状態から
-    next = { ...next, wordClean: true, wordMisses: 0 };
+    next = { ...next, wordStartCombo: next.combo, wordClean: true, wordMisses: 0 };
   }
   return { state: next, attack, guardFailed, guardBlocked };
 }

@@ -139,6 +139,23 @@ describe("battleStep のコンボ攻撃", () => {
     expect(cleanWord(finished.state, 3).state.combo).toBe(1);
   });
 
+  it("wordStartCombo は語を打ち切ったときだけ変わる（語の途中のミスでコンボが 0 に戻っても動かない）", () => {
+    let state = cleanWord(cleanWord(startBattle(null), 0).state, 1).state;
+    expect(state.wordStartCombo).toBe(2);
+    for (let miss = 0; miss <= COMBO_MISSES_ALLOWED; miss += 1) {
+      state = battleStep(state, MISS(2)).state;
+      expect(state.wordStartCombo).toBe(2);
+    }
+    expect(state.combo).toBe(0);
+    // ミスで外れた語を打ち切ると、次の語の始まりのコンボは 0
+    expect(battleStep(state, FINISH(2)).state.wordStartCombo).toBe(0);
+    // ミス1回までで打ち切れば、次の語の始まりのコンボは 3
+    let clean = cleanWord(cleanWord(startBattle(null), 0).state, 1).state;
+    clean = battleStep(clean, MISS(2)).state;
+    expect(clean.wordStartCombo).toBe(2);
+    expect(battleStep(clean, FINISH(2)).state.wordStartCombo).toBe(3);
+  });
+
   it("語の途中の正しいキーでは、何も起きない", () => {
     const step = battleStep(startBattle(null), { wordIndex: 0, isCorrect: true, wordFinished: false });
     expect(step).toEqual({ state: startBattle(null), attack: false, guardFailed: false, guardBlocked: false });
