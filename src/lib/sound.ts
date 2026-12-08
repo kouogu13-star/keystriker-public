@@ -3,7 +3,7 @@
 // 音を消す設定は、この端末の中だけ（localStorage）に覚える。保存できない環境でも、鳴らす・消すは動く。
 
 /** 鳴らす音の種類 */
-export type SoundName = "key" | "miss" | "word" | "stun" | "go" | "win" | "lose";
+export type SoundName = "key" | "miss" | "word" | "stun" | "go" | "win" | "lose" | "attack" | "guard" | "rush";
 
 /** 1つの音の作り方。音の高さ（Hz）を順に鳴らす */
 interface Tone {
@@ -33,6 +33,12 @@ export const TONES: Record<SoundName, Tone> = {
   win: { wave: "triangle", notes: [523, 659, 784, 1046], step: 0.1, volume: 0.15 },
   // 負けた: 下がる2音（暗くしすぎない）
   lose: { wave: "triangle", notes: [523, 392], step: 0.16, volume: 0.13 },
+  // BATTLE RACE のコンボ攻撃が出た: 上がって叩きつける電子音（ひるみの音より強く、長め）
+  attack: { wave: "square", notes: [660, 990, 1480, 700], step: 0.045, volume: 0.09 },
+  // BATTLE RACE のガード成功: 明るい上がる2音
+  guard: { wave: "triangle", notes: [988, 1568], step: 0.08, volume: 0.13 },
+  // BATTLE RACE のガード失敗（CPU が加速する）: 低く上がっていく警告の音
+  rush: { wave: "sawtooth", notes: [220, 330, 440], step: 0.06, volume: 0.08 },
 };
 
 const MUTED_KEY = "keystriker/muted";
@@ -114,6 +120,19 @@ function getContext(): AudioContext | null {
     void context.resume();
   }
   return context;
+}
+
+/**
+ * 音を鳴らす準備（AudioContext）だけを、先に済ませる。スタートを押したときに呼ぶ。
+ * AudioContext を作るのは重く、測ると 0.26秒ほど画面が止まった（2026-12-05）。
+ * 前は最初の音（0 の瞬間の「スタート！」）で作っていたので、打ち始める瞬間に固まり、
+ * 「スタート！」の表示も遅れていた。スタートを押した操作の中で作れば、ブラウザにも止められない
+ */
+export function prepareSound(): void {
+  if (isMuted()) {
+    return;
+  }
+  getContext();
 }
 
 /** 音を鳴らす。消している設定のとき、音が使えない環境のときは何もしない（ゲームは止めない） */

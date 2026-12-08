@@ -14,18 +14,19 @@ import { getLanguage, getServerLanguage, setLanguage, subscribeLanguage } from "
 import { createBrowserSessionRepository } from "@/lib/localSessionRepository";
 import { matchSeed, pickMatchItems } from "@/lib/match";
 import { cpuSpeedName, getMessages } from "@/lib/messages";
+import { prepareSound } from "@/lib/sound";
 import { classifyStorageError, nextStorageFailed } from "@/lib/storageStatus";
 import { buildSessionRecord, createSessionId, type FinishedPlay } from "@/lib/sessionRecord";
 import { TOPICS, topicsFor } from "@/lib/topics";
 import { weakKeysFrom } from "@/lib/weakKeys";
-import type { SessionRecord } from "@/types/typing";
+import type { GameMode, SessionRecord } from "@/types/typing";
 import { RecordScreen } from "./RecordScreen";
 import { StartScreen } from "./StartScreen";
 import { TypingBoard } from "./TypingBoard";
 
 /**
  * useReducer に渡す形（状態と操作だけを受け取る）に合わせる。お題の数はここで固定して渡す。
- * 日本語と英語のお題は同じ数（25）なので、日本語の数を渡す（topicsEnglish.test.ts で同じ数か確かめている）
+ * 日本語と英語のお題は同じ数（各100）なので、日本語の数を渡す（topicsEnglish.test.ts で同じ数か確かめている）
  */
 function reducer(state: GameState, action: GameAction): GameState {
   return nextGameState(state, action, TOPICS.length);
@@ -62,6 +63,8 @@ export function TypingGame() {
   // 打つ言葉（日本語 / 英語）。スタート画面のヘッダーで選び直せる。前に選んだ言葉は languagePreference.ts が覚えている
   // （サーバーで画面を作るときは日本語。ブラウザで読み直して、選んだ言葉に変わる）
   const language = useSyncExternalStore(subscribeLanguage, getLanguage, getServerLanguage);
+  // 試合の種類（通常レース / BATTLE RACE、2026-11-23）。スタート画面で選ぶ。ここで持つので、「速さを変える」で戻っても覚えている
+  const [mode, setMode] = useState<GameMode>("race");
 
   /**
    * 保存・読み込みの失敗を受け取る。保存できない失敗なら「保存できない」の注意を出す。
@@ -105,6 +108,8 @@ export function TypingGame() {
   // 記録が増えて既定の選択が「成長する CPU」に変わっても、「速さを変える」で戻ったときは直前のままにするため
   // （Phase 1.5 の決まりを変えない。おぐこう確定 2026-10-23）
   const start = useCallback(() => {
+    // 音の準備は重いので、カウントダウンの前（スタートを押した操作の中）で済ませる。0 の瞬間に固まらないように
+    prepareSound();
     setFocusRecordsButton(false);
     setPickedChoice(choice);
     setGrowth(null);
@@ -146,6 +151,8 @@ export function TypingGame() {
         topicId,
         cpu: sessionCpuFor(choice, cpuPace),
         playedAt: Date.now(),
+        // BATTLE RACE の回だけ、記録に試合の種類を残す（通常レースの記録の形は今までと同じ）
+        mode,
       });
       const before = growingCpuFrom(records ?? []);
       repository
@@ -159,7 +166,7 @@ export function TypingGame() {
         })
         .catch(handleStorageError);
     },
-    [topicId, language, choice, cpuPace, records, repository, handleStorageError],
+    [topicId, language, choice, cpuPace, records, repository, handleStorageError, mode],
   );
 
   if (TOPICS.length === 0) {
@@ -184,6 +191,8 @@ export function TypingGame() {
         focusRecordsButton={focusRecordsButton}
         language={language}
         onLanguageChange={setLanguage}
+        mode={mode}
+        onModeChange={setMode}
       />
     );
   }
@@ -207,6 +216,8 @@ export function TypingGame() {
       weakKeys={weakKeys}
       // 打つ言葉の部品（エンジン・CPU の進み方・弱点の印）
       kit={kitFor(language)}
+      // 試合の種類（BATTLE RACE ならコンボ攻撃とガードがある）
+      mode={mode}
     />
   );
 }

@@ -40,6 +40,21 @@ interface ParseState {
   readonly rank: readonly number[];
 }
 
+/**
+ * 画面に出す打ち方（次のキー・ローマ字の行）で優先する、ヘボン式の打ち方（2026-11-29）。
+ * 判定はどの打ち方でも通る。CPU の進み方（basicStrokes.ts）も変えない。見せ方だけを、よく見かける形にする
+ */
+const HEPBURN = new Set([
+  "shi", "chi", "tsu", "fu", "ji",
+  "sha", "shu", "sho", "cha", "chu", "cho", "ja", "ju", "jo",
+  "she", "che", "je",
+]);
+
+export interface JapaneseEngineOptions {
+  /** 次に押すキーとローマ字の行で、ヘボン式（shi・tsu・ju など）を先に見せる。省略すると基本の打ち方（si・tu・zyu） */
+  readonly preferHepburn?: boolean;
+}
+
 /** 「っ」の重ね打ちを、基本の打ち方より優先して扱うための番号 */
 const DOUBLE_RANK = -1;
 
@@ -84,6 +99,22 @@ export class JapaneseEngine implements BoardEngine {
   private states: readonly ParseState[] = [];
   private started = false;
   private finished = false;
+  private readonly preferHepburn: boolean;
+
+  constructor(options: JapaneseEngineOptions = {}) {
+    this.preferHepburn = options.preferHepburn === true;
+  }
+
+  /** 見せる打ち方を選ぶ。ヘボン式を優先するときは、合う候補の中のヘボン式、無ければ先頭 */
+  private pickShown(candidates: readonly string[]): string | undefined {
+    if (this.preferHepburn) {
+      const hepburn = candidates.find((candidate) => HEPBURN.has(candidate));
+      if (hepburn !== undefined) {
+        return hepburn;
+      }
+    }
+    return candidates[0];
+  }
 
   /**
    * お題をセットして、最初の状態にする。
@@ -157,6 +188,37 @@ export class JapaneseEngine implements BoardEngine {
   peekExpectedKey(): string | null {
     const primary = this.primaryState();
     return primary === undefined ? null : this.expectedKeyOf(primary);
+  }
+
+  /**
+   * いまの状態から最後まで、基本の打ち方で打つときのキーの並び（画面にローマ字を出すため。状態は変えない）。
+   * 先頭の1文字は peekExpectedKey と同じ。打った分に合わせて変わる（「し」を sh まで打てば、残りは i から）。
+   * 表を別に持たず、判定と同じ advance と expectedKeyOf でたどるので、表示と判定がずれない（2026-11-29）
+   */
+  previewKeys(): string {
+    if (!this.started || this.finished) {
+      return "";
+    }
+    let state = this.primaryState();
+    let keys = "";
+    // 1かなは多くても4打。たどり方の間違いで止まらなくなるのを防ぐ上限
+    const limit = this.units.reduce((sum, unit) => sum + unit.kanaLength, 0) * 4 + 4;
+    while (state !== undefined && state.unitIndex < this.units.length && keys.length < limit) {
+      const key = this.expectedKeyOf(state);
+      if (key === null) {
+        break;
+      }
+      keys += key;
+      // handleKey と同じく、進めた解釈のうち基本の打ち方に最も近いものを選ぶ
+      let best: ParseState | undefined;
+      for (const advanced of this.advance(state, key)) {
+        if (best === undefined || compareRank(this.effectiveRank(advanced), this.effectiveRank(best)) < 0) {
+          best = advanced;
+        }
+      }
+      state = best;
+    }
+    return keys;
   }
 
   /** お題を打ち切ったか */
@@ -269,8 +331,8 @@ export class JapaneseEngine implements BoardEngine {
 
     // 打ちかけがあるとき: 合っている候補のうち、先頭のものの続き
     if (state.typed !== "") {
-      const candidate = unit.candidates.find(
-        (c) => c.startsWith(state.typed) && c.length > state.typed.length,
+      const candidate = this.pickShown(
+        unit.candidates.filter((c) => c.startsWith(state.typed) && c.length > state.typed.length),
       );
       return candidate === undefined ? null : candidate.charAt(state.typed.length);
     }
@@ -278,7 +340,9 @@ export class JapaneseEngine implements BoardEngine {
     // 「っ」は、次の子音を重ねるのが基本の打ち方
     if (unit.kind === "sokuon") {
       const following = this.units[state.unitIndex + 1];
-      const head = following?.kind === "normal" ? following.candidates[0]?.charAt(0) : undefined;
+      const shownNext = following?.kind === "normal" ? this.pickShown(following.candidates) : undefined;
+      // ヘボン式で見せるときは、「っち」「っちゃ」を cchi ではなく、よく見かける tchi・tcha にする（判定は両方通る）
+      const head = this.preferHepburn && shownNext?.startsWith("ch") === true ? "t" : shownNext?.charAt(0);
       if (
         head !== undefined &&
         DOUBLING_KEY.test(head) &&
@@ -288,7 +352,7 @@ export class JapaneseEngine implements BoardEngine {
       }
     }
 
-    const candidate = unit.candidates.find((c) => isAllowedAfterDouble(c, state.mustStart));
+    const candidate = this.pickShown(unit.candidates.filter((c) => isAllowedAfterDouble(c, state.mustStart)));
     return candidate === undefined ? null : candidate.charAt(0);
   }
 }

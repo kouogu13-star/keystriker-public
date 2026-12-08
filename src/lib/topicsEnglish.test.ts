@@ -6,11 +6,17 @@ import { TOPICS, TOPICS_EN, topicsFor, type TopicCategory } from "./topics";
 const CATEGORIES: readonly TopicCategory[] = ["it", "jobHunting", "sports", "games", "entertainment"];
 
 describe("TOPICS_EN（英語のお題）", () => {
-  it("5カテゴリ × 各5個で、合計25個", () => {
-    expect(TOPICS_EN).toHaveLength(25);
+  it("5カテゴリ × 各20個で、合計100個。日本語のお題と同じ数（gameFlow がお題の数を1つだけ持つため）", () => {
+    expect(TOPICS_EN).toHaveLength(100);
+    expect(TOPICS_EN).toHaveLength(TOPICS.length);
     for (const category of CATEGORIES) {
-      expect(TOPICS_EN.filter((topic) => topic.category === category), category).toHaveLength(5);
+      expect(TOPICS_EN.filter((topic) => topic.category === category), category).toHaveLength(20);
     }
+  });
+
+  it("同じ英語のお題が2回入っていない", () => {
+    const readings = TOPICS_EN.map((topic) => topic.reading.toLowerCase());
+    expect(new Set(readings).size).toBe(readings.length);
   });
 
   it("id は「en-カテゴリ-2桁の番号」で、重ならず、日本語のお題の id とも重ならない", () => {

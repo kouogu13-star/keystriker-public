@@ -96,6 +96,8 @@ export interface Messages {
   readonly keyCorrect: (key: string) => string;
   /** 違うキーを押したとき。key は押したキー。✕ を付けて、色が見えなくてもミスだとわかるようにする */
   readonly keyMiss: (key: string) => string;
+  /** ミスの文の後ろに足す、正しいキー（2026-11-29） */
+  readonly keyMissExpected: (key: string) => string;
   /** 日本語入力（IME）がオンだと反応しない、という注意 */
   readonly imeHint: string;
   /** 日本語入力（IME）がオンのままキーを押したときに、状態の文として出す知らせ */
@@ -234,6 +236,44 @@ export interface Messages {
   readonly recordWeakSame: string;
   readonly recordWeakNoPrevious: string;
   readonly recordMissRate: (value: string) => string;
+  /** 試合の種類をえらぶ欄（BATTLE RACE、2026-11-23）。見出し、2つの選択肢の札・名前・一言 */
+  readonly modeSelectLabel: string;
+  readonly modeLegend: string;
+  readonly modeRaceEn: string;
+  readonly modeRaceName: string;
+  readonly modeRaceNote: string;
+  readonly modeBattleEn: string;
+  readonly modeBattleName: string;
+  readonly modeBattleNote: string;
+  /** 盤面のヘッダーに出す、BATTLE RACE の札 */
+  readonly battleTag: string;
+  /** コンボの欄。項目名、次の攻撃までの語の数（value）、攻撃が出たとき、上限で効かなかったとき */
+  readonly labelCombo: string;
+  readonly comboToAttack: (value: string) => string;
+  readonly comboAttack: string;
+  readonly comboAttackCapped: string;
+  readonly comboAttackCpuFinished: string;
+  /** ガードの欄。項目名と、段階ごとの文（upcoming の value は何語目か） */
+  readonly labelGuard: string;
+  readonly guardUpcoming: (value: string) => string;
+  readonly guardWarning: string;
+  readonly guardActive: string;
+  readonly guardActiveLastChance: string;
+  readonly guardBlocked: string;
+  readonly guardFailedRushing: string;
+  readonly guardFailed: string;
+  readonly guardCpuFinished: string;
+  /** CPU が加速している間の札と、状態の文 */
+  readonly cpuRushLabel: string;
+  readonly cpuRushStatus: string;
+  /** 結果の BATTLE の欄（コンボ攻撃の回数、ガードの結果、CPU が止まった合計） */
+  readonly resultComboAttacksLabel: string;
+  readonly resultGuardLabel: string;
+  readonly resultGuardBlocked: string;
+  readonly resultGuardFailed: string;
+  readonly resultGuardFailedNoRush: string;
+  readonly resultGuardNone: string;
+  readonly resultCpuStoppedLabel: string;
 }
 
 const ja: Messages = {
@@ -287,6 +327,7 @@ const ja: Messages = {
   raceLoseFar: (gap) => `最後まで打ち切れたね！ CPU との差は ${gap} 秒。少しずつ縮めていこう`,
   keyCorrect: (key) => `OK（${key}）`,
   keyMiss: (key) => `✕ ミス（${key} は違うよ）`,
+  keyMissExpected: (key) => `　正しくは ${key}`,
   imeHint: "日本語入力（IME）がオンだと反応しない。半角英数にしてから打ってね。",
   imeOnWarning: "！ 日本語入力（IME）がオンになっているよ。半角英数に切り替えると打てるよ",
   resultHeading: "結果",
@@ -382,6 +423,41 @@ const ja: Messages = {
   recordWeakSame: "変わらない",
   recordWeakNoPrevious: "比べる記録がまだない",
   recordMissRate: (value) => `ミス率 ${value}%`,
+  modeSelectLabel: "MODE SELECT",
+  modeLegend: "あそび方をえらぶ",
+  modeRaceEn: "RACE",
+  modeRaceName: "通常レース",
+  modeRaceNote: "10語を CPU より先に打ち切る",
+  modeBattleEn: "BATTLE",
+  modeBattleName: "BATTLE RACE",
+  // 数（3語・ミス1回まで）は battleRace.ts の COMBO_WORDS_PER_ATTACK・COMBO_MISSES_ALLOWED・GUARD_MISSES_ALLOWED と合わせる
+  modeBattleNote: "ミス1回までの語が3つ続くと攻撃。予告が来たら、ミス1回までならガード",
+  battleTag: "BATTLE",
+  labelCombo: "COMBO",
+  comboToAttack: (value) => `あと ${value} 語で攻撃（ミス1回まで OK）`,
+  comboAttack: "COMBO ATTACK！ CPU がひるんだ",
+  comboAttackCapped: "COMBO ATTACK！（ひるみの上限で効かなかった）",
+  comboAttackCpuFinished: "COMBO ATTACK！（CPU はもうゴールしている）",
+  labelGuard: "GUARD",
+  guardUpcoming: (value) => `${value} 語目に CPU の加速攻撃が来る`,
+  // 数（ミス1回まで）は battleRace.ts の GUARD_MISSES_ALLOWED と合わせる
+  guardWarning: "！ 次の語で CPU の加速攻撃。ミス1回までならガードできる",
+  guardActive: "この語をミス1回までで打ち切ればガード",
+  guardActiveLastChance: "！ もうミスできない。このまま打ち切ればガード",
+  // 数（3秒）は battleRace.ts の CPU_RUSH_MS と合わせる
+  guardFailedRushing: "ガード失敗… CPU が3秒間 加速中",
+  guardFailed: "ガード失敗（CPU が加速した）",
+  guardBlocked: "ガード成功！ 加速攻撃を防いだ",
+  guardCpuFinished: "CPU がゴールしたので、加速攻撃はなし",
+  cpuRushLabel: "加速！",
+  cpuRushStatus: "CPU が加速している！",
+  resultComboAttacksLabel: "COMBO ATTACK",
+  resultGuardLabel: "GUARD",
+  resultGuardBlocked: "成功",
+  resultGuardFailed: "失敗",
+  resultGuardFailedNoRush: "失敗（加速なし）",
+  resultGuardNone: "なし",
+  resultCpuStoppedLabel: "CPU が止まった合計",
 };
 
 /**

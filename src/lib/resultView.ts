@@ -1,6 +1,7 @@
 // 成績（SessionStats）を、画面に並べる「項目名と値」の行に直す。
 // 数の整え方（小数1桁、値が無いときの「—」）をここに集めて、単体テストで確かめる。
 
+import type { BattleSummary } from "./battleRace";
 import { GROWING_MAX_REACTION_MS, type GrowthChange } from "./growingCpu";
 import type { Messages } from "./messages";
 import { formatTenths, msToTenths, type RaceResult } from "./raceResult";
@@ -8,9 +9,41 @@ import { formatOneDecimal, type SessionStats } from "./stats";
 
 export interface ResultRow {
   /** 行の識別子（React の key に使う） */
-  readonly id: "time" | "reaction" | "wpm" | "accuracy" | "miss" | "weakHits" | "player" | "cpu" | "gap" | "growth";
+  readonly id:
+    | "time"
+    | "reaction"
+    | "wpm"
+    | "accuracy"
+    | "miss"
+    | "weakHits"
+    | "player"
+    | "cpu"
+    | "gap"
+    | "growth"
+    | "comboAttacks"
+    | "guard"
+    | "cpuStopped";
   readonly label: string;
   readonly value: string;
+}
+
+/** 結果の数の文字を、数の部分とそれ以外（単位や括弧）に分けたもの */
+export interface TextPart {
+  readonly text: string;
+  /** 数の部分か（数字と小数点） */
+  readonly numeric: boolean;
+}
+
+/**
+ * 「13 回」「38.0 秒」「87.6%」のような文字を、数とそれ以外に分ける。
+ * 数は太い見出しの字（Dela Gothic One）で、単位は本文の字で出すため。
+ * 見出しの字だと「回」の中の四角が潰れて ■ に見えた（2026-11-29、おぐこうの試遊。Claude Code の調べ）
+ */
+export function splitNumbers(text: string): TextPart[] {
+  return text
+    .split(/([0-9][0-9.,]*)/u)
+    .filter((part) => part !== "")
+    .map((part) => ({ text: part, numeric: /^[0-9]/u.test(part) }));
 }
 
 /**
@@ -46,6 +79,35 @@ export function buildWeakHitsRow(hits: number, stunMs: number, m: Messages): Res
   const count = m.times(String(Math.max(0, Math.trunc(hits))));
   const stun = m.weakHitStun(formatTenths(msToTenths(Math.max(0, stunMs))));
   return { id: "weakHits", label: m.resultWeakHitsLabel, value: `${count}${stun}` };
+}
+
+/**
+ * 結果の BATTLE の欄（BATTLE RACE、2026-11-23）。コンボ攻撃の回数、ガードの結果、CPU が止まった時間の合計。
+ * 止まった時間は ◆ とコンボ攻撃を合わせたもの（重なりは二重に数えない）。時間はタイムと同じ 0.1秒単位
+ */
+export function buildBattleRows(summary: BattleSummary, m: Messages): ResultRow[] {
+  // CPU がゴールした後にガードの語でミスしたときは、失敗でも加速はしていない。盤面の表示（加速攻撃はなし）とそろえる
+  const guard =
+    summary.guard === "blocked"
+      ? m.resultGuardBlocked
+      : summary.guard === "failed"
+        ? summary.rushApplied
+          ? m.resultGuardFailed
+          : m.resultGuardFailedNoRush
+        : m.resultGuardNone;
+  return [
+    {
+      id: "comboAttacks",
+      label: m.resultComboAttacksLabel,
+      value: m.times(String(Math.max(0, Math.trunc(summary.attacks)))),
+    },
+    { id: "guard", label: m.resultGuardLabel, value: guard },
+    {
+      id: "cpuStopped",
+      label: m.resultCpuStoppedLabel,
+      value: m.seconds(formatTenths(msToTenths(Math.max(0, summary.stunMs)))),
+    },
+  ];
 }
 
 /** CPU との勝負の欄に出すもの。勝ち負けの文と、タイム・差の行 */

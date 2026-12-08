@@ -5,6 +5,7 @@
 // 画面に依存しない純粋な関数にして、単体テストで確かめる。
 
 import type {
+  GameMode,
   KeystrokeLog,
   Language,
   SessionCpu,
@@ -118,7 +119,10 @@ export function parseSessionRecord(value: unknown): SessionRecord | null {
   if (cpu === null || misses === null) {
     return null;
   }
-  const base = { id, language, topicId, cpu, playedAt, durationMs, reactionMs, firstKeyCorrect, correctKeys, misses };
+  // 試合の種類（2026-11-23〜）。BATTLE RACE の回だけ持つ。無い・読めない値なら通常レースとして扱い、記録は捨てない
+  // （打つ速さや正確さは、試合の種類によらず使えるため）
+  const mode = value.mode === "battle" ? { mode: "battle" as const } : {};
+  const base = { id, language, topicId, cpu, playedAt, durationMs, reactionMs, firstKeyCorrect, correctKeys, misses, ...mode };
   if (version === 1) {
     return { version, ...base };
   }
@@ -170,6 +174,8 @@ export interface SessionContext {
   readonly cpu: SessionCpu;
   /** いつ打ったか（Date.now、打ち切った時刻） */
   readonly playedAt: number;
+  /** 試合の種類。BATTLE RACE のときだけ記録に残す（通常レースの記録の形は、今までと変えない） */
+  readonly mode?: GameMode;
 }
 
 /** 打ち切ったときの値と打鍵ログから、保存する1回分を作る */
@@ -196,6 +202,7 @@ export function buildSessionRecord(play: FinishedPlay, context: SessionContext):
     correctKeys: play.logs.length - misses.length,
     misses,
     expectedCounts,
+    ...(context.mode === "battle" ? { mode: "battle" as const } : {}),
   };
 }
 

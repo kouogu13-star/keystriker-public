@@ -33,10 +33,10 @@ function typeThrough(reading: string): number | null {
 }
 
 describe("TOPICS", () => {
-  it("5カテゴリ × 各5個で、合計25個", () => {
-    expect(TOPICS).toHaveLength(25);
+  it("5カテゴリ × 各20個で、合計100個（2026-11-23 に各5個から増やした）", () => {
+    expect(TOPICS).toHaveLength(100);
     for (const category of CATEGORIES) {
-      expect(TOPICS.filter((topic) => topic.category === category), category).toHaveLength(5);
+      expect(TOPICS.filter((topic) => topic.category === category), category).toHaveLength(20);
     }
   });
 
@@ -46,14 +46,14 @@ describe("TOPICS", () => {
     }
   });
 
-  it("25個の id が重複しない", () => {
+  it("100個の id が重複しない", () => {
     const ids = TOPICS.map((topic) => topic.id);
-    expect(new Set(ids).size).toBe(25);
+    expect(new Set(ids).size).toBe(100);
   });
 
-  it("id は「カテゴリのキー-2桁の番号（01〜05）」の形", () => {
+  it("id は「カテゴリのキー-2桁の番号（01〜20）」の形", () => {
     for (const topic of TOPICS) {
-      expect(topic.id, topic.text).toMatch(/^[a-zA-Z]+-0[1-5]$/u);
+      expect(topic.id, topic.text).toMatch(/^[a-zA-Z]+-(0[1-9]|1[0-9]|20)$/u);
     }
   });
 
@@ -63,12 +63,13 @@ describe("TOPICS", () => {
     }
   });
 
-  it("各カテゴリで、番号が 01〜05 を1つずつ使っている", () => {
+  it("各カテゴリで、番号が 01〜20 を1つずつ使っている", () => {
+    const expected = Array.from({ length: 20 }, (_, index) => String(index + 1).padStart(2, "0"));
     for (const category of CATEGORIES) {
       const numbers = TOPICS.filter((topic) => topic.category === category)
         .map((topic) => topic.id.split("-")[1])
         .sort();
-      expect(numbers, category).toEqual(["01", "02", "03", "04", "05"]);
+      expect(numbers, category).toEqual(expected);
     }
   });
 

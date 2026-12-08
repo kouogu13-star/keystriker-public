@@ -60,8 +60,11 @@
   align-items: center;
   /* レースの進み具合を足した分、すき間を少し詰めて、ノートPCの画面（高さ 730px 前後）でも下まで収める */
   gap: 0.7rem;
-  padding: 0.25rem 60px 1.5rem;
+  /* 左右の余白は、狭い画面ほど減らす（16〜60px）。かなの列の幅を少しでも取るため（2026-11-29） */
+  padding: 0.25rem clamp(16px, 4vw, 60px) 1.5rem;
   text-align: center;
+  /* かなの列が、この中の幅に合わせてマスを縮められるようにする（.reading の --cell-w） */
+  container-type: inline-size;
 }
 
 /* カウントダウンの数字（3・2・1・スタート！）。数字が消えても高さが残るよう、最小の高さを取る */
@@ -161,23 +164,69 @@
   overflow-wrap: anywhere;
 }
 
-/* かなの列。1マス幅 84px、マスの間 10px。狭い画面では折り返す */
+/*
+ * かなの列。1マス幅 84px、マスの間 10px。
+ * 折り返さずに1行に並べ、入りきらないときはマスと文字を縮める（2026-11-29）。
+ * 前は折り返していて、幅 770px の画面で「げーむじっき／ょう」と語の途中で割れ、小さい「ょ」が行の頭に残った。
+ * 盤面も縦に伸びて、レースの進み具合とバトルの欄が画面の外に出ていた（おぐこうの試遊）。
+ * マスの数は盤面が --cells で渡す。幅は .stage の中の幅（100cqi）から計算する
+ */
 .reading {
+  --gap: 10px;
+  --cell-max: 84px;
+  /* 文字の大きさは、マスの幅 × この割合（かなは 64 ÷ 84）。上限は --cell-font-max */
+  --font-ratio: 0.76;
+  --cell-font-max: 64px;
+  --cell-w: min(var(--cell-max), calc((100cqi - var(--gap) * (var(--cells, 1) - 1)) / var(--cells, 1)));
+
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: center;
-  gap: 10px;
+  gap: var(--gap);
   margin-top: 0.5rem;
 }
 
-/* 英語のマス（2026-11-18）。英字はかなより細いので、マスを 46px、間を 2px に詰める */
+/* 英語のマス（2026-11-18）。英字はかなより細いので、マスを 46px、間を 2px に詰める。文字は 64px のまま（64 ÷ 46） */
 .readingEn {
-  gap: 2px;
+  --gap: 2px;
+  --cell-max: 46px;
+  --font-ratio: 1.39;
 }
 
-.readingEn .column,
-.readingEn .cell {
-  width: 46px;
+/*
+ * 日本語のローマ字の行（2026-11-29）。かなの列のすぐ下に、打つキーを1行で出す。
+ * 打てた分は水色、いま打つキーは白い枠（ミスした直後は橙の枠で揺らす）、この先は薄く。色だけでなく枠でも分かる
+ */
+.romaji {
+  margin-top: -0.4rem;
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.romajiTyped {
+  color: var(--color-correct);
+}
+
+.romajiCurrent {
+  display: inline-block;
+  padding: 0 0.15em;
+  border: 2px solid var(--color-text);
+  color: var(--color-text);
+  letter-spacing: 0;
+}
+
+.romajiMiss {
+  border-color: var(--color-miss);
+  color: var(--color-miss);
+  animation: shake 0.25s ease-in-out;
+}
+
+.romajiRest {
+  color: var(--color-text-muted);
 }
 
 /* 英語の空白の印 ␣。打つ文字ではないので薄く小さく */
@@ -200,7 +249,7 @@
   display: grid;
   grid-template-rows: 56px 96px 34px;
   justify-items: center;
-  width: 84px;
+  width: var(--cell-w, 84px);
 }
 
 /* 上の段: CPU の ▼ を上、✕ をかなのすぐ上に置く（段を分けて重ならないようにする） */
@@ -232,13 +281,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 84px;
+  width: var(--cell-w, 84px);
   height: 96px;
   border: 3px solid transparent;
   border-radius: var(--radius-cell);
   color: var(--color-text);
   font-family: var(--font-body);
-  font-size: 64px;
+  font-size: min(var(--cell-font-max, 64px), calc(var(--cell-w, 84px) * var(--font-ratio, 0.76)));
   font-weight: 900;
   line-height: 1;
   text-decoration-thickness: 5px;
@@ -307,6 +356,26 @@
   white-space: nowrap;
 }
 
+/* BATTLE RACE で CPU が加速している間の「加速！」の札。紫の枠だけ（ひるみの塗りの札と形で見分ける） */
+.cpuRushTag {
+  padding: 0 4px;
+  border: 2px solid var(--color-cpu);
+  color: var(--color-cpu-light);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* ヘッダーの BATTLE の札（BATTLE RACE のときだけ）。黄色の枠 */
+.battleTag {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--color-weak);
+  color: var(--color-weak);
+  font-family: var(--font-label);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
 /* ▼ は飾りなので、光らせてよい */
 .cpuArrow {
   font-size: 18px;
@@ -360,7 +429,42 @@
   opacity: 0.6;
 }
 
-/* CPU ゴール・ひるんだ、を伝える文。高さを取っておき、文が出ても下が動かないようにする */
+/* お知らせの1段（2026-11-29）。自分の判定（.status）と CPU の様子（.cpuStatus）を横に並べる。
+   入りきらない狭い画面では折り返す。高さは段で取っておき、文が出ても下が動かないようにする */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  row-gap: 0.25rem;
+  min-height: 1.5rem;
+}
+
+/* 2つの文の間は、gap ではなく左右の余白で空ける。CPU の文が空のときに幅 0 になり、判定の文がちょうど中央に来る。
+   空でも display: none にはしない（aria-live の要素は、置いたままでないと出てきた文が読み上げられないことがあるため。
+   2026-11-30 Claude Code のレビュー） */
+.notice > .status,
+.notice > .cpuStatus {
+  padding-inline: 0.75rem;
+}
+
+.notice > .cpuStatus:empty {
+  padding-inline: 0;
+}
+
+/* 狭い画面（860px 以下）では、2つの文を最初から縦に並べ、2行分の高さを取っておく。
+   横に並べて入りきらないときだけ折り返すと、CPU の文（ひるみは 0.2〜0.5秒）が出入りするたびに
+   1行と2行を行き来して、下の NEXT KEY の段がガタつくため */
+@media (max-width: 860px) {
+  .notice {
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 3.25rem;
+  }
+}
+
+/* CPU ゴール・ひるんだ・何語目、を伝える文 */
 .cpuStatus {
   min-height: 1.5rem;
   color: var(--color-cpu-light);
@@ -389,7 +493,8 @@
 @media (prefers-reduced-motion: reduce) {
   .shake,
   .cpuMarker,
-  .cpuStunned {
+  .cpuStunned,
+  .romajiMiss {
     animation: none;
   }
 }
@@ -544,7 +649,8 @@
   }
 
   .cpuName,
-  .cpuStunnedTag {
+  .cpuStunnedTag,
+  .cpuRushTag {
     font-size: 12px;
   }
 
@@ -558,12 +664,17 @@
 
   .cell {
     height: 84px;
-    font-size: 56px;
+    font-size: min(56px, calc(var(--cell-w, 84px) * var(--font-ratio, 0.76)));
     text-underline-offset: 10px;
   }
 
   .dock {
     margin-top: 0.1rem;
+  }
+
+  .romaji {
+    margin-top: -0.5rem;
+    font-size: 22px;
   }
 
   .nextKeyCap {
@@ -616,7 +727,8 @@
   }
 
   .cpuName,
-  .cpuStunnedTag {
+  .cpuStunnedTag,
+  .cpuRushTag {
     font-size: 11px;
   }
 
@@ -630,7 +742,7 @@
 
   .cell {
     height: 72px;
-    font-size: 48px;
+    font-size: min(48px, calc(var(--cell-w, 84px) * var(--font-ratio, 0.76)));
     text-decoration-thickness: 4px;
     text-underline-offset: 8px;
   }
@@ -641,6 +753,10 @@
 
   .dock {
     margin-top: 0;
+  }
+
+  .romaji {
+    font-size: 18px;
   }
 
   .nextKeyCap {

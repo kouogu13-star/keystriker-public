@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Chakra_Petch, Dela_Gothic_One, Zen_Kaku_Gothic_New } from "next/font/google";
+import { PerfOverlay } from "@/components/PerfOverlay";
 import "./globals.css";
 
 // フォントは3つ（docs/design/keystriker-v4/README.md）。next/font が自前で配信するので、表示のたびに Google へ取りに行かない。
@@ -59,6 +60,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* 背景の横に流れる光（飾り。globals.css の .backdrop-light）。格子と走査線は body の疑似要素で描く */}
         <div className="backdrop-light" aria-hidden="true" />
         {children}
+        {/* ?perf を付けて開いたときだけ、遅れの計測を右下に出す（PerfOverlay.tsx） */}
+        <PerfOverlay />
       </body>
     </html>
   );
