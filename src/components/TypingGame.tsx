@@ -93,11 +93,14 @@ export function TypingGame() {
 
   // 子に渡す関数を使い回す（毎回作り直すと、子の useEffect が無駄に動くことがあるため）
   // 盤面を作り直すときは、前の回の「成長する CPU の変わり方」を消す（新しい結果に古い数字が出ないように）
+  // 「もう一度」「次のお題」も、押した操作の中で音の準備を済ませる（スタートと同じ理由。prepareSound）
   const retry = useCallback(() => {
+    prepareSound();
     setGrowth(null);
     dispatch({ type: "retry" });
   }, []);
   const next = useCallback(() => {
+    prepareSound();
     setGrowth(null);
     setMatchCount((count) => count + 1);
     dispatch({ type: "next" });

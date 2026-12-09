@@ -59,14 +59,13 @@ export function PerfOverlay() {
     };
     requestAnimationFrame(onFrame);
 
+    // 長い処理（longtask）を数えられないブラウザでは、数えずに「-」と出す。対応しているかを先に確かめるので、try は要らない
     let observer: PerformanceObserver | null = null;
-    try {
+    if (typeof PerformanceObserver !== "undefined" && PerformanceObserver.supportedEntryTypes?.includes("longtask") === true) {
       observer = new PerformanceObserver((list) => {
         longTasks += list.getEntries().length;
       });
       observer.observe({ type: "longtask" });
-    } catch {
-      observer = null;
     }
 
     const timer = setInterval(() => {
