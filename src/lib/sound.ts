@@ -90,6 +90,11 @@ export function setMuted(next: boolean): void {
   for (const listener of listeners) {
     listener();
   }
+  // 音をオンにした操作（クリック）の中で、音の準備も済ませる。
+  // 音を消してスタートした後にオンにすると、最初の音（0 の瞬間）で準備が走り、固まるため（2026-12-09 Claude Code のレビュー）
+  if (!next) {
+    prepareSound();
+  }
 }
 
 /** 設定が変わったときに知らせてもらう（React の useSyncExternalStore 用）。返り値で解除する */
@@ -132,7 +137,13 @@ export function prepareSound(): void {
   if (isMuted()) {
     return;
   }
-  getContext();
+  try {
+    getContext();
+  } catch (error: unknown) {
+    // 音の準備に失敗しても、ゲームは始める（スタートの操作の中で呼ぶので、ここで投げると試合が始まらなくなる）。
+    // 理由は握りつぶさずにコンソールに残す（2026-12-09 Claude Code のレビュー）
+    console.error("効果音の準備（AudioContext）に失敗した。音なしで続ける", error);
+  }
 }
 
 /** 音を鳴らす。消している設定のとき、音が使えない環境のときは何もしない（ゲームは止めない） */
