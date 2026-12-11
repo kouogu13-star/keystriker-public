@@ -32,3 +32,4 @@ CLAUDE.md から移した（2026-10-21）。毎回読み込まれる CLAUDE.md �
 | 2026-11-23〜25 | BATTLE RACE | 通常レースにコンボ攻撃（0.5秒、◆ と合わせて上限 1.5秒）と、予告つきの加速攻撃（ガードはミス1回まで、失敗で CPU が3秒間 1.3倍）を足したモード（1f0617f・bf53102・9457bd2、チャット側の Claude）。Claude Code が3回レビューし、低の指摘を 9d5d0a6・0e95d98 で直した。「ガクチカ」を「自己PR」に差し替えた。おぐこうの試遊はまだ。feature/battle-race にあり、main には未反映 |
 | 2026-12-05 | 引き継ぎ | docs/next.md が 2026-10-16 のまま止まっていて、/start が古い前提で始まったので、next.md と progress.md の「次にやること」を今の状態に書き直した（Claude Code、docs/20261205-next）。Obsidian の Vault を typing-game/docs だけにした |
 | 2026-12-11 | 画面の大きさ | 767×735（幅 769 で測定）でスタート画面・BATTLE RACE の試合中・結果の画面がはみ出していたのを、CSS だけで1画面に収めた（Claude Code、feature/quality-1211）。1024×735・1280×800・1366×768 でも収まることを確かめた。テスト1755件・tsc・eslint・ビルドが通った |
+| 2026-12-11 | 画面の大きさ | いちばん長い結果の画面（英語の BATTLE RACE・遅い打ち始め・SHIFT の押し間違い・間違えやすいキー3つ）が 769×735 で 3px、1024×735 で 159px、1366×768 で 4px はみ出していたのを、ResultPanel.module.css の境目と段の間で直した（Claude Code、feature/quality-1211b）。テスト1755件・tsc・eslint が通った |
