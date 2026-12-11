@@ -106,6 +106,22 @@ describe("LocalSessionRepository", () => {
     expect(JSON.parse(storage.data.get(SESSION_STORAGE_KEY) ?? "null")).toEqual([record("a"), record("b")]);
   });
 
+  it("新しい版が書いた記録（version が今より大きい）は、読めないが、保存しても消さない", async () => {
+    const { storage, repository } = setup();
+    const newer = { version: 3, id: "future", somethingNew: true };
+    storage.data.set(SESSION_STORAGE_KEY, JSON.stringify([record("a"), newer, { version: 2.5 }, { version: "3" }]));
+    expect((await repository.findAll()).map((r) => r.id)).toEqual(["a"]);
+    await repository.save(record("b"));
+    expect(JSON.parse(storage.data.get(SESSION_STORAGE_KEY) ?? "null")).toEqual([record("a"), newer, record("b")]);
+  });
+
+  it("新しい版の記録も、上限を超えたら古いものから消す", async () => {
+    const { storage, repository } = setup(2);
+    storage.data.set(SESSION_STORAGE_KEY, JSON.stringify([{ version: 3, id: "old" }, record("a")]));
+    await repository.save(record("b"));
+    expect(JSON.parse(storage.data.get(SESSION_STORAGE_KEY) ?? "null")).toEqual([record("a"), record("b")]);
+  });
+
   it("読めないとき（保存がブロックされている）は SessionStorageError", async () => {
     const { storage, repository } = setup();
     storage.failRead = true;

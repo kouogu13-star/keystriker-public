@@ -86,6 +86,21 @@ function parseMisses(value: unknown): SessionMiss[] | null {
   return misses;
 }
 
+/** このアプリが書く記録の、いちばん新しい形の版 */
+export const LATEST_SESSION_VERSION = 2;
+
+/**
+ * このアプリより新しい版が書いた記録らしいか（version が今の版より大きい整数）。
+ * 古い版のページ（開いたままのタブなど）は中身を読めないが、保存のときに消さずに残すために使う
+ */
+export function isNewerSessionRecord(value: unknown): boolean {
+  if (!isObject(value)) {
+    return false;
+  }
+  const { version } = value;
+  return typeof version === "number" && Number.isInteger(version) && version > LATEST_SESSION_VERSION;
+}
+
 /**
  * 保存場所から読んだ値を、SessionRecord として確かめる。形が合わなければ null。
  * ブラウザのデータは、手で書き換えられたり、途中で壊れたりすることがある。
@@ -189,7 +204,7 @@ export function buildSessionRecord(play: FinishedPlay, context: SessionContext):
     expectedCounts[log.expectedKey] = (expectedCounts[log.expectedKey] ?? 0) + 1;
   }
   return {
-    version: 2,
+    version: LATEST_SESSION_VERSION,
     id: context.id,
     language: context.language,
     topicId: context.topicId,

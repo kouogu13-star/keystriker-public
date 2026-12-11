@@ -286,7 +286,11 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   // 競走の流れ（カウントダウン → 競走中 → 打ち切り）。盤面を作った瞬間にカウントダウンを始める。
   // 画面の表示には state を、キーの処理などの中では ref（いつも最新の値を読める入れ物）を使う。
   // キーの処理は最初に1回だけ登録するので、state を直接読むと、登録したときの古い値のままになるため
-  const [race, setRace] = useState<RaceState>(() => startCountdown(perfNow()));
+  // タブが裏のまま盤面が作られたとき（スタートの直後にタブを切り替えた、など）は、visibilitychange が来ないので、
+  // 作る時点で確かめて待つ。表に戻ったら、下の visibilitychange の処理で 3 から始まる（2026-12-11 Claude Code のレビュー）
+  const [race, setRace] = useState<RaceState>(() =>
+    document.hidden ? onPageHidden(startCountdown(perfNow())) : startCountdown(perfNow()),
+  );
   const raceRef = useRef<RaceState>(race);
   const updateRace = useCallback((next: RaceState): void => {
     raceRef.current = next;
@@ -828,6 +832,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
             />
           ) : null}
           <p className={styles.targetTag}>{m.labelTarget}</p>
+          {/* お題の見出しは、英語モードでも日本語（「正社員」など）。ページの lang="ja" のままでよい */}
           <p className={styles.text}>{topic.text}</p>
           {/*
             かなの列。かなごとに縦3段（README）。上の段に CPU の ▼ とミスの ✕、まん中にかな、下の段に弱点の ◆。
@@ -837,6 +842,8 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
           {/* マスの数を CSS に渡す。入りきらないときは、折り返さずにマスと文字を縮める（TypingBoard.module.css の .reading） */}
           <p
             className={kit.language === "en" ? `${styles.reading} ${styles.readingEn}` : styles.reading}
+            // 打つ文字の列の言語を伝える。ページ全体は lang="ja" なので、付けないと読み上げソフトが英語の語を日本語の声で読む
+            lang={kit.language}
             style={{ "--cells": cells.length } as CSSProperties}
           >
             {cells.map((cell, index) => {

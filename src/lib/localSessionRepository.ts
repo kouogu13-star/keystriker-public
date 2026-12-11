@@ -6,7 +6,7 @@
 // localStorage そのものは引数で受け取る。テストでは、メモリ上の偽物を渡して確かめる（設定ファイルを足さずに済む）
 
 import type { SessionRecord, SessionRepository } from "@/types/typing";
-import { parseSessionRecord } from "./sessionRecord";
+import { isNewerSessionRecord, parseSessionRecord } from "./sessionRecord";
 
 /** 保存に使うキー。最後の v1 は形の版。形を大きく変えるときは、別のキーにして古いものと混ぜない */
 export const SESSION_STORAGE_KEY = "typing-game/sessions/v1";
@@ -43,11 +43,17 @@ export class LocalSessionRepository implements SessionRepository {
   }
 
   async findAll(): Promise<readonly SessionRecord[]> {
-    return this.readAll();
+    return this.readItems()
+      .map((item: unknown) => parseSessionRecord(item))
+      .filter((record): record is SessionRecord => record !== null);
   }
 
   async save(session: SessionRecord): Promise<void> {
-    const next = [...this.readAll(), session].slice(-this.maxRecords);
+    // 読める記録に加えて、新しい版が書いた記録も残す（この版では読めないだけで、壊れてはいないため）。
+    // 前は読める記録だけで書き戻していたので、古い版のタブで1回保存すると、新しい版の記録が消えた（2026-12-11 Claude Code のレビュー）。
+    // 形の壊れた記録は、これまでどおり外す
+    const kept = this.readItems().filter((item: unknown) => parseSessionRecord(item) !== null || isNewerSessionRecord(item));
+    const next = [...kept, session].slice(-this.maxRecords);
     const text = JSON.stringify(next);
     try {
       this.getStorage().setItem(SESSION_STORAGE_KEY, text);
@@ -56,7 +62,8 @@ export class LocalSessionRepository implements SessionRepository {
     }
   }
 
-  private readAll(): SessionRecord[] {
+  /** 保存場所の配列を、中身を確かめる前の形で返す。読めない・配列でないときは空 */
+  private readItems(): unknown[] {
     let text: string | null;
     try {
       text = this.getStorage().getItem(SESSION_STORAGE_KEY);
@@ -80,10 +87,7 @@ export class LocalSessionRepository implements SessionRepository {
     if (!Array.isArray(value)) {
       return [];
     }
-    // 1件ずつ形を確かめ、合わないものは外す
-    return value
-      .map((item: unknown) => parseSessionRecord(item))
-      .filter((record): record is SessionRecord => record !== null);
+    return value;
   }
 }
 
