@@ -46,6 +46,11 @@ const MUTED_KEY = "keystriker/muted";
 let muted: boolean | null = null;
 const listeners = new Set<() => void>();
 let context: AudioContext | null = null;
+/**
+ * 音の準備（AudioContext）に1回失敗したら、この画面を開いている間は音なしで続ける。
+ * 覚えておかないと、キーを押すたびに作り直しを試みて、そのたびに例外が出る（2026-12-11 Claude Code のレビュー）
+ */
+let unavailable = false;
 
 /**
  * 設定の読み書きで起きたエラーを受ける。
@@ -115,11 +120,19 @@ export function isMutedOnServer(): boolean {
  * ブラウザは、人の操作（クリックやキー）より前に音を鳴らすことを止めるので、最初の操作の中で作られるようにする
  */
 function getContext(): AudioContext | null {
-  if (typeof window === "undefined" || typeof window.AudioContext !== "function") {
+  if (unavailable || typeof window === "undefined" || typeof window.AudioContext !== "function") {
     return null;
   }
   if (context === null) {
-    context = new window.AudioContext();
+    try {
+      context = new window.AudioContext();
+    } catch (error: unknown) {
+      // ブラウザの設定や、作れる数の上限で、作れないことがある。音はおまけなので、ゲームは止めない。
+      // 理由は握りつぶさずにコンソールに1回だけ残す
+      unavailable = true;
+      console.error("効果音の準備（AudioContext）に失敗した。音なしで続ける", error);
+      return null;
+    }
   }
   if (context.state === "suspended") {
     void context.resume();
@@ -137,16 +150,14 @@ export function prepareSound(): void {
   if (isMuted()) {
     return;
   }
-  try {
-    getContext();
-  } catch (error: unknown) {
-    // 音の準備に失敗しても、ゲームは始める（スタートの操作の中で呼ぶので、ここで投げると試合が始まらなくなる）。
-    // 理由は握りつぶさずにコンソールに残す（2026-12-09 Claude Code のレビュー）
-    console.error("効果音の準備（AudioContext）に失敗した。音なしで続ける", error);
-  }
+  // 失敗しても投げない（getContext の中で受けて、音なしにする）。スタートの操作の中で呼ぶので、投げると試合が始まらなくなる
+  getContext();
 }
 
-/** 音を鳴らす。消している設定のとき、音が使えない環境のときは何もしない（ゲームは止めない） */
+/**
+ * 音を鳴らす。消している設定のとき、音が使えない環境のときは何もしない（ゲームは止めない）。
+ * キーの判定の途中（次の語へ進む・打ち切る）で呼ばれるので、ここで投げると画面が更新されずに試合が詰む。だから決して投げない
+ */
 export function playSound(name: SoundName): void {
   if (isMuted()) {
     return;
@@ -155,7 +166,16 @@ export function playSound(name: SoundName): void {
   if (audio === null) {
     return;
   }
-  const tone = TONES[name];
+  try {
+    scheduleTone(audio, TONES[name]);
+  } catch (error: unknown) {
+    // 音を組み立てる途中の失敗（閉じられた AudioContext など）。この1回の音だけあきらめる
+    console.error("効果音を鳴らせなかった", error);
+  }
+}
+
+/** 1つの音を、高さごとに順に鳴らす予定を入れる */
+function scheduleTone(audio: AudioContext, tone: Tone): void {
   const start = audio.currentTime;
   tone.notes.forEach((frequency, index) => {
     const at = start + index * tone.step;

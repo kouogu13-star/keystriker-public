@@ -5,7 +5,7 @@
 // 下に「最近10試合とその前の10試合」の比べと、苦手キーの変化を出す。計算は src/lib/progress.ts。
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Messages } from "@/lib/messages";
+import { describeKey, type Messages } from "@/lib/messages";
 import {
   PROGRESS_CHART_COUNT,
   PROGRESS_WINDOW,
@@ -230,7 +230,8 @@ export function RecordScreen({ m, records, onBack, storageFailed }: RecordScreen
                   <ul className={styles.weakList}>
                     {trends.map((trend) => (
                       <li key={trend.key} className={styles.weakItem}>
-                        <kbd className={styles.weakKey}>{trend.key.toUpperCase()}</kbd>
+                        {/* 英語ではスペースも苦手キーになる。そのまま出すと空のキーに見えるので、盤面・結果と同じく「スペース」と書く */}
+                        <kbd className={styles.weakKey}>{describeKey(trend.key, m).toUpperCase()}</kbd>
                         {/* 苦手キーの数え方では、1か所で何回もミスするとミス率が 1 を超える（weakKeys.ts）。表示は 100% で止める */}
                         <span>
                           {m.recordMissRate(percent(trend.recentRate === null ? null : Math.min(1, trend.recentRate)))}
