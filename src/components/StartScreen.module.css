@@ -235,6 +235,7 @@
 
 .notes {
   display: flex;
+  flex: 1 1 12rem; /* 残りの幅で折り返す。幅が狭くても、ボタンが説明の下の段に落ちないようにする（2026-12-11） */
   flex-direction: column;
   gap: 0.35rem;
   color: var(--color-text-sub);
@@ -340,9 +341,92 @@
   }
 }
 
+/*
+ * 幅 1000px 以下（狭いノートPC・ウィンドウを半分にしたとき）。CPU のカードが2列×2段になるので、縦に詰める（2026-12-11）。
+ * 元の寸法だと 769×735 で高さが約 985px になり、スタートボタンへのフォーカスで画面が下に送られて、ロゴが上に切れていた。
+ *   - 左右の余白を 60px → 32px にして、カードの横幅を広げる
+ *   - CPU のカードは「名前と速さ」を1行に並べ、高さの下限をやめる（4行 → 3行）
+ *   - モードのカードは札を上に置き、説明に横幅を回す（説明が5行 → 2行）
+ *   - 説明2行の横にボタンを並べる（説明は縮めて折り返す）
+ */
 @media (max-width: 1000px) {
+  .hero,
+  .rivals,
+  .notice,
+  .footer {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* 札・名前と速さ・一言 の3段にする。名前と速さは同じ行で、字の下の線をそろえる */
+  .card:not(.modeCard) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    gap: 0.25rem 0.9rem;
+    min-height: 0;
+    padding: 0.7rem 1.2rem;
+  }
+
+  .card:not(.modeCard) .cardEn,
+  .card:not(.modeCard) .cardNote {
+    grid-column: 1 / -1;
+  }
+
+  /* 札を上に置く。札は短いので、右上の「選択中」の札とは重ならない */
+  .modeCard {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+    min-height: 0;
+    padding: 0.7rem 1.2rem;
+  }
+
+  .modeText {
+    padding-right: 0;
+  }
+
+  /* 説明は字を小さくして、行数を減らす */
+  .notes {
+    font-size: 0.85rem;
+  }
+}
+
+/*
+ * 狭くて低い画面（767×735・1024×735 など）では、さらに段の間とロゴを詰める。
+ * 1001〜1100px は4列のままだが、ロゴが大きく一言が2行に折れるので、ここまで含める（1024×735 で 782px → 収まる）
+ */
+@media (max-width: 1100px) and (max-height: 820px) {
+  .screen {
+    gap: 0.75rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .hero {
+    gap: 0.25rem;
+  }
+
+  .rivalLegend {
+    margin-bottom: 0.4rem;
+  }
+
+  .cards,
+  .modeCards {
+    gap: 10px;
+  }
+
+  .card:not(.modeCard),
+  .modeCard {
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+  }
+
+  .title {
+    font-size: clamp(32px, min(7vw, 12vh), 118px);
   }
 }
 

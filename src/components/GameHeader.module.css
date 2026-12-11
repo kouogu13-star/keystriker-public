@@ -48,6 +48,21 @@
   transform: skewX(-20deg);
 }
 
+/*
+ * 幅 900px 以下では、余白とすき間を詰めて、右側を1行に収める（2026-12-11）。
+ * 769px 幅だと、ロゴ 241px ＋ 右側 459px ＋ 余白 88px で幅が足りず、右側が2行目に落ちて、ヘッダーが 56px → 85px になっていた
+ */
+@media (max-width: 900px) {
+  .header {
+    gap: 0.75rem 1rem;
+    padding: 0.5rem 24px;
+  }
+
+  .side {
+    gap: 0.6rem 0.6rem;
+  }
+}
+
 /* 狭い画面では左右の余白を減らす */
 @media (max-width: 720px) {
   .header {
