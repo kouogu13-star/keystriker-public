@@ -5,7 +5,7 @@
 // 正誤は色だけに頼らず、下線（打てた）・枠（いま打つ）・✕印と点線（ミス）でも伝える。
 // 盤面を作るたびに 3・2・1 のカウントダウンをして、0 から打てるようにする。流れの決まりは src/lib/raceFlow.ts。
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import {
   cpuFinishMs,
   cpuKanaAt,
@@ -282,6 +282,10 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   // 打ち切ったときにフォーカスを当てる「次のお題」ボタン
   const nextButtonRef = useRef<HTMLButtonElement>(null);
   const finished = view?.finished ?? false;
+  // 結果の見出し（WIN! と勝ち負けの文）の id。結果の画面は盤面と入れ替わって出るだけなので、
+  // 読み上げソフトは勝ち負けを自分からは読まない。フォーカスを移す「次のお題」の説明として結び付け、
+  // ボタンに移ったときに「次のお題、ボタン、WIN! …」と続けて読まれるようにする
+  const resultHeadlineId = useId();
 
   // 競走の流れ（カウントダウン → 競走中 → 打ち切り）。盤面を作った瞬間にカウントダウンを始める。
   // 画面の表示には state を、キーの処理などの中では ref（いつも最新の値を読める入れ物）を使う。
@@ -771,6 +775,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
           m={m}
           growth={growth}
           storageFailed={storageFailed}
+          headlineId={resultHeadlineId}
           actions={
             <>
               {/* README の並び: もう一度・速さを変える（枠だけ）、次のお題（塗り）。主なボタンは「次のお題」1つのまま */}
@@ -783,6 +788,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
               <button
                 type="button"
                 ref={nextButtonRef}
+                aria-describedby={`${resultHeadlineId}-word ${resultHeadlineId}-message`}
                 className={`${buttonStyles.button} ${buttonStyles.primary}`}
                 onClick={onNext}
               >
