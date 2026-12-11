@@ -49,6 +49,11 @@ interface ResultPanelProps {
   readonly storageFailed: boolean;
   /** 右下に置くボタン（もう一度・速さを変える・次のお題）。フォーカスの扱いは盤面が持つ */
   readonly actions: ReactNode;
+  /**
+   * 大きな WIN! と勝ち負けの文に付ける id の頭。盤面が、フォーカスを移すボタンの aria-describedby に使う
+   * （`${headlineId}-word` と `${headlineId}-message`）
+   */
+  readonly headlineId: string;
 }
 
 /** 横一列の5つの数字の、英字の項目名（README）。行の id から引く */
@@ -103,7 +108,7 @@ function Figure({ text }: { readonly text: string }) {
   );
 }
 
-export function ResultPanel({ result, m, growth, storageFailed, actions }: ResultPanelProps) {
+export function ResultPanel({ result, m, growth, storageFailed, actions, headlineId }: ResultPanelProps) {
   const statRows = buildResultRows(result.stats, m);
   const race = buildRaceSummary(result.race, m);
   const bigWord =
@@ -130,8 +135,12 @@ export function ResultPanel({ result, m, growth, storageFailed, actions }: Resul
           <p className={styles.eyebrow}>{m.labelResult}</p>
           {/* 大きく出すのは短い言葉だけ（WIN! / DRAW / LOSE）。勝ち負けの文は、どの結果でも下に小さく出す。
               長い文を大きな文字で出すと、何行にも折り返して重たく見えたため（2026-11-01 の画面確認） */}
-          <h2 className={styles.bigWin}>{bigWord}</h2>
-          <p className={styles.message}>{race.message}</p>
+          <h2 id={`${headlineId}-word`} className={styles.bigWin}>
+            {bigWord}
+          </h2>
+          <p id={`${headlineId}-message`} className={styles.message}>
+            {race.message}
+          </p>
         </div>
 
         {/* 右のパネル: あなた / VS / CPU のタイム、差、成長する CPU の変わり方 */}
