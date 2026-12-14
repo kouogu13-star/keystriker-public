@@ -180,6 +180,6 @@ http://localhost:3000 を開きます。
 
 ## ライセンス
 
-MIT License（全文は [LICENSE](LICENSE)）。
+MIT License。全文は LICENSE ファイルにある。
 
 画面の文字は、Google Fonts の Chakra Petch・Dela Gothic One・Zen Kaku Gothic New を使っている。フォントはこのリポジトリに含めておらず、ビルドのときに next/font が取りに行く。フォント自体のライセンスは SIL Open Font License で、上の MIT とは別。

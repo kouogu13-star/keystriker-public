@@ -18,8 +18,8 @@
 - テスト・型チェック・lint・ビルドが全部通る
 3. 公開
 - GitHub のリポジトリを公開する（ライセンスを決める・履歴に秘密の情報が無いか点検する）。対象は日本だけ
-  - （2026-12-14 おぐこう確定）ライセンスは MIT。LICENSE を置き、package.json と README にも書いた
-  - （2026-12-14 おぐこう確定）公開は、今の keystriker を書き換えずに、作者メールを noreply に置き換えた写しを別のリポジトリ kouogu13-star/keystriker-public に入れて行う。今の keystriker と Vercel の本番はそのまま。2026-12-14 時点で keystriker-public は非公開（main の 183 コミット、Gmail 0 件を GitHub 上で確認済み）。公開にする操作はまだ
+  - 2026-12-14 おぐこう確定: ライセンスは MIT。LICENSE を置き、package.json と README にも書いた
+  - 2026-12-14 おぐこう確定: 公開は、今の keystriker を書き換えずに、作者メールを noreply に置き換えた写しを別のリポジトリ kouogu13-star/keystriker-public に入れて行う。今の keystriker と Vercel の本番はそのまま。2026-12-14 時点で keystriker-public は非公開。main の 185 コミットで、Gmail が 0 件なことを GitHub 上で確認済み。公開にする操作はまだ
 - Zenn に開発記を投稿する（下書きはチャット側で作成済み。【自分で書く】の3か所はおぐこうが書く）
 - 遊んだ人が感想を送れる場所がある（GitHub の Issues かフォーム）
 
