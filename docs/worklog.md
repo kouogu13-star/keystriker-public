@@ -38,3 +38,4 @@ CLAUDE.md から移した（2026-10-21）。毎回読み込まれる CLAUDE.md �
 | 2026-12-11 | 結果を読み上げに伝える | 打ち切った後にフォーカスが移る「次の試合」の説明（aria-describedby）に、WIN! と勝ち負けの文を結び付けた（Claude Code、feature/quality-1211e）。テスト1759件・tsc・eslint が通り、画面で説明の中身を確かめた。読み上げソフトでの実際の聞こえ方は未確認 |
 | 2026-12-13 | 公開前の点検 | 全履歴（189 コミット）に秘密の情報が無いことを件数で確かめた。全コミットの作者メールが個人の Gmail なので、公開の前に扱いを決める必要があると progress.md に記録した。日本語と英語の BATTLE RACE を画面で通し、新しい不具合は無かった（Claude Code、feature/quality-1213） |
 | 2026-12-14 | ライセンスと公開用リポジトリ | おぐこうが MIT に決めた。LICENSE を置き、package.json と README に書いた。作者メールを noreply に置き換えた写しを kouogu13-star/keystriker-public に非公開で push し、GitHub 上で Gmail 0 件を確かめた。写しは main の 185 コミットで、中身と日時は元と同じ。Claude Code、feature/license-mit |
+| 2026-12-14 | 公開してよいファイル | CLAUDE.md・.claude/・docs/ も含めて、リポジトリをそのまま公開してよいとおぐこうが決めた。公開用の写しから外すファイルは無い。Claude Code、docs/publish-files |
