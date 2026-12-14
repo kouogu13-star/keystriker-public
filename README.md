@@ -177,3 +177,9 @@ http://localhost:3000 を開きます。
 - 自分が対象者として 1〜2 週間遊び、続けられたか・どこで面倒になったかを記録する（2026-12-08 から）
 - 自分以外の人に遊んでもらい、続けたくなるかの反応を取る
 - 結果をもとに、CPU の速さや弱点の強さ、記録を言語で分けるかを見直す
+
+## ライセンス
+
+MIT License（全文は [LICENSE](LICENSE)）。
+
+画面の文字は、Google Fonts の Chakra Petch・Dela Gothic One・Zen Kaku Gothic New を使っている。フォントはこのリポジトリに含めておらず、ビルドのときに next/font が取りに行く。フォント自体のライセンスは SIL Open Font License で、上の MIT とは別。
