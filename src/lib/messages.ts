@@ -102,6 +102,7 @@ export interface Messages {
   readonly imeHint: string;
   /** 日本語入力（IME）がオンのままキーを押したときに、状態の文として出す知らせ */
   readonly imeOnWarning: string;
+  readonly capsLockWarning: string;
   /** 結果の見出し */
   readonly resultHeading: string;
   /** 結果の項目名 */
@@ -330,6 +331,7 @@ const ja: Messages = {
   keyMissExpected: (key) => `　正しくは ${key}`,
   imeHint: "日本語入力（IME）がオンだと反応しない。半角英数にしてから打ってね。",
   imeOnWarning: "！ 日本語入力（IME）がオンになっているよ。半角英数に切り替えると打てるよ",
+  capsLockWarning: "！ CapsLock（大文字固定）がオンになっているよ。オフにすると打てるよ",
   resultHeading: "結果",
   resultTimeLabel: "タイム",
   resultReactionLabel: "反応",
