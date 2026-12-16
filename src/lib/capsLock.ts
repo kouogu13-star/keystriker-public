@@ -14,3 +14,15 @@ export function isCapsLockOn(input: CapsLockInput): boolean {
   }
   return input.getModifierState("CapsLock");
 }
+
+/**
+ * 状態の文が警告（IME・CapsLock）かどうか。文と色を同じ根拠にするために、画面の外に出してある。
+ * 打ち切った後は、最後のキーで立った警告の状態が残っていても、文は「完了」になるので、警告色にしない
+ */
+export function isWarningStatus(state: {
+  readonly finished: boolean;
+  readonly imeOn: boolean;
+  readonly capsLockOn: boolean;
+}): boolean {
+  return !state.finished && (state.imeOn || state.capsLockOn);
+}

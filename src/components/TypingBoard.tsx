@@ -45,7 +45,7 @@ import type { GrowthChange } from "@/lib/growingCpu";
 import { categoryName, describeKey, getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, cpuMarker, type ReadingCell } from "@/lib/readingView";
 import { countShiftMisses, topMissedKeys } from "@/lib/missKeys";
-import { isCapsLockOn } from "@/lib/capsLock";
+import { isCapsLockOn, isWarningStatus } from "@/lib/capsLock";
 import { elapsedMsBetween, fromEventTime, perfNow, type PerfMs } from "@/lib/raceClock";
 import {
   advanceRace,
@@ -938,7 +938,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
             読み上げは、それぞれの文が変わったときに別々に伝わるよう、aria-live を分けたままにする
           */}
           <div className={styles.notice}>
-            <p className={imeOn || capsLockOn ? `${styles.status} ${styles.statusWarn}` : styles.status} aria-live="polite">
+            <p className={isWarningStatus({ finished: view.finished, imeOn, capsLockOn }) ? `${styles.status} ${styles.statusWarn}` : styles.status} aria-live="polite">
               {statusMessage(view, race, imeOn, capsLockOn, m)}
             </p>
             <p className={styles.cpuStatus} aria-live="polite">
