@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Chakra_Petch, Dela_Gothic_One, Zen_Kaku_Gothic_New } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { PerfOverlay } from "@/components/PerfOverlay";
 import "./globals.css";
 
@@ -62,6 +63,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         {/* ?perf を付けて開いたときだけ、遅れの計測を右下に出す（PerfOverlay.tsx） */}
         <PerfOverlay />
+        {/* 何人が来たかを数える Vercel のアクセス解析（2026-12-16）。数えるのはページを開いた回数だけで、打ったキーや記録は送らない。
+            無料プランは月 5万件まで。超えたら数えるのが止まるだけで、お金はかからない。Vercel の管理画面で有効にしないと動かない */}
+        <Analytics />
       </body>
     </html>
   );
