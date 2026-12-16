@@ -178,6 +178,12 @@ http://localhost:3000 を開きます。
 - 自分以外の人に遊んでもらい、続けたくなるかの反応を取る
 - 結果をもとに、CPU の速さや弱点の強さ、記録を言語で分けるかを見直す
 
+## 感想と不具合
+
+GitHub の Issues で受け付けている。
+
+https://github.com/kouogu13-star/keystriker-public/issues
+
 ## ライセンス
 
 MIT License。全文は LICENSE ファイルにある。
