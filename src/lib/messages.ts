@@ -253,6 +253,13 @@ export interface Messages {
   readonly comboAttack: string;
   readonly comboAttackCapped: string;
   readonly comboAttackCpuFinished: string;
+  /** お題の上に一瞬だけ大きく出す知らせ（battleCallout.ts の種類ごと） */
+  readonly calloutAttackHit: string;
+  readonly calloutAttackNoEffect: string;
+  readonly calloutGuardWarning: string;
+  readonly calloutGuardStart: string;
+  readonly calloutGuardBlocked: string;
+  readonly calloutRush: string;
   /** ガードの欄。項目名と、段階ごとの文（upcoming の value は何語目か） */
   readonly labelGuard: string;
   readonly guardUpcoming: (value: string) => string;
@@ -438,6 +445,13 @@ const ja: Messages = {
   comboAttack: "COMBO ATTACK！ CPU がひるんだ",
   comboAttackCapped: "COMBO ATTACK！（ひるみの上限で効かなかった）",
   comboAttackCpuFinished: "COMBO ATTACK！（CPU はもうゴールしている）",
+  // 数（0.5秒・ミス1回まで・3秒間）は battleRace.ts の COMBO_ATTACK_STUN_MS・GUARD_MISSES_ALLOWED・CPU_RUSH_MS と合わせる
+  calloutAttackHit: "COMBO ATTACK！ CPU が 0.5秒ストップ",
+  calloutAttackNoEffect: "COMBO ATTACK！ でも効かなかった",
+  calloutGuardWarning: "次の語で CPU の加速攻撃！",
+  calloutGuardStart: "ガード！ この語はミス1回まで",
+  calloutGuardBlocked: "ガード成功！ 加速を防いだ",
+  calloutRush: "ガード失敗… CPU が3秒間 加速",
   labelGuard: "GUARD",
   guardUpcoming: (value) => `${value} 語目に CPU の加速攻撃が来る`,
   // 数（ミス1回まで）は battleRace.ts の GUARD_MISSES_ALLOWED と合わせる

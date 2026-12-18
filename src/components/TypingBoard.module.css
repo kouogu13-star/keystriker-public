@@ -164,6 +164,65 @@
   overflow-wrap: anywhere;
 }
 
+/* お題の大きな文字の入れ物。BATTLE RACE の知らせ（.callout）を、この上に重ねるための基準（2026-12-18） */
+.titleBox {
+  position: relative;
+}
+
+/*
+ * BATTLE RACE で、攻撃やガードが起きた瞬間にお題の上に重ねて出す知らせ（battleCallout.ts）。
+ * 打っている間の目線の近くで気づけるように、大きく、地を付けて出す。重ねるだけなので、ほかの段は動かない。
+ * 種類は色だけでなく文でも伝える（色が見分けにくい人のため）
+ */
+/* 高さはお題の文字いっぱい（上下に文字がはみ出して見えると、うるさいため） */
+.callout {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 0 1.4em;
+  border: 2px solid currentcolor;
+  background: rgba(4, 5, 12, 0.97);
+  font-family: var(--font-body);
+  font-size: clamp(18px, 3.2cqi, 30px);
+  font-weight: 900;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: callout-pop 0.25s ease-out;
+}
+
+.callout_attackHit,
+.callout_guardBlocked {
+  color: var(--color-accent);
+  box-shadow: var(--glow-accent);
+}
+
+.callout_attackNoEffect {
+  color: var(--color-text-sub);
+}
+
+.callout_guardWarning,
+.callout_guardStart,
+.callout_rush {
+  color: var(--color-miss);
+}
+
+@keyframes callout-pop {
+  from {
+    transform: translateX(-50%) scale(1.25);
+    opacity: 0.5;
+  }
+  to {
+    transform: translateX(-50%) scale(1);
+    opacity: 1;
+  }
+}
+
 /*
  * かなの列。1マス幅 84px、マスの間 10px。
  * 折り返さずに1行に並べ、入りきらないときはマスと文字を縮める（2026-11-29）。
@@ -494,7 +553,8 @@
   .shake,
   .cpuMarker,
   .cpuStunned,
-  .romajiMiss {
+  .romajiMiss,
+  .callout {
     animation: none;
   }
 }
