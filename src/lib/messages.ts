@@ -102,6 +102,7 @@ export interface Messages {
   readonly imeHint: string;
   /** 日本語入力（IME）がオンのままキーを押したときに、状態の文として出す知らせ */
   readonly imeOnWarning: string;
+  /** 英語で CapsLock がオンのままキーを押したときに、状態の文として出す知らせ。日本語では出さない */
   readonly capsLockWarning: string;
   /** 結果の見出し */
   readonly resultHeading: string;
