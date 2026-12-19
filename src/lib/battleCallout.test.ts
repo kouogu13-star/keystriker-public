@@ -59,6 +59,13 @@ describe("battleCalloutQueue", () => {
     expect(battleCalloutQueue({ ...base, attack: "capped", nextWord: 4 })).toEqual(["attackNoEffect", "guardWarning"]);
   });
 
+  it("ガード成功とコンボ攻撃が重なったら、ガード成功の後に攻撃を続ける", () => {
+    expect(battleCalloutQueue({ ...base, guardBlocked: true, attack: "hit", nextWord: 6, guardPending: false })).toEqual([
+      "guardBlocked",
+      "attackHit",
+    ]);
+  });
+
   it("ガードが決まった後は、ガードの知らせを続けない", () => {
     expect(battleCalloutQueue({ ...base, guardBlocked: true, nextWord: 6, guardPending: false })).toEqual(["guardBlocked"]);
   });

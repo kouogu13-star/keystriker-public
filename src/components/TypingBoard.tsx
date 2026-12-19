@@ -646,14 +646,15 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
           setRushes(nextRushes);
           battleSound = "rush";
         }
-        // お題の上に大きく出す知らせ（どれを出すかの決まりは battleCallout.ts）
+        // お題の上に大きく出す知らせ（どれを出すかの決まりは battleCallout.ts）。
+        // CPU がもうゴールしていたら加速攻撃は来ないので、ガードの知らせは出さない（「加速を防いだ」が事実と合わなくなるため。12/19 のレビュー）
         const [calloutKind, calloutNext] = battleCalloutQueue({
           attack: attackForCallout,
-          guardBlocked: step.guardBlocked,
+          guardBlocked: step.guardBlocked && cpuRunning,
           rushApplied,
           nextWord: result.isFinished && currentWord < lastWord ? currentWord + 1 : null,
           guardWord: step.state.guardWord,
-          guardPending: step.state.guard === "pending",
+          guardPending: step.state.guard === "pending" && cpuRunning,
         });
         if (calloutKind !== undefined) {
           calloutIdRef.current += 1;

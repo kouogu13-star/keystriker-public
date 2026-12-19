@@ -32,17 +32,18 @@ export interface BattleCalloutInput {
 }
 
 /**
- * 出す知らせを順番に並べる（多くて2つ）。
- * 先頭は battleCallout と同じ。同じキーでコンボ攻撃などとガードの語への出入りが重なったら、ガードの知らせを2つ目に続ける。
- * 攻撃の後にガードの語が来るのはよくあり、ガードの知らせが消えると「ガードの語だと気づかないまま失敗」になるため（12/18 の自動プレイで見つけた）
+ * 出す知らせを順番に並べる（多くて2つ）。順番は battleCallout と同じで、同じキーで重なったら上から2つを続けて出す。
+ * - 攻撃の後にガードの語が来るのはよくあり、ガードの知らせが消えると「ガードの語だと気づかないまま失敗」になる（12/18 の自動プレイで見つけた）
+ * - ガードの語を打ち切ったキーでコンボ攻撃も出たら、ガード成功の後に攻撃も出す（12/19 のレビュー）
  */
 export function battleCalloutQueue(input: BattleCalloutInput): BattleCalloutKind[] {
-  const first = battleCallout(input);
-  if (first === null) {
-    return [];
-  }
-  const guardOnly = battleCallout({ ...input, attack: null, guardBlocked: false, rushApplied: false });
-  return guardOnly !== null && guardOnly !== first ? [first, guardOnly] : [first];
+  const all: (BattleCalloutKind | null)[] = [
+    input.rushApplied ? "rush" : null,
+    input.guardBlocked ? "guardBlocked" : null,
+    input.attack === null ? null : input.attack === "hit" ? "attackHit" : "attackNoEffect",
+    battleCallout({ ...input, attack: null, guardBlocked: false, rushApplied: false }),
+  ];
+  return all.filter((kind): kind is BattleCalloutKind => kind !== null).slice(0, 2);
 }
 
 /**
