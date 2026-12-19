@@ -47,6 +47,7 @@ import type { GrowthChange } from "@/lib/growingCpu";
 import { categoryName, describeKey, getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, cpuMarker, type ReadingCell } from "@/lib/readingView";
 import { countShiftMisses, topMissedKeys } from "@/lib/missKeys";
+import { isCapsLockOn, isWarningStatus } from "@/lib/capsLock";
 import { elapsedMsBetween, fromEventTime, perfNow, type PerfMs } from "@/lib/raceClock";
 import {
   advanceRace,
@@ -212,13 +213,17 @@ function calloutText(kind: BattleCalloutKind, m: Messages): string {
   }
 }
 
-function statusMessage(view: BoardView, race: RaceState, imeOn: boolean, m: Messages): string {
+function statusMessage(view: BoardView, race: RaceState, imeOn: boolean, capsLockOn: boolean, m: Messages): string {
   if (view.finished) {
     return m.done;
   }
   // IME がオンのまま打っているあいだは、ほかの文より先にそれを伝える（これを直さないと1文字も打てないため）
   if (imeOn) {
     return m.imeOnWarning;
+  }
+  // 英語で CapsLock がオンだと、打った文字が全部大文字になって全部ミスになるので、その理由を伝える
+  if (capsLockOn) {
+    return m.capsLockWarning;
   }
   // カウントダウン中（タブが裏に回って止めているときも）は、まだ打てないことを伝える
   if (!canType(race)) {
@@ -303,6 +308,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   const firstKeyAtRef = useRef<PerfMs | null>(null);
   // 日本語入力（IME）がオンのままキーを押しているか（状態の文で知らせる。半角のキーが届いたら消す）
   const [imeOn, setImeOn] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
   // 打ち切ったときにフォーカスを当てる「次のお題」ボタン
   const nextButtonRef = useRef<HTMLButtonElement>(null);
   const finished = view?.finished ?? false;
@@ -533,6 +539,8 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
       }
       if (shouldJudgeKey(event)) {
         setImeOn(false);
+        // 英語のときだけ。日本語はローマ字を大文字でも受け付けるので、案内は要らない
+        setCapsLockOn(kit.language === "en" && isCapsLockOn(event));
       }
       // カウントダウン中のキーは、判定にもミスにも記録にも数えない（おぐこう確定 2026-10-17）
       if (!canType(atKey)) {
@@ -764,7 +772,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [session, updateRace, cpuPace, onFinished, weakByWord, shownWeakKeys, mode]);
+  }, [session, updateRace, cpuPace, onFinished, weakByWord, shownWeakKeys, mode, kit.language]);
 
   if (!session.ok || view === null) {
     return (
@@ -1004,8 +1012,8 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
             読み上げは、それぞれの文が変わったときに別々に伝わるよう、aria-live を分けたままにする
           */}
           <div className={styles.notice}>
-            <p className={imeOn ? `${styles.status} ${styles.statusWarn}` : styles.status} aria-live="polite">
-              {statusMessage(view, race, imeOn, m)}
+            <p className={isWarningStatus({ finished: view.finished, imeOn, capsLockOn }) ? `${styles.status} ${styles.statusWarn}` : styles.status} aria-live="polite">
+              {statusMessage(view, race, imeOn, capsLockOn, m)}
             </p>
             <p className={styles.cpuStatus} aria-live="polite">
               {cpuStatusText}

@@ -40,3 +40,4 @@ CLAUDE.md から移した（2026-10-21）。毎回読み込まれる CLAUDE.md �
 | 2026-12-14 | ライセンスと公開用リポジトリ | おぐこうが MIT に決めた。LICENSE を置き、package.json と README に書いた。作者メールを noreply に置き換えた写しを kouogu13-star/keystriker-public に非公開で push し、GitHub 上で Gmail 0 件を確かめた。写しは main の 185 コミットで、中身と日時は元と同じ。Claude Code、feature/license-mit |
 | 2026-12-14 | 公開してよいファイル | CLAUDE.md・.claude/・docs/ も含めて、リポジトリをそのまま公開してよいとおぐこうが決めた。公開用の写しから外すファイルは無い。Claude Code、docs/publish-files |
 | 2026-12-14 | 公開用リポジトリを公開 | おぐこうの指示で kouogu13-star/keystriker-public を公開にした。ログインなしで 200 が返ること、匿名で clone した全コミットのメールが noreply だけなことを確かめた。Claude Code、docs/made-public |
+| 2026-12-19 | CapsLock の案内 | 別のセッションが作って C:\dev\typing-game に開いたままだった feature/capslock-notice を、おぐこうの指示で C:\dev\ks-capslock に移して続けた。typing-game は main に戻した。英語のときに CapsLock がオンなら状態の文に案内を出す。テストと画面で確かめた |
