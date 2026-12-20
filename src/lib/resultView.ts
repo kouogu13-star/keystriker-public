@@ -22,7 +22,8 @@ export interface ResultRow {
     | "growth"
     | "comboAttacks"
     | "guard"
-    | "cpuStopped";
+    | "attackGain"
+    | "rushLoss";
   readonly label: string;
   readonly value: string;
 }
@@ -81,9 +82,18 @@ export function buildWeakHitsRow(hits: number, stunMs: number, m: Messages): Res
   return { id: "weakHits", label: m.resultWeakHitsLabel, value: `${count}${stun}` };
 }
 
+/** 稼いだ・取られた時間の文。0.1秒に丸めて 0 なら符号を付けない（「+0.0 秒」は意味が通らないため） */
+function signedSeconds(ms: number, sign: (value: string) => string, m: Messages): string {
+  const tenths = msToTenths(Math.max(0, ms));
+  const value = formatTenths(tenths);
+  return tenths === 0 ? m.seconds(value) : sign(value);
+}
+
 /**
- * 結果の BATTLE の欄（BATTLE RACE、2026-11-23）。コンボ攻撃の回数、ガードの結果、CPU が止まった時間の合計。
- * 止まった時間は ◆ とコンボ攻撃を合わせたもの（重なりは二重に数えない）。時間はタイムと同じ 0.1秒単位
+ * 結果の BATTLE の欄（BATTLE RACE、2026-11-23）。コンボ攻撃の回数、ガードの結果、
+ * 攻撃で稼いだ時間、加速で取られた時間（2026-12-20。前は ◆ と攻撃を合わせた「CPU が止まった合計」だった）。
+ * おぐこうが遊んで「攻撃されてるかが良く分からない」。攻撃と加速がそれぞれ勝ち負けにどれだけ効いたかを、別々に見せる。
+ * 時間はタイムと同じ 0.1秒単位
  */
 export function buildBattleRows(summary: BattleSummary, m: Messages): ResultRow[] {
   // CPU がゴールした後にガードの語でミスしたときは、失敗でも加速はしていない。盤面の表示（加速攻撃はなし）とそろえる
@@ -102,11 +112,8 @@ export function buildBattleRows(summary: BattleSummary, m: Messages): ResultRow[
       value: m.times(String(Math.max(0, Math.trunc(summary.attacks)))),
     },
     { id: "guard", label: m.resultGuardLabel, value: guard },
-    {
-      id: "cpuStopped",
-      label: m.resultCpuStoppedLabel,
-      value: m.seconds(formatTenths(msToTenths(Math.max(0, summary.stunMs)))),
-    },
+    { id: "attackGain", label: m.resultAttackGainLabel, value: signedSeconds(summary.attackGainMs, m.secondsGained, m) },
+    { id: "rushLoss", label: m.resultRushLossLabel, value: signedSeconds(summary.rushLossMs, m.secondsLost, m) },
   ];
 }
 

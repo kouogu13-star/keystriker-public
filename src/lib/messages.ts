@@ -286,14 +286,18 @@ export interface Messages {
   /** CPU が加速している間の札と、状態の文 */
   readonly cpuRushLabel: string;
   readonly cpuRushStatus: string;
-  /** 結果の BATTLE の欄（コンボ攻撃の回数、ガードの結果、CPU が止まった合計） */
+  /** 結果の BATTLE の欄（コンボ攻撃の回数、ガードの結果、攻撃で稼いだ時間、加速で取られた時間） */
   readonly resultComboAttacksLabel: string;
   readonly resultGuardLabel: string;
   readonly resultGuardBlocked: string;
   readonly resultGuardFailed: string;
   readonly resultGuardFailedNoRush: string;
   readonly resultGuardNone: string;
-  readonly resultCpuStoppedLabel: string;
+  /** 攻撃で稼いだ時間・加速で取られた時間（2026-12-20）。値は符号付きの秒（0 のときは seconds で符号なし） */
+  readonly resultAttackGainLabel: string;
+  readonly resultRushLossLabel: string;
+  readonly secondsGained: (value: string) => string;
+  readonly secondsLost: (value: string) => string;
 }
 
 const ja: Messages = {
@@ -499,7 +503,11 @@ const ja: Messages = {
   resultGuardFailed: "失敗",
   resultGuardFailedNoRush: "失敗（加速なし）",
   resultGuardNone: "なし",
-  resultCpuStoppedLabel: "CPU が止まった合計",
+  resultAttackGainLabel: "攻撃で稼いだ時間",
+  resultRushLossLabel: "加速で取られた時間",
+  secondsGained: (value) => `+${value} 秒`,
+  // 引き算の記号は、ハイフンではなくマイナス記号（−）。ハイフンだと細くて見落としやすい
+  secondsLost: (value) => `−${value} 秒`,
 };
 
 /**

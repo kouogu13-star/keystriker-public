@@ -338,23 +338,57 @@ export function cpuRushFrom(atMs: number): RushInterval {
   return { startMs, endMs: startMs + CPU_RUSH_MS, rate: CPU_RUSH_RATE };
 }
 
+/**
+ * コンボ攻撃と加速攻撃で、CPU のタイムがどれだけ動いたか（2026-12-20）。
+ * おぐこうが遊んで「攻撃されてるかが良く分からない」。結果の画面に、攻撃で稼いだ時間と加速で取られた時間を出すため。
+ * 止まった時間をそのまま足すのではなく、CPU のタイムを「あり」と「なし」で2回計算して差を取る。
+ * 結果の画面の CPU のタイムと同じ計算なので、ゴールした後の攻撃や、上限で切られた分は自然に数えない
+ */
+export interface BattleTimeEffect {
+  /** コンボ攻撃で CPU のタイムが延びた時間（ミリ秒、0 以上） */
+  readonly attackGainMs: number;
+  /** 加速攻撃で CPU のタイムが縮んだ時間（ミリ秒、0 以上） */
+  readonly rushLossMs: number;
+}
+
+/**
+ * @param finishMs CPU のタイムを計算する関数（ふつうは cpuFinishMs に CPU の動き方とキー数を渡したもの）
+ * @param stuns 試合で CPU が止まった区間（◆ とコンボ攻撃。matchStuns）
+ * @param weakOnlyStuns ◆ だけで止まった区間（matchStuns に攻撃を渡さなかったもの）
+ * @param rushes CPU が加速した区間
+ */
+export function battleTimeEffect(
+  finishMs: (stuns: readonly StunInterval[], rushes: readonly RushInterval[]) => number,
+  stuns: readonly StunInterval[],
+  weakOnlyStuns: readonly StunInterval[],
+  rushes: readonly RushInterval[],
+): BattleTimeEffect {
+  const actual = finishMs(stuns, rushes);
+  return {
+    attackGainMs: Math.max(0, actual - finishMs(weakOnlyStuns, rushes)),
+    rushLossMs: Math.max(0, finishMs(stuns, []) - actual),
+  };
+}
+
 /** 結果の画面に出す、バトルのまとめ */
 export interface BattleSummary {
   /** コンボ攻撃が出た回数 */
   readonly attacks: number;
   /** ガードの結果。加速攻撃の無い試合は "none" */
   readonly guard: GuardResult | "none";
-  /** CPU が止まった時間の合計（◆ とコンボ攻撃。ミリ秒） */
-  readonly stunMs: number;
+  /** コンボ攻撃で稼いだ時間と、加速攻撃で取られた時間（battleTimeEffect） */
+  readonly attackGainMs: number;
+  readonly rushLossMs: number;
   /** ガードに失敗して、実際に CPU が加速したか（CPU がゴールした後の失敗では false） */
   readonly rushApplied: boolean;
 }
 
-export function summarizeBattle(state: BattleState, stuns: readonly StunInterval[], rushApplied: boolean): BattleSummary {
+export function summarizeBattle(state: BattleState, effect: BattleTimeEffect, rushApplied: boolean): BattleSummary {
   return {
     attacks: state.attacks,
     guard: state.guardWord === null ? "none" : state.guard,
-    stunMs: totalStunMs(stuns),
+    attackGainMs: effect.attackGainMs,
+    rushLossMs: effect.rushLossMs,
     rushApplied,
   };
 }

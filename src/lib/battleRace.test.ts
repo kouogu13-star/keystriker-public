@@ -6,6 +6,7 @@ import {
   BATTLE_STUN_TOTAL_CAP_MS,
   BATTLE_WEAK_STUN_TOTAL_CAP_MS,
   battleStep,
+  battleTimeEffect,
   COMBO_ATTACK_STUN_MS,
   COMBO_MISSES_ALLOWED,
   CPU_RUSH_MS,
@@ -26,8 +27,8 @@ import {
   type BattleKey,
   type BattleState,
 } from "./battleRace";
-import { stunIntervals, totalStunMs } from "./cpuRival";
-import { WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS } from "./cpuSpeed";
+import { cpuFinishMs, stunIntervals, totalStunMs, type RushInterval, type StunInterval } from "./cpuRival";
+import { cpuPaceOf, WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS } from "./cpuSpeed";
 
 /** 1語を、ミスなしで keys 打で打ち切る */
 function cleanWord(state: BattleState, wordIndex: number, keys = 3): { state: BattleState; attack: boolean; blocked: boolean } {
@@ -337,15 +338,62 @@ describe("cpuRushFrom と summarizeBattle", () => {
   });
 
   it("結果のまとめ。加速攻撃の無い試合のガードは none", () => {
-    const stuns = matchStuns("battle", [], [1000]);
-    expect(summarizeBattle({ ...startBattle(3), attacks: 1, guard: "blocked" }, stuns, false)).toEqual({
+    const effect = { attackGainMs: COMBO_ATTACK_STUN_MS, rushLossMs: 0 };
+    expect(summarizeBattle({ ...startBattle(3), attacks: 1, guard: "blocked" }, effect, false)).toEqual({
       attacks: 1,
       guard: "blocked",
-      stunMs: COMBO_ATTACK_STUN_MS,
+      attackGainMs: COMBO_ATTACK_STUN_MS,
+      rushLossMs: 0,
       rushApplied: false,
     });
-    expect(summarizeBattle(startBattle(null), [], false).guard).toBe("none");
-    expect(summarizeBattle({ ...startBattle(3), guard: "failed" }, [], true).rushApplied).toBe(true);
+    expect(summarizeBattle(startBattle(null), effect, false).guard).toBe("none");
+    expect(summarizeBattle({ ...startBattle(3), guard: "failed" }, effect, true).rushApplied).toBe(true);
+  });
+});
+
+describe("battleTimeEffect（攻撃で稼いだ時間と、加速で取られた時間）", () => {
+  // ふつうの CPU（45 WPM）で 200 打。ゴールは 50 秒くらいなので、途中の攻撃はどれもゴール前に起きる
+  const pace = cpuPaceOf("normal");
+  const keys = 200;
+  const finish = (stuns: readonly StunInterval[], rushes: readonly RushInterval[]) =>
+    cpuFinishMs(pace, keys, stuns, rushes);
+
+  it("何も起きなければ、どちらも 0", () => {
+    expect(battleTimeEffect(finish, [], [], [])).toEqual({ attackGainMs: 0, rushLossMs: 0 });
+  });
+
+  it("コンボ攻撃1回で、CPU のタイムが 0.5秒延びる", () => {
+    const stuns = matchStuns("battle", [], [10_000]);
+    const effect = battleTimeEffect(finish, stuns, matchStuns("battle", [], []), []);
+    expect(effect.attackGainMs).toBeCloseTo(COMBO_ATTACK_STUN_MS, 6);
+    expect(effect.rushLossMs).toBe(0);
+  });
+
+  it("◆ の分は、攻撃で稼いだ時間に入れない", () => {
+    const weakStarts = [5_000, 6_000];
+    const stuns = matchStuns("battle", weakStarts, [10_000]);
+    const effect = battleTimeEffect(finish, stuns, matchStuns("battle", weakStarts, []), []);
+    expect(effect.attackGainMs).toBeCloseTo(COMBO_ATTACK_STUN_MS, 6);
+  });
+
+  it("加速攻撃1回で、CPU のタイムが 3秒 ×（1.3 − 1）= 0.9秒縮む", () => {
+    const rushes = [cpuRushFrom(20_000)];
+    const effect = battleTimeEffect(finish, [], [], rushes);
+    expect(effect.attackGainMs).toBe(0);
+    expect(effect.rushLossMs).toBeCloseTo(CPU_RUSH_MS * (CPU_RUSH_RATE - 1), 6);
+  });
+
+  it("CPU がゴールした後の攻撃と加速は、タイムを動かさないので 0", () => {
+    const end = finish([], []);
+    const stuns = matchStuns("battle", [], [end + 1_000]);
+    const effect = battleTimeEffect(finish, stuns, [], [cpuRushFrom(end + 1_000)]);
+    expect(effect).toEqual({ attackGainMs: 0, rushLossMs: 0 });
+  });
+
+  it("上限で切られた攻撃は数えない（合計 1.5秒まで）", () => {
+    const stuns = matchStuns("battle", [], [10_000, 15_000, 20_000, 25_000]);
+    const effect = battleTimeEffect(finish, stuns, [], []);
+    expect(effect.attackGainMs).toBeCloseTo(BATTLE_STUN_TOTAL_CAP_MS, 6);
   });
 });
 

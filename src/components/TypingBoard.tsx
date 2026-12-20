@@ -23,6 +23,7 @@ import {
   appliedWeakStunMs,
   attackResult,
   battleStep,
+  battleTimeEffect,
   cpuRushFrom,
   matchStuns,
   pickGuardWord,
@@ -749,9 +750,19 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                       keys: shownWeakKeys,
                     }
                   : null,
+                // 攻撃で稼いだ時間と加速で取られた時間は、CPU のタイムを「あり」と「なし」で計算し直した差（battleRace.ts の battleTimeEffect）
                 battle:
                   mode === "battle"
-                    ? summarizeBattle(battleRef.current, stunsRef.current, rushesRef.current.length > 0)
+                    ? summarizeBattle(
+                        battleRef.current,
+                        battleTimeEffect(
+                          (stuns, rushes) => cpuFinishMs(cpuPace, course.strokes.length, stuns, rushes),
+                          stunsRef.current,
+                          matchStuns(mode, stunStartsRef.current, []),
+                          rushesRef.current,
+                        ),
+                        rushesRef.current.length > 0,
+                      )
                     : null,
               }
             : null,
