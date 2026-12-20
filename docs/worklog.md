@@ -41,3 +41,4 @@ CLAUDE.md から移した（2026-10-21）。毎回読み込まれる CLAUDE.md �
 | 2026-12-14 | 公開してよいファイル | CLAUDE.md・.claude/・docs/ も含めて、リポジトリをそのまま公開してよいとおぐこうが決めた。公開用の写しから外すファイルは無い。Claude Code、docs/publish-files |
 | 2026-12-14 | 公開用リポジトリを公開 | おぐこうの指示で kouogu13-star/keystriker-public を公開にした。ログインなしで 200 が返ること、匿名で clone した全コミットのメールが noreply だけなことを確かめた。Claude Code、docs/made-public |
 | 2026-12-19 | CapsLock の案内 | 別のセッションが作って C:\dev\typing-game に開いたままだった feature/capslock-notice を、おぐこうの指示で C:\dev\ks-capslock に移して続けた。typing-game は main に戻した。英語のときに CapsLock がオンなら状態の文に案内を出す。テストと画面で確かめた |
+| 2026-12-20 | BATTLE RACE のルールの窓 | 初めて BATTLE RACE を選んだときにルールを窓で出す変更を、チャット側が feature/battle-rules で作った。Claude Code がレビューし、窓の文の直しと、CPU が止まることを試合中と同じくひるむと書く直しをした。Claude Code、fix/battle-rules-wording と fix/battle-rules-notes |
