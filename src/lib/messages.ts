@@ -457,10 +457,11 @@ const ja: Messages = {
   // COMBO_ATTACK_STUN_MS・GUARD_MISSES_ALLOWED・CPU_RUSH_MS と合わせる
   battleRulesTitle: "BATTLE RACE のルール",
   battleRulesAttackName: "攻撃する",
-  battleRulesAttack: "ミス1回までで語を3つ続けて打ち切ると COMBO ATTACK。CPU が 0.5秒止まる",
+  // 1.5秒は battleRace.ts の BATTLE_STUN_TOTAL_CAP_MS と合わせる
+  battleRulesAttack: "ミス1回までで語を3つ続けて打ち切ると COMBO ATTACK。CPU が 0.5秒止まる。止まるのは ◆ と合わせて1試合1.5秒まで",
   battleRulesRushName: "攻撃される",
   // 何語目か（4〜7語目）は battleRace.ts の GUARD_WORD_EARLIEST・GUARD_WORD_LATEST と合わせる
-  battleRulesRush: "1試合に1回、4〜7語目のどれかで CPU が加速攻撃をしてくる。何語目かは上の GUARD の欄に最初から出ている",
+  battleRulesRush: "1試合に1回、4〜7語目のどれかで CPU が加速攻撃をしてくる。何語目かは、試合の画面の GUARD の欄に最初から出ている",
   battleRulesGuardName: "守る",
   battleRulesGuard: "その語をミス1回までで打ち切ればガード成功。2回ミスすると CPU が3秒間 加速する",
   battleRulesWin: "先に10語を打ち切った方の勝ち。起きたことは、打っている言葉の上に大きく出る",

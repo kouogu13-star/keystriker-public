@@ -175,7 +175,7 @@ export function StartScreen({
   const [rulesOpen, setRulesOpen] = useState(false);
 
   // 試合の種類を選び直したとき。初めて BATTLE RACE を選んだら、ルールの窓を開く（見たかどうかは battleRulesSeen.ts）。
-  // 試合の種類は保存しておらず毎回「通常レース」から始まるので、BATTLE RACE で遊ぶには必ずここを通る
+  // 試合の種類は保存しておらず、ページを開くと通常レースから始まるので、BATTLE RACE で遊ぶには必ずここを通る
   function selectMode(next: GameMode): void {
     onModeChange(next);
     if (next === "battle" && !hasSeenBattleRules(browserStorage)) {
