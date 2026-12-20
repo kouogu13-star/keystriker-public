@@ -247,6 +247,17 @@ export interface Messages {
   readonly modeBattleEn: string;
   readonly modeBattleName: string;
   readonly modeBattleNote: string;
+  /** 初めて BATTLE RACE を選んだときに出すルールの窓（BattleRulesDialog）。見出し、3つの項目の名前と説明、勝ち方、閉じるボタン、見直すボタン */
+  readonly battleRulesTitle: string;
+  readonly battleRulesAttackName: string;
+  readonly battleRulesAttack: string;
+  readonly battleRulesRushName: string;
+  readonly battleRulesRush: string;
+  readonly battleRulesGuardName: string;
+  readonly battleRulesGuard: string;
+  readonly battleRulesWin: string;
+  readonly battleRulesClose: string;
+  readonly battleRulesButton: string;
   /** 盤面のヘッダーに出す、BATTLE RACE の札 */
   readonly battleTag: string;
   /** コンボの欄。項目名、次の攻撃までの語の数（value）、攻撃が出たとき、上限で効かなかったとき */
@@ -255,6 +266,13 @@ export interface Messages {
   readonly comboAttack: string;
   readonly comboAttackCapped: string;
   readonly comboAttackCpuFinished: string;
+  /** お題の上に一瞬だけ大きく出す知らせ（battleCallout.ts の種類ごと） */
+  readonly calloutAttackHit: string;
+  readonly calloutAttackNoEffect: string;
+  readonly calloutGuardWarning: string;
+  readonly calloutGuardStart: string;
+  readonly calloutGuardBlocked: string;
+  readonly calloutRush: string;
   /** ガードの欄。項目名と、段階ごとの文（upcoming の value は何語目か） */
   readonly labelGuard: string;
   readonly guardUpcoming: (value: string) => string;
@@ -268,14 +286,18 @@ export interface Messages {
   /** CPU が加速している間の札と、状態の文 */
   readonly cpuRushLabel: string;
   readonly cpuRushStatus: string;
-  /** 結果の BATTLE の欄（コンボ攻撃の回数、ガードの結果、CPU が止まった合計） */
+  /** 結果の BATTLE の欄（コンボ攻撃の回数、ガードの結果、攻撃で稼いだ時間、加速で取られた時間） */
   readonly resultComboAttacksLabel: string;
   readonly resultGuardLabel: string;
   readonly resultGuardBlocked: string;
   readonly resultGuardFailed: string;
   readonly resultGuardFailedNoRush: string;
   readonly resultGuardNone: string;
-  readonly resultCpuStoppedLabel: string;
+  /** 攻撃で稼いだ時間・加速で取られた時間（2026-12-20）。値は符号付きの秒（0 のときは seconds で符号なし） */
+  readonly resultAttackGainLabel: string;
+  readonly resultRushLossLabel: string;
+  readonly secondsGained: (value: string) => string;
+  readonly secondsLost: (value: string) => string;
 }
 
 const ja: Messages = {
@@ -435,12 +457,33 @@ const ja: Messages = {
   modeBattleName: "BATTLE RACE",
   // 数（3語・ミス1回まで）は battleRace.ts の COMBO_WORDS_PER_ATTACK・COMBO_MISSES_ALLOWED・GUARD_MISSES_ALLOWED と合わせる
   modeBattleNote: "ミス1回までの語が3つ続くと攻撃。予告が来たら、ミス1回までならガード",
+  // 数（3語・ミス1回まで・0.5秒・3秒）は battleRace.ts の COMBO_WORDS_PER_ATTACK・COMBO_MISSES_ALLOWED・
+  // COMBO_ATTACK_STUN_MS・GUARD_MISSES_ALLOWED・CPU_RUSH_MS と合わせる
+  battleRulesTitle: "BATTLE RACE のルール",
+  battleRulesAttackName: "攻撃する",
+  // 1.5秒は battleRace.ts の BATTLE_STUN_TOTAL_CAP_MS と合わせる
+  battleRulesAttack: "ミス1回までで語を3つ続けて打ち切ると COMBO ATTACK。CPU が 0.5秒ひるむ。ひるむのは弱点の ◆ と合わせて1試合1.5秒まで",
+  battleRulesRushName: "攻撃される",
+  // 何語目か（4〜7語目）は battleRace.ts の GUARD_WORD_EARLIEST・GUARD_WORD_LATEST と合わせる
+  battleRulesRush: "1試合に1回、4〜7語目のどれかで CPU が加速攻撃をしてくる。何語目かは、試合の画面の GUARD の欄に最初から出ている",
+  battleRulesGuardName: "守る",
+  battleRulesGuard: "その語をミス1回までで打ち切ればガード成功。2回ミスすると CPU が3秒間 加速する",
+  battleRulesWin: "先に10語を打ち切った方の勝ち。起きたことは、打っている言葉の上に大きく出る",
+  battleRulesClose: "分かった",
+  battleRulesButton: "ルール",
   battleTag: "BATTLE",
   labelCombo: "COMBO",
   comboToAttack: (value) => `あと ${value} 語で攻撃（ミス1回まで OK）`,
   comboAttack: "COMBO ATTACK！ CPU がひるんだ",
   comboAttackCapped: "COMBO ATTACK！（ひるみの上限で効かなかった）",
   comboAttackCpuFinished: "COMBO ATTACK！（CPU はもうゴールしている）",
+  // 数（0.5秒・ミス1回まで・3秒間）は battleRace.ts の COMBO_ATTACK_STUN_MS・GUARD_MISSES_ALLOWED・CPU_RUSH_MS と合わせる
+  calloutAttackHit: "COMBO ATTACK！ CPU が 0.5秒ひるんだ",
+  calloutAttackNoEffect: "COMBO ATTACK！ でも効かなかった",
+  calloutGuardWarning: "次の語で CPU の加速攻撃！",
+  calloutGuardStart: "ガード！ この語はミス1回まで",
+  calloutGuardBlocked: "ガード成功！ 加速を防いだ",
+  calloutRush: "ガード失敗… CPU が3秒間 加速",
   labelGuard: "GUARD",
   guardUpcoming: (value) => `${value} 語目に CPU の加速攻撃が来る`,
   // 数（ミス1回まで）は battleRace.ts の GUARD_MISSES_ALLOWED と合わせる
@@ -460,7 +503,11 @@ const ja: Messages = {
   resultGuardFailed: "失敗",
   resultGuardFailedNoRush: "失敗（加速なし）",
   resultGuardNone: "なし",
-  resultCpuStoppedLabel: "CPU が止まった合計",
+  resultAttackGainLabel: "攻撃で稼いだ時間",
+  resultRushLossLabel: "加速で取られた時間",
+  secondsGained: (value) => `+${value} 秒`,
+  // 引き算の記号は、ハイフンではなくマイナス記号（−）。ハイフンだと細くて見落としやすい
+  secondsLost: (value) => `−${value} 秒`,
 };
 
 /**

@@ -192,13 +192,26 @@ export function ResultPanel({ result, m, growth, storageFailed, actions, headlin
       {/* 下: 左に WEAK HIT・いまの苦手キー・間違えやすいキー、右にボタン3つ */}
       <div className={styles.bottom}>
         <div className={styles.extras}>
-          {/* BATTLE RACE だけ: コンボ攻撃の回数とガードの結果を、WEAK HIT と同じ形で並べる。止まった合計は一文で添える */}
+          {/* BATTLE RACE だけ: コンボ攻撃の回数とガードの結果を、WEAK HIT と同じ形で並べる。
+              攻撃で稼いだ時間と加速で取られた時間は、一文ずつ添える（縦に場所を取らないため）。数の色で得か損かを示し、符号（+ と −）でも伝える */}
           {battleRows === null ? null : (
             <div className={styles.extra}>
               {battleRows.map((row) =>
-                row.id === "cpuStopped" ? (
+                row.id === "attackGain" || row.id === "rushLoss" ? (
                   <p key={row.id} className={styles.extraHeading}>
-                    {`${row.label} ${row.value}`}
+                    {row.label}{" "}
+                    {/* 0 のときは符号が付かない（resultView.ts の signedSeconds）。そのときは得も損もしていないので、色を付けない */}
+                    <span
+                      className={
+                        !/[+−]/u.test(row.value)
+                          ? styles.timeZero
+                          : row.id === "attackGain"
+                            ? styles.timeGained
+                            : styles.timeLost
+                      }
+                    >
+                      {row.value}
+                    </span>
                   </p>
                 ) : (
                   <p key={row.id} className={styles.extraLabel}>

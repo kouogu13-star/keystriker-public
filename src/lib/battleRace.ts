@@ -308,19 +308,27 @@ export function stunCapMs(mode: GameMode): number {
   return mode === "battle" ? BATTLE_STUN_TOTAL_CAP_MS : WEAK_POINT_STUN_TOTAL_CAP_MS;
 }
 
-/** 2つの区間の並びが重なっている時間の合計。結果に「◆ で実際に止まった時間」を出すのに使う */
-export function overlapMs(a: readonly StunInterval[], b: readonly StunInterval[]): number {
-  let total = 0;
-  for (const first of a) {
-    for (const second of b) {
-      const start = Math.max(first.startMs, second.startMs);
-      const end = Math.min(first.endMs, second.endMs);
-      if (end > start) {
-        total += end - start;
+/**
+ * ◆ で実際に止まった区間。◆ の区間のうち、試合で本当に止まっていた区間と重なる部分だけ。
+ * BATTLE RACE で、先にコンボ攻撃が合計の上限を使い切ると、後の ◆ は切られて効かない。その分をここで落とす。
+ * ◆ の区間どうしも、試合の区間どうしも重ならないので、重なった部分を並べるだけで二重に数えない
+ */
+export function appliedWeakStuns(
+  mode: GameMode,
+  weakStartsMs: readonly number[],
+  stuns: readonly StunInterval[],
+): StunInterval[] {
+  const applied: StunInterval[] = [];
+  for (const weak of weakStuns(mode, weakStartsMs)) {
+    for (const stun of stuns) {
+      const startMs = Math.max(weak.startMs, stun.startMs);
+      const endMs = Math.min(weak.endMs, stun.endMs);
+      if (endMs > startMs) {
+        applied.push({ startMs, endMs });
       }
     }
   }
-  return total;
+  return applied.sort((a, b) => a.startMs - b.startMs);
 }
 
 /** ◆ で実際に止まった時間（BATTLE RACE で、合計の上限に切られた分は数えない） */
@@ -329,7 +337,7 @@ export function appliedWeakStunMs(
   weakStartsMs: readonly number[],
   stuns: readonly StunInterval[],
 ): number {
-  return overlapMs(weakStuns(mode, weakStartsMs), stuns);
+  return totalStunMs(appliedWeakStuns(mode, weakStartsMs, stuns));
 }
 
 /** ガードに失敗した時刻から、CPU が加速する区間を作る（時刻は整数のミリ秒に丸める） */
@@ -338,23 +346,59 @@ export function cpuRushFrom(atMs: number): RushInterval {
   return { startMs, endMs: startMs + CPU_RUSH_MS, rate: CPU_RUSH_RATE };
 }
 
+/**
+ * コンボ攻撃と加速攻撃で、CPU のタイムがどれだけ動いたか（2026-12-20）。
+ * おぐこうが遊んで「攻撃されてるかが良く分からない」。結果の画面に、攻撃で稼いだ時間と加速で取られた時間を出すため。
+ * 止まった時間をそのまま足すのではなく、CPU のタイムを「あり」と「なし」で2回計算して差を取る。
+ * 結果の画面の CPU のタイムと同じ計算なので、ゴールした後の攻撃や、上限で切られた分は自然に数えない
+ */
+export interface BattleTimeEffect {
+  /** コンボ攻撃で CPU のタイムが延びた時間（ミリ秒、0 以上） */
+  readonly attackGainMs: number;
+  /** 加速攻撃で CPU のタイムが縮んだ時間（ミリ秒、0 以上） */
+  readonly rushLossMs: number;
+}
+
+/**
+ * @param finishMs CPU のタイムを計算する関数（ふつうは cpuFinishMs に CPU の動き方とキー数を渡したもの）
+ * @param stuns 試合で CPU が止まった区間（◆ とコンボ攻撃。matchStuns）
+ * @param weakOnlyStuns ◆ で実際に止まった区間（appliedWeakStuns）。
+ *   matchStuns に攻撃を渡さずに作ると、攻撃に上限を使われて効かなかった ◆ まで入り、稼いだ時間が少なく出る。
+ *   結果の WEAK HIT の秒と同じ区間を使うので、WEAK HIT の秒と稼いだ時間を足すと、CPU が実際に遅れた時間になる
+ * @param rushes CPU が加速した区間
+ */
+export function battleTimeEffect(
+  finishMs: (stuns: readonly StunInterval[], rushes: readonly RushInterval[]) => number,
+  stuns: readonly StunInterval[],
+  weakOnlyStuns: readonly StunInterval[],
+  rushes: readonly RushInterval[],
+): BattleTimeEffect {
+  const actual = finishMs(stuns, rushes);
+  return {
+    attackGainMs: Math.max(0, actual - finishMs(weakOnlyStuns, rushes)),
+    rushLossMs: Math.max(0, finishMs(stuns, []) - actual),
+  };
+}
+
 /** 結果の画面に出す、バトルのまとめ */
 export interface BattleSummary {
   /** コンボ攻撃が出た回数 */
   readonly attacks: number;
   /** ガードの結果。加速攻撃の無い試合は "none" */
   readonly guard: GuardResult | "none";
-  /** CPU が止まった時間の合計（◆ とコンボ攻撃。ミリ秒） */
-  readonly stunMs: number;
+  /** コンボ攻撃で稼いだ時間と、加速攻撃で取られた時間（battleTimeEffect） */
+  readonly attackGainMs: number;
+  readonly rushLossMs: number;
   /** ガードに失敗して、実際に CPU が加速したか（CPU がゴールした後の失敗では false） */
   readonly rushApplied: boolean;
 }
 
-export function summarizeBattle(state: BattleState, stuns: readonly StunInterval[], rushApplied: boolean): BattleSummary {
+export function summarizeBattle(state: BattleState, effect: BattleTimeEffect, rushApplied: boolean): BattleSummary {
   return {
     attacks: state.attacks,
     guard: state.guardWord === null ? "none" : state.guard,
-    stunMs: totalStunMs(stuns),
+    attackGainMs: effect.attackGainMs,
+    rushLossMs: effect.rushLossMs,
     rushApplied,
   };
 }

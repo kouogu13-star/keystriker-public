@@ -10,6 +10,8 @@ import { CPU_SPEEDS } from "@/lib/cpuSpeed";
 import type { GrowingCpu } from "@/lib/growingCpu";
 import { cpuSpeedName, type Messages } from "@/lib/messages";
 import { shouldStartOnKey } from "@/lib/startKey";
+import { browserStorage, hasSeenBattleRules, markBattleRulesSeen } from "@/lib/battleRulesSeen";
+import { BattleRulesDialog } from "./BattleRulesDialog";
 import frameStyles from "./Frame.module.css";
 import buttonStyles from "./GameButton.module.css";
 import type { GameMode, Language } from "@/types/typing";
@@ -169,6 +171,22 @@ export function StartScreen({
   const recordsButtonRef = useRef<HTMLButtonElement>(null);
   // 最初のフォーカスをどちらに当てるかは、表示したときの値で決める（後から値が変わっても、フォーカスを動かさない）
   const [initialFocusRecords] = useState(focusRecordsButton);
+  // BATTLE RACE のルールの窓を開いているか（BattleRulesDialog）
+  const [rulesOpen, setRulesOpen] = useState(false);
+
+  // 試合の種類を選び直したとき。初めて BATTLE RACE を選んだら、ルールの窓を開く（見たかどうかは battleRulesSeen.ts）。
+  // 試合の種類は保存しておらず、ページを開くと通常レースから始まるので、BATTLE RACE で遊ぶには必ずここを通る
+  function selectMode(next: GameMode): void {
+    onModeChange(next);
+    if (next === "battle" && !hasSeenBattleRules(browserStorage)) {
+      setRulesOpen(true);
+    }
+  }
+
+  function closeRules(): void {
+    setRulesOpen(false);
+    markBattleRulesSeen(browserStorage);
+  }
 
   // autoFocus 属性ではなく、表示した後に focus() を呼ぶ。
   // autoFocus は、読み上げソフトの利用者が状況をつかむ前に移動してしまうと嫌われやすく、lint でも注意されるため
@@ -180,6 +198,10 @@ export function StartScreen({
   // この画面が消えると外れるので、試合中の Enter には反応しない
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
+      // ルールの窓を開いている間は始めない（窓の Enter は「分かった」を押して閉じるだけにする）
+      if (rulesOpen) {
+        return;
+      }
       const target = event.target instanceof Element ? event.target : null;
       const start = shouldStartOnKey({
         key: event.key,
@@ -200,7 +222,7 @@ export function StartScreen({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onStart]);
+  }, [onStart, rulesOpen]);
 
   return (
     <div className={styles.screen}>
@@ -242,7 +264,7 @@ export function StartScreen({
             m={m}
             value="race"
             selected={mode === "race"}
-            onSelect={() => onModeChange("race")}
+            onSelect={() => selectMode("race")}
             en={m.modeRaceEn}
             name={m.modeRaceName}
             note={m.modeRaceNote}
@@ -251,7 +273,7 @@ export function StartScreen({
             m={m}
             value="battle"
             selected={mode === "battle"}
-            onSelect={() => onModeChange("battle")}
+            onSelect={() => selectMode("battle")}
             en={m.modeBattleEn}
             name={m.modeBattleName}
             note={m.modeBattleNote}
@@ -309,6 +331,12 @@ export function StartScreen({
         */}
         <div className={styles.startArea}>
           <div className={styles.startButtons}>
+          {/* BATTLE RACE を選んでいる間だけ、ルールの窓を開き直すボタンを出す（一度閉じた後も見直せるように） */}
+          {mode === "battle" ? (
+            <button type="button" className={buttonStyles.button} onClick={() => setRulesOpen(true)}>
+              {m.battleRulesButton}
+            </button>
+          ) : null}
           {/* 記録を見るボタン。ボタンの上の Enter は、そのボタンを押す（startKey.ts の onButton）ので、試合は始まらない */}
           <button type="button" ref={recordsButtonRef} className={buttonStyles.button} onClick={onOpenRecords}>
             {m.recordButton}
@@ -325,6 +353,7 @@ export function StartScreen({
           <p className={styles.touchStartNote}>{m.startTouchButtonNote}</p>
         </div>
       </div>
+      <BattleRulesDialog m={m} open={rulesOpen} onClose={closeRules} />
     </div>
   );
 }

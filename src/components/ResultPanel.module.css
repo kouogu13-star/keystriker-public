@@ -267,6 +267,26 @@
   font-weight: 700;
 }
 
+/* BATTLE RACE の、攻撃で稼いだ時間（得なので水色）と加速で取られた時間（損なので橙）。符号でも伝えるので、色だけには頼らない */
+.timeGained,
+.timeLost,
+.timeZero {
+  font-size: 1.1rem;
+  font-weight: 900;
+}
+
+.timeZero {
+  color: var(--color-text);
+}
+
+.timeGained {
+  color: var(--color-accent);
+}
+
+.timeLost {
+  color: var(--color-miss);
+}
+
 .noMiss {
   font-weight: 700;
 }

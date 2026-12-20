@@ -21,8 +21,10 @@ import {
 } from "@/lib/cpuRival";
 import {
   appliedWeakStunMs,
+  appliedWeakStuns,
   attackResult,
   battleStep,
+  battleTimeEffect,
   cpuRushFrom,
   matchStuns,
   pickGuardWord,
@@ -30,8 +32,10 @@ import {
   summarizeBattle,
   weakPointsSpent,
   weakStunTotalMs,
+  type AttackResult,
   type BattleState,
 } from "@/lib/battleRace";
+import { battleCalloutQueue, type BattleCalloutKind } from "@/lib/battleCallout";
 import { raceResult, type RaceResult } from "@/lib/raceResult";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
 import {
@@ -81,6 +85,10 @@ const RESULT_FOCUS_DELAY_MS = 700;
 
 /** BATTLE RACE で、コンボ攻撃が出たことを知らせる文を出しておくミリ秒 */
 const ATTACK_FLASH_MS = 1500;
+/** お題の上に出す BATTLE RACE の知らせを、出しておく時間（battleCallout.ts） */
+const CALLOUT_MS = 1400;
+/** 2つ重なったときの1つ目を出しておく時間（2つ目のガードの知らせを、その語を打っている間に出すため短め） */
+const CALLOUT_QUEUED_MS = 900;
 
 interface LastKey {
   readonly key: string;
@@ -187,6 +195,24 @@ function cellClassName(cell: ReadingCell, shaking: boolean): string {
     shaking ? styles.shake : undefined,
   ];
   return names.filter((name): name is string => name !== undefined).join(" ");
+}
+
+/** お題の上に出す知らせの文。switch で全部書くので、種類を足して書き忘れると型エラーになる */
+function calloutText(kind: BattleCalloutKind, m: Messages): string {
+  switch (kind) {
+    case "attackHit":
+      return m.calloutAttackHit;
+    case "attackNoEffect":
+      return m.calloutAttackNoEffect;
+    case "guardWarning":
+      return m.calloutGuardWarning;
+    case "guardStart":
+      return m.calloutGuardStart;
+    case "guardBlocked":
+      return m.calloutGuardBlocked;
+    case "rush":
+      return m.calloutRush;
+  }
 }
 
 function statusMessage(view: BoardView, race: RaceState, imeOn: boolean, capsLockOn: boolean, m: Messages): string {
@@ -373,6 +399,14 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   const battleRef = useRef<BattleState>(battle);
   // BATTLE RACE: コンボ攻撃が出た直後の表示（しばらくしたら消す）
   const [attackFlash, setAttackFlash] = useState<AttackFlash | null>(null);
+  // お題の上に一瞬だけ大きく出す知らせ。id は、同じ種類が続いても動きをやり直すための番号
+  // next は、同じキーで重なった2つ目（攻撃の後のガードの知らせ）。1つ目を少し短く出してから続けて出す
+  const [callout, setCallout] = useState<{
+    readonly id: number;
+    readonly kind: BattleCalloutKind;
+    readonly next: BattleCalloutKind | null;
+  } | null>(null);
+  const calloutIdRef = useRef(0);
   // いま CPU が加速しているか（「加速！」を出す）
   const [cpuRushing, setCpuRushing] = useState(false);
   // 弱点をミスなしで打ち終えた回数（結果の「弱点ヒット」）。CPU がもうゴールしていた後の分も数える
@@ -426,6 +460,21 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
       clearTimeout(timerId);
     };
   }, [attackFlash]);
+
+  // お題の上の知らせも、しばらくしたら消す（次の知らせが出たら、その時点から数え直す）
+  useEffect(() => {
+    if (callout === null) {
+      return;
+    }
+    const { id, next } = callout;
+    const timerId =
+      next === null
+        ? setTimeout(() => setCallout(null), CALLOUT_MS)
+        : setTimeout(() => setCallout({ id: id + 0.5, kind: next, next: null }), CALLOUT_QUEUED_MS);
+    return () => {
+      clearTimeout(timerId);
+    };
+  }, [callout]);
 
   // タブを裏に回したとき。カウントダウン中なら止めて、表に戻ったら 3 からやり直す（競走中は止めない）
   useEffect(() => {
@@ -582,6 +631,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         const atMs = elapsedMsBetween(atKey.zeroAt, fromEventTime(event.timeStamp));
         // CPU がもう試合を打ち切っていたら、止めも加速もしない（タイムも変わらない）
         const cpuRunning = cpuKanaAt(atMs, cpuPace, course.strokes, stunsRef.current, rushesRef.current) < course.totalKana;
+        let attackForCallout: AttackResult | null = null;
         if (step.attack) {
           const stunBeforeMs = totalStunMs(stunsRef.current);
           if (cpuRunning) {
@@ -593,16 +643,32 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
           // 効いたかと、効かなかった理由（ひるみの上限か、CPU がもうゴールしていたか）。決まりは battleRace.ts の attackResult
           const attack = attackResult(cpuRunning, stunBeforeMs, totalStunMs(stunsRef.current));
           setAttackFlash({ id: step.state.attacks, result: attack });
+          attackForCallout = attack;
           battleSound = attack === "hit" ? "attack" : step.guardBlocked ? "guard" : null;
         } else if (step.guardBlocked) {
           battleSound = "guard";
         }
         // CPU がもうゴールしていたら加速しないので、加速の音も鳴らさない（鳴ると嘘になる。ミスの音のままにする）
-        if (step.guardFailed && cpuRunning) {
+        const rushApplied = step.guardFailed && cpuRunning;
+        if (rushApplied) {
           const nextRushes = [cpuRushFrom(atMs)];
           rushesRef.current = nextRushes;
           setRushes(nextRushes);
           battleSound = "rush";
+        }
+        // お題の上に大きく出す知らせ（どれを出すかの決まりは battleCallout.ts）。
+        // CPU がもうゴールしていたら加速攻撃は来ないので、ガードの知らせは出さない（「加速を防いだ」が事実と合わなくなるため。12/19 のレビュー）
+        const [calloutKind, calloutNext] = battleCalloutQueue({
+          attack: attackForCallout,
+          guardBlocked: step.guardBlocked && cpuRunning,
+          rushApplied,
+          nextWord: result.isFinished && currentWord < lastWord ? currentWord + 1 : null,
+          guardWord: step.state.guardWord,
+          guardPending: step.state.guard === "pending" && cpuRunning,
+        });
+        if (calloutKind !== undefined) {
+          calloutIdRef.current += 1;
+          setCallout({ id: calloutIdRef.current, kind: calloutKind, next: calloutNext ?? null });
         }
       }
 
@@ -685,9 +751,19 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                       keys: shownWeakKeys,
                     }
                   : null,
+                // 攻撃で稼いだ時間と加速で取られた時間は、CPU のタイムを「あり」と「なし」で計算し直した差（battleRace.ts の battleTimeEffect）
                 battle:
                   mode === "battle"
-                    ? summarizeBattle(battleRef.current, stunsRef.current, rushesRef.current.length > 0)
+                    ? summarizeBattle(
+                        battleRef.current,
+                        battleTimeEffect(
+                          (stuns, rushes) => cpuFinishMs(cpuPace, course.strokes.length, stuns, rushes),
+                          stunsRef.current,
+                          appliedWeakStuns(mode, stunStartsRef.current, stunsRef.current),
+                          rushesRef.current,
+                        ),
+                        rushesRef.current.length > 0,
+                      )
                     : null,
               }
             : null,
@@ -847,7 +923,17 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
           ) : null}
           <p className={styles.targetTag}>{m.labelTarget}</p>
           {/* お題の見出しは、英語モードでも日本語（「正社員」など）。ページの lang="ja" のままでよい */}
-          <p className={styles.text}>{topic.text}</p>
+          {/* お題の大きな文字。BATTLE RACE では、攻撃やガードが起きた瞬間に、この上に知らせを重ねて大きく出す（battleCallout.ts）。
+              目線の近くで気づけるようにするため。文字の上に重ねるだけなので、下の段は動かない。
+              読み上げは上の COMBO と GUARD の段が受け持つので、ここは読み上げない（同じ内容を二重に読まないため） */}
+          <div className={styles.titleBox}>
+            <p className={styles.text}>{topic.text}</p>
+            {mode === "battle" && callout !== null ? (
+              <p key={callout.id} className={`${styles.callout} ${styles[`callout_${callout.kind}`]}`} aria-hidden="true">
+                {calloutText(callout.kind, m)}
+              </p>
+            ) : null}
+          </div>
           {/*
             かなの列。かなごとに縦3段（README）。上の段に CPU の ▼ とミスの ✕、まん中にかな、下の段に弱点の ◆。
             段を分けて、✕・▼・枠・下線・◆ が重ならないようにする。かなの文字は光らせない
