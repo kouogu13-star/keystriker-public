@@ -458,7 +458,7 @@ const ja: Messages = {
   battleRulesTitle: "BATTLE RACE のルール",
   battleRulesAttackName: "攻撃する",
   // 1.5秒は battleRace.ts の BATTLE_STUN_TOTAL_CAP_MS と合わせる
-  battleRulesAttack: "ミス1回までで語を3つ続けて打ち切ると COMBO ATTACK。CPU が 0.5秒止まる。止まるのは ◆ と合わせて1試合1.5秒まで",
+  battleRulesAttack: "ミス1回までで語を3つ続けて打ち切ると COMBO ATTACK。CPU が 0.5秒止まる。止まるのは弱点の ◆ と合わせて1試合1.5秒まで",
   battleRulesRushName: "攻撃される",
   // 何語目か（4〜7語目）は battleRace.ts の GUARD_WORD_EARLIEST・GUARD_WORD_LATEST と合わせる
   battleRulesRush: "1試合に1回、4〜7語目のどれかで CPU が加速攻撃をしてくる。何語目かは、試合の画面の GUARD の欄に最初から出ている",
