@@ -735,6 +735,8 @@ Phase 1（コア）のステップ6（画面に繋ぐ）のタスク1〜5まで�
 
 12-20 の状態: main に入ったブランチは手元と origin から消した。残りは main と feature/lab-prototypes だけ。lab-prototypes は試作の記録として残す。feat/progress-view は、おぐこうの指示で消した。最後のコミットは aa51f38
 
+12-20 の片付けの確認: origin から消した26本を、消す直前の一覧と今の origin/main で比べた。24本はそのまま main に入っていた。chore/claude-md-japanese 9539ed8 は同じ変更が別のコミットで main に入っていて、git cherry で未取り込み0件。main に入っていない作業は feat/progress-view だけで、承知の上で消したもの。手元の git にはコミットが残っている
+
 12-20 に入れた hook の直し: .claude/settings.json の hook が Bash だけでなく PowerShell ツールも見るようになった。test-hooks.ps1 の9項目は期待どおりだった。ただ、実際の PowerShell ツールで guard-git が止めるかは、設定を読み直した新しいセッションで確かめる
 
 済んだもの（12-05 の版の 1〜3）: BATTLE RACE とひるみの釣り合いの直し（feature/battle-race、fix/battle-stun-balance）は e7a3fb4 で、chore/worktree-rules は f010608 で main に入り、本番に公開済み。おぐこうが遊んだ感想の記録は、この progress.md には無い
