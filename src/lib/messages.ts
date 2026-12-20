@@ -478,7 +478,7 @@ const ja: Messages = {
   comboAttackCapped: "COMBO ATTACK！（ひるみの上限で効かなかった）",
   comboAttackCpuFinished: "COMBO ATTACK！（CPU はもうゴールしている）",
   // 数（0.5秒・ミス1回まで・3秒間）は battleRace.ts の COMBO_ATTACK_STUN_MS・GUARD_MISSES_ALLOWED・CPU_RUSH_MS と合わせる
-  calloutAttackHit: "COMBO ATTACK！ CPU が 0.5秒ストップ",
+  calloutAttackHit: "COMBO ATTACK！ CPU が 0.5秒ひるんだ",
   calloutAttackNoEffect: "COMBO ATTACK！ でも効かなかった",
   calloutGuardWarning: "次の語で CPU の加速攻撃！",
   calloutGuardStart: "ガード！ この語はミス1回まで",
