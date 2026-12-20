@@ -45,3 +45,4 @@ CLAUDE.md から移した（2026-10-21）。毎回読み込まれる CLAUDE.md �
 | 2026-12-20 | BATTLE RACE の結果の攻撃の時間 | チャット側が feature/battle-result-time で作った変更を Claude Code がレビューした。攻撃で上限を使い切った後の ◆ のせいで、稼いだ時間が少なく出るずれを直し、テストを2つ足した。Claude Code、fix/battle-time-cap |
 | 2026-12-20 | ブランチの片付けと hook の直し | main に入ったブランチを手元と origin から消した。おぐこうの指示で feat/progress-view も消した。night/20261111 の hook の直しを main に入れて push し、keystriker-public にも写した。Claude Code、docs/handoff-1220 |
 | 2026-12-20 | 消したブランチの確認 | origin から消した26本が main に入っていたかを確かめた。中身ごと失われたものは無く、main に無い作業は承知の上で消した feat/progress-view だけ。Claude Code、docs/handoff-1220b |
+| 2026-12-20 | テストの時間切れの記録 | PCが重いときに、重いテストが5秒の時間切れで落ちることを書いた。コードは変えていない。Claude Code、docs/handoff-1220c |

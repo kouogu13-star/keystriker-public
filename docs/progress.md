@@ -737,6 +737,8 @@ Phase 1（コア）のステップ6（画面に繋ぐ）のタスク1〜5まで�
 
 12-20 の片付けの確認: origin から消した26本を、消す直前の一覧と今の origin/main で比べた。24本はそのまま main に入っていた。chore/claude-md-japanese 9539ed8 は同じ変更が別のコミットで main に入っていて、git cherry で未取り込み0件。main に入っていない作業は feat/progress-view だけで、承知の上で消したもの。手元の git にはコミットが残っている
 
+12-20 夜のテストの時間切れ: 別のアプリで CPU が50%ほど使われている間に npm test を3回流すと、1件・2件・7件が落ちた。全部 5000ms の時間切れで、答えの違いは0件。落ちたのは battleBalance・matchSimulation・cpuRival・japaneseEngineProperties の試合やキーを何度も回すテスト。落ちた2ファイルだけを流すと591件すべて通った。同じ日の昼、PCが軽いときは1789件すべて通っている。直すなら、重いテストだけ時間の上限を延ばすか、回す回数を減らす。まだ決めていない
+
 12-20 に入れた hook の直し: .claude/settings.json の hook が Bash だけでなく PowerShell ツールも見るようになった。test-hooks.ps1 の9項目は期待どおりだった。ただ、実際の PowerShell ツールで guard-git が止めるかは、設定を読み直した新しいセッションで確かめる
 
 済んだもの（12-05 の版の 1〜3）: BATTLE RACE とひるみの釣り合いの直し（feature/battle-race、fix/battle-stun-balance）は e7a3fb4 で、chore/worktree-rules は f010608 で main に入り、本番に公開済み。おぐこうが遊んだ感想の記録は、この progress.md には無い
