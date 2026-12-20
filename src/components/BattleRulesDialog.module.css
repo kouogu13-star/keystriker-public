@@ -1,0 +1,74 @@
+/*
+ * BATTLE RACE のルールの窓（2026-12-20）。スタート画面のカードと同じ、角を切った枠（Frame.module.css）を使う。
+ * dialog そのものは透明にして、中の .panel に枠を描く（clip-path を dialog に付けると、外側の影が切れるため）
+ */
+.dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+}
+
+.dialog::backdrop {
+  background: rgba(4, 5, 12, 0.75);
+}
+
+.panel {
+  --frame-color: var(--color-weak);
+  --frame-width: 2px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding: 1.6rem 1.8rem;
+}
+
+/* 見出しは、スタート画面の BATTLE の札と同じ黄色 */
+.title {
+  color: var(--color-weak);
+  font-size: 1.35rem;
+  font-weight: 900;
+}
+
+.rules {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+/* 項目の名前を左、説明を右に並べる。狭い画面では縦に積む */
+.rule {
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  gap: 0.2rem 1rem;
+  align-items: baseline;
+}
+
+.ruleName {
+  color: var(--color-accent);
+  font-weight: 900;
+}
+
+.ruleText {
+  line-height: 1.6;
+}
+
+.win {
+  color: var(--color-text-sub);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 520px) {
+  .rule {
+    grid-template-columns: 1fr;
+  }
+}

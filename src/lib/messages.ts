@@ -247,6 +247,17 @@ export interface Messages {
   readonly modeBattleEn: string;
   readonly modeBattleName: string;
   readonly modeBattleNote: string;
+  /** 初めて BATTLE RACE を選んだときに出すルールの窓（BattleRulesDialog）。見出し、3つの項目の名前と説明、勝ち方、閉じるボタン、見直すボタン */
+  readonly battleRulesTitle: string;
+  readonly battleRulesAttackName: string;
+  readonly battleRulesAttack: string;
+  readonly battleRulesRushName: string;
+  readonly battleRulesRush: string;
+  readonly battleRulesGuardName: string;
+  readonly battleRulesGuard: string;
+  readonly battleRulesWin: string;
+  readonly battleRulesClose: string;
+  readonly battleRulesButton: string;
   /** 盤面のヘッダーに出す、BATTLE RACE の札 */
   readonly battleTag: string;
   /** コンボの欄。項目名、次の攻撃までの語の数（value）、攻撃が出たとき、上限で効かなかったとき */
@@ -442,6 +453,19 @@ const ja: Messages = {
   modeBattleName: "BATTLE RACE",
   // 数（3語・ミス1回まで）は battleRace.ts の COMBO_WORDS_PER_ATTACK・COMBO_MISSES_ALLOWED・GUARD_MISSES_ALLOWED と合わせる
   modeBattleNote: "ミス1回までの語が3つ続くと攻撃。予告が来たら、ミス1回までならガード",
+  // 数（3語・ミス1回まで・0.5秒・3秒）は battleRace.ts の COMBO_WORDS_PER_ATTACK・COMBO_MISSES_ALLOWED・
+  // COMBO_ATTACK_STUN_MS・GUARD_MISSES_ALLOWED・CPU_RUSH_MS と合わせる
+  battleRulesTitle: "BATTLE RACE のルール",
+  battleRulesAttackName: "攻撃する",
+  battleRulesAttack: "ミス1回までで語を3つ続けて打ち切ると COMBO ATTACK。CPU が 0.5秒止まる",
+  battleRulesRushName: "攻撃される",
+  // 何語目か（4〜7語目）は battleRace.ts の GUARD_WORD_EARLIEST・GUARD_WORD_LATEST と合わせる
+  battleRulesRush: "1試合に1回、4〜7語目のどれかで CPU が加速攻撃をしてくる。何語目かは上の GUARD の欄に最初から出ている",
+  battleRulesGuardName: "守る",
+  battleRulesGuard: "その語をミス1回までで打ち切ればガード成功。2回ミスすると CPU が3秒間 加速する",
+  battleRulesWin: "先に10語を打ち切った方の勝ち。起きたことは、打っている言葉の上に大きく出る",
+  battleRulesClose: "分かった",
+  battleRulesButton: "ルール",
   battleTag: "BATTLE",
   labelCombo: "COMBO",
   comboToAttack: (value) => `あと ${value} 語で攻撃（ミス1回まで OK）`,
