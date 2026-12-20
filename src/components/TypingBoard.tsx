@@ -21,6 +21,7 @@ import {
 } from "@/lib/cpuRival";
 import {
   appliedWeakStunMs,
+  appliedWeakStuns,
   attackResult,
   battleStep,
   battleTimeEffect,
@@ -758,7 +759,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                         battleTimeEffect(
                           (stuns, rushes) => cpuFinishMs(cpuPace, course.strokes.length, stuns, rushes),
                           stunsRef.current,
-                          matchStuns(mode, stunStartsRef.current, []),
+                          appliedWeakStuns(mode, stunStartsRef.current, stunsRef.current),
                           rushesRef.current,
                         ),
                         rushesRef.current.length > 0,

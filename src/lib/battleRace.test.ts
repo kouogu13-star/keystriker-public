@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
 import {
   appliedWeakStunMs,
+  appliedWeakStuns,
   attackResult,
   BATTLE_STUN_TOTAL_CAP_MS,
   BATTLE_WEAK_STUN_TOTAL_CAP_MS,
@@ -372,8 +373,33 @@ describe("battleTimeEffect（攻撃で稼いだ時間と、加速で取られた
   it("◆ の分は、攻撃で稼いだ時間に入れない", () => {
     const weakStarts = [5_000, 6_000];
     const stuns = matchStuns("battle", weakStarts, [10_000]);
-    const effect = battleTimeEffect(finish, stuns, matchStuns("battle", weakStarts, []), []);
+    const effect = battleTimeEffect(finish, stuns, appliedWeakStuns("battle", weakStarts, stuns), []);
     expect(effect.attackGainMs).toBeCloseTo(COMBO_ATTACK_STUN_MS, 6);
+  });
+
+  // レビューで見つかったバグ（2026-12-20）: 攻撃3回で上限を使い切った後の ◆ は効かないのに、
+  // 攻撃が無かった場合の計算では ◆ が効くとして引いていた。稼いだ時間が 1.0秒と、0.5秒少なく出ていた
+  it("攻撃で上限を使い切った後の ◆ は、稼いだ時間から引かない", () => {
+    const weakStarts = [40_000, 40_200, 40_400];
+    const stuns = matchStuns("battle", weakStarts, [10_000, 20_000, 30_000]);
+    const weakApplied = appliedWeakStuns("battle", weakStarts, stuns);
+    const effect = battleTimeEffect(finish, stuns, weakApplied, []);
+    expect(totalStunMs(weakApplied)).toBe(0);
+    expect(effect.attackGainMs).toBeCloseTo(BATTLE_STUN_TOTAL_CAP_MS, 6);
+  });
+
+  it("◆ と攻撃の順がどちらでも、WEAK HIT の秒と稼いだ時間を足すと、実際に遅れた時間になる", () => {
+    const cases = [
+      { weak: [40_000, 40_200, 40_400], attacks: [10_000, 20_000, 30_000] },
+      { weak: [5_000, 5_200, 5_400], attacks: [10_000, 20_000, 30_000] },
+      { weak: [20_000, 40_000], attacks: [10_000, 30_000] },
+    ];
+    for (const { weak, attacks } of cases) {
+      const stuns = matchStuns("battle", weak, attacks);
+      const effect = battleTimeEffect(finish, stuns, appliedWeakStuns("battle", weak, stuns), []);
+      const delay = finish(stuns, []) - finish([], []);
+      expect(appliedWeakStunMs("battle", weak, stuns) + effect.attackGainMs).toBeCloseTo(delay, 6);
+    }
   });
 
   it("加速攻撃1回で、CPU のタイムが 3秒 ×（1.3 − 1）= 0.9秒縮む", () => {

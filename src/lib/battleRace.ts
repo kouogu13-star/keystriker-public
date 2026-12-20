@@ -308,19 +308,27 @@ export function stunCapMs(mode: GameMode): number {
   return mode === "battle" ? BATTLE_STUN_TOTAL_CAP_MS : WEAK_POINT_STUN_TOTAL_CAP_MS;
 }
 
-/** 2つの区間の並びが重なっている時間の合計。結果に「◆ で実際に止まった時間」を出すのに使う */
-export function overlapMs(a: readonly StunInterval[], b: readonly StunInterval[]): number {
-  let total = 0;
-  for (const first of a) {
-    for (const second of b) {
-      const start = Math.max(first.startMs, second.startMs);
-      const end = Math.min(first.endMs, second.endMs);
-      if (end > start) {
-        total += end - start;
+/**
+ * ◆ で実際に止まった区間。◆ の区間のうち、試合で本当に止まっていた区間と重なる部分だけ。
+ * BATTLE RACE で、先にコンボ攻撃が合計の上限を使い切ると、後の ◆ は切られて効かない。その分をここで落とす。
+ * ◆ の区間どうしも、試合の区間どうしも重ならないので、重なった部分を並べるだけで二重に数えない
+ */
+export function appliedWeakStuns(
+  mode: GameMode,
+  weakStartsMs: readonly number[],
+  stuns: readonly StunInterval[],
+): StunInterval[] {
+  const applied: StunInterval[] = [];
+  for (const weak of weakStuns(mode, weakStartsMs)) {
+    for (const stun of stuns) {
+      const startMs = Math.max(weak.startMs, stun.startMs);
+      const endMs = Math.min(weak.endMs, stun.endMs);
+      if (endMs > startMs) {
+        applied.push({ startMs, endMs });
       }
     }
   }
-  return total;
+  return applied.sort((a, b) => a.startMs - b.startMs);
 }
 
 /** ◆ で実際に止まった時間（BATTLE RACE で、合計の上限に切られた分は数えない） */
@@ -329,7 +337,7 @@ export function appliedWeakStunMs(
   weakStartsMs: readonly number[],
   stuns: readonly StunInterval[],
 ): number {
-  return overlapMs(weakStuns(mode, weakStartsMs), stuns);
+  return totalStunMs(appliedWeakStuns(mode, weakStartsMs, stuns));
 }
 
 /** ガードに失敗した時刻から、CPU が加速する区間を作る（時刻は整数のミリ秒に丸める） */
@@ -354,7 +362,9 @@ export interface BattleTimeEffect {
 /**
  * @param finishMs CPU のタイムを計算する関数（ふつうは cpuFinishMs に CPU の動き方とキー数を渡したもの）
  * @param stuns 試合で CPU が止まった区間（◆ とコンボ攻撃。matchStuns）
- * @param weakOnlyStuns ◆ だけで止まった区間（matchStuns に攻撃を渡さなかったもの）
+ * @param weakOnlyStuns ◆ で実際に止まった区間（appliedWeakStuns）。
+ *   matchStuns に攻撃を渡さずに作ると、攻撃に上限を使われて効かなかった ◆ まで入り、稼いだ時間が少なく出る。
+ *   結果の WEAK HIT の秒と同じ区間を使うので、WEAK HIT の秒と稼いだ時間を足すと、CPU が実際に遅れた時間になる
  * @param rushes CPU が加速した区間
  */
 export function battleTimeEffect(
