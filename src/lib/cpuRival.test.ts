@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HEAVY_TEST_TIMEOUT_MS } from "./testTimeouts";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
 import { basicStrokeProgress } from "../engines/japanese/basicStrokes";
 import {
@@ -154,7 +155,9 @@ describe("cpuFinishMs", () => {
   });
 });
 
-describe("CPU が止まる（C2 弱点）", () => {
+// 普段は1件 0.2秒ほどだが、2026-12-20 に PCが一時的に止まったとき、答えは正しいまま 5秒の時間切れで落ちた。
+// 中身は変えず、このまとまりだけ時間の上限を延ばす
+describe("CPU が止まる（C2 弱点）", { timeout: HEAVY_TEST_TIMEOUT_MS }, () => {
   // 60 WPM・反応 0.4秒の CPU は、「あん」（a・n・n）を 400・600・800ミリ秒に押す。止まらなければタイムは 800
 
   it("止まる区間: 打った時刻から 200ミリ秒", () => {
