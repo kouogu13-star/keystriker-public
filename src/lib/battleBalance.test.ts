@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HEAVY_TEST_TIMEOUT_MS } from "./testTimeouts";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
 import {
   BATTLE_STUN_TOTAL_CAP_MS,
@@ -110,7 +111,9 @@ const MAX_RUSH_GAIN_MS = CPU_RUSH_MS * (CPU_RUSH_RATE - 1);
 // BATTLE RACE の ◆ は、通常レースより 0.5秒 少ない（コンボ攻撃が出なければ、その分だけ CPU のタイムが短い）
 const BATTLE_WEAK_REDUCTION_MS = WEAK_POINT_STUN_TOTAL_CAP_MS - BATTLE_WEAK_STUN_TOTAL_CAP_MS;
 
-describe("BATTLE RACE の釣り合い（たくさんの試合で）", () => {
+// 試合やキーをたくさん回すので、PCが一時的に遅いと 5秒の決まりの時間を超えることがある（2026-12-20 に、
+// 答えは正しいまま時間切れだけで落ちた）。中身は変えず、このまとまりだけ時間の上限を延ばす
+describe("BATTLE RACE の釣り合い（たくさんの試合で）", { timeout: HEAVY_TEST_TIMEOUT_MS }, () => {
   it("CPU のタイムの変わり幅は、決めた範囲に収まる（ひるみで最大 +1.5秒、加速で最大 −0.9秒）", () => {
     for (const language of LANGUAGES) {
       for (const player of [

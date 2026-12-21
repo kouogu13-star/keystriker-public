@@ -5,6 +5,7 @@
 // 小数の時刻での CPU の位置とタイムもここで守る。
 
 import { describe, expect, it } from "vitest";
+import { HEAVY_TEST_TIMEOUT_MS } from "./testTimeouts";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
 import { basicStrokeProgress } from "../engines/japanese/basicStrokes";
 import { cpuFinishMs, cpuKanaAt, cpuNextChangeMs, stunIntervals, totalStunMs, type CpuPace } from "./cpuRival";
@@ -40,7 +41,9 @@ function paceOf(index: number): CpuPace {
   return PACES[index % PACES.length] ?? cpuPaceOf("normal");
 }
 
-describe("1試合を通した CPU の進み方（本物のお題・小数の時刻）", () => {
+// 試合やキーをたくさん回すので、PCが一時的に遅いと 5秒の決まりの時間を超えることがある（2026-12-20 に、
+// 答えは正しいまま時間切れだけで落ちた）。中身は変えず、このまとまりだけ時間の上限を延ばす
+describe("1試合を通した CPU の進み方（本物のお題・小数の時刻）", { timeout: HEAVY_TEST_TIMEOUT_MS }, () => {
   it("どの試合も10語で、CPU の道筋の最後は試合全体のかなの数", () => {
     for (let seed = 0; seed < 50; seed += 1) {
       const { topics, course } = matchOf(seed);
@@ -187,7 +190,7 @@ function stunsWhenAllWeakHit(match: Match, pace: CpuPace, weakKeys: readonly str
   return { hits: hitTimes.length, stuns };
 }
 
-describe("弱点のひるみの上限（おぐこう確定 2026-11-07。本物のお題で守る）", () => {
+describe("弱点のひるみの上限（おぐこう確定 2026-11-07。本物のお題で守る）", { timeout: HEAVY_TEST_TIMEOUT_MS }, () => {
   // 苦手キーが e・k のようなよく出るキーだと、かなの約3割が弱点になる（2026-11-07 の試遊）
   const WEAK_KEYS = ["e", "k"] as const;
   const NORMAL = cpuPaceOf("normal");

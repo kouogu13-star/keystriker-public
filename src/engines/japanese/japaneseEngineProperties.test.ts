@@ -4,6 +4,7 @@
 // 途中のどの時点でも決まりが崩れないことを見る（1つずつの例では拾えない組み合わせを拾うため）。
 
 import { describe, expect, it } from "vitest";
+import { HEAVY_TEST_TIMEOUT_MS } from "../../lib/testTimeouts";
 import { seededRandom } from "../../lib/match";
 import { TOPICS } from "../../lib/topics";
 import { JapaneseEngine } from "./japaneseEngine";
@@ -72,7 +73,9 @@ function basicKeys(reading: string): string[] {
   return keys;
 }
 
-describe("日本語エンジンの決まり（どのお題・どの時点でも）", () => {
+// 試合やキーをたくさん回すので、PCが一時的に遅いと 5秒の決まりの時間を超えることがある（2026-12-20 に、
+// 答えは正しいまま時間切れだけで落ちた）。中身は変えず、このまとまりだけ時間の上限を延ばす
+describe("日本語エンジンの決まり（どのお題・どの時点でも）", { timeout: HEAVY_TEST_TIMEOUT_MS }, () => {
   it.each(READINGS)("「%s」: 次に押すべきキーは、いつも受け付けられる。基本の打ち方で最後まで打てる", (reading) => {
     const engine = new JapaneseEngine();
     engine.start(reading, reading);
