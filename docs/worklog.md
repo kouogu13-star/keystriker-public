@@ -46,3 +46,4 @@ CLAUDE.md から移した（2026-10-21）。毎回読み込まれる CLAUDE.md �
 | 2026-12-20 | ブランチの片付けと hook の直し | main に入ったブランチを手元と origin から消した。おぐこうの指示で feat/progress-view も消した。night/20261111 の hook の直しを main に入れて push し、keystriker-public にも写した。Claude Code、docs/handoff-1220 |
 | 2026-12-20 | 消したブランチの確認 | origin から消した26本が main に入っていたかを確かめた。中身ごと失われたものは無く、main に無い作業は承知の上で消した feat/progress-view だけ。Claude Code、docs/handoff-1220b |
 | 2026-12-20 | テストの時間切れの記録 | PCが重いときに、重いテストが5秒の時間切れで落ちることを書いた。コードは変えていない。Claude Code、docs/handoff-1220c |
+| 2026-12-21 | 重いテストの時間の上限 | 時間切れで落ちる重いテストの上限を30秒に延ばした。中身は変えていない。Claude Code、fix/test-timeouts |
