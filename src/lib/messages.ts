@@ -82,6 +82,7 @@ export interface Messages {
   readonly categorySports: string;
   readonly categoryGames: string;
   readonly categoryEntertainment: string;
+  readonly categoryPhrase: string;
   /** ブラウザ内に記録を保存できない・読み込めないとき */
   readonly storageFailed: string;
   /** 勝ったとき。gap は差の秒数（「0.7」など） */
@@ -356,6 +357,7 @@ const ja: Messages = {
   categorySports: "スポーツ",
   categoryGames: "ゲーム",
   categoryEntertainment: "娯楽",
+  categoryPhrase: "ひとこと",
   raceWin: (gap) => `勝ち！ CPU より ${gap} 秒速かった`,
   raceDraw: "同着！ いい勝負",
   raceLoseClose: (gap) => `惜しい！ あと ${gap} 秒。もう一度で追いつこう`,
@@ -555,6 +557,8 @@ export function categoryName(category: TopicCategory, m: Messages): string {
       return m.categoryGames;
     case "entertainment":
       return m.categoryEntertainment;
+    case "phrase":
+      return m.categoryPhrase;
   }
 }
 

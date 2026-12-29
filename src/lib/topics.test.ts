@@ -33,8 +33,9 @@ function typeThrough(reading: string): number | null {
 }
 
 describe("TOPICS", () => {
-  it("5カテゴリ × 各60個で、合計300個（2026-12-29 に各20個から増やした）", () => {
-    expect(TOPICS).toHaveLength(300);
+  it("5カテゴリ × 各60個と、ひとこと100個で、合計400個", () => {
+    expect(TOPICS).toHaveLength(400);
+    expect(TOPICS.filter((topic) => topic.category === "phrase")).toHaveLength(100);
     for (const category of CATEGORIES) {
       expect(TOPICS.filter((topic) => topic.category === category), category).toHaveLength(60);
     }
@@ -46,14 +47,14 @@ describe("TOPICS", () => {
     }
   });
 
-  it("300個の id が重複しない", () => {
+  it("400個の id が重複しない", () => {
     const ids = TOPICS.map((topic) => topic.id);
-    expect(new Set(ids).size).toBe(300);
+    expect(new Set(ids).size).toBe(400);
   });
 
-  it("id は「カテゴリのキー-2桁の番号（01〜60）」の形", () => {
+  it("id は「カテゴリのキー-2桁の番号（01〜60。ひとことは 01〜100）」の形", () => {
     for (const topic of TOPICS) {
-      expect(topic.id, topic.text).toMatch(/^[a-zA-Z]+-(0[1-9]|[1-5][0-9]|60)$/u);
+      expect(topic.id, topic.text).toMatch(/^([a-zA-Z]+-(0[1-9]|[1-5][0-9]|60)|phrase-(0[1-9]|[1-9][0-9]|100))$/u);
     }
   });
 
@@ -81,6 +82,12 @@ describe("TOPICS", () => {
   it("同じ読みのお題が2回入っていない", () => {
     const readings = TOPICS.map((topic) => topic.reading);
     expect(readings.filter((reading, index) => readings.indexOf(reading) !== index)).toEqual([]);
+  });
+
+  it("ひとことも、読みは10文字まで（長いと1試合が延び、コンボやガードの難しさが変わる）", () => {
+    for (const topic of TOPICS) {
+      expect(Array.from(topic.reading).length, topic.text).toBeLessThanOrEqual(10);
+    }
   });
 
   it("読みは、ひらがなと長音（ー）だけ（英字やカタカナが混ざっていない）", () => {

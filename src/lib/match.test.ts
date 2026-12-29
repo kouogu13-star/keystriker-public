@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { basicStrokeProgress } from "../engines/japanese/basicStrokes";
-import { japaneseKit } from "./languageKit";
+import { englishKit, japaneseKit } from "./languageKit";
 import {
   buildMatchCourse,
   locateKana,
@@ -10,9 +10,10 @@ import {
   pickPracticeItems,
   recentTopicIds,
   seededRandom,
+  PHRASES_PER_MATCH,
   WORDS_PER_WEAK_KEY,
 } from "./match";
-import { TOPICS } from "./topics";
+import { TOPICS, TOPICS_EN } from "./topics";
 
 describe("seededRandom", () => {
   it("同じ種なら同じ並びの数を出す", () => {
@@ -172,9 +173,46 @@ describe("pickPracticeItems（練習になる10語）", () => {
   });
 });
 
+describe("ひとことと、続けて遊んだときの語", () => {
+  const playMany = (items: typeof TOPICS, keysOf: (topic: { readonly reading: string }) => ReadonlySet<string>, practiceKeys: string[], matches: number) => {
+    const history: string[] = [];
+    return Array.from({ length: matches }, (_, index) => {
+      const words = pickPracticeItems(items, index * 991, { practiceKeys, avoidIds: recentTopicIds(history) }, keysOf);
+      history.push(words.map((word) => word.id).join(","));
+      return words;
+    });
+  };
+  const jaKeys = (topic: { readonly reading: string }) => japaneseKit.typedKeys(topic.reading);
+  const enKeys = (topic: { readonly reading: string }) => englishKit.typedKeys(topic.reading);
+
+  it.each([[[]], [["z", "f", "w"]], [["i", "u", "k"]]])("苦手キーが %s でも、ひとことはどの試合にも3つ", (keys: string[]) => {
+    for (const words of playMany(TOPICS, jaKeys, keys, 60)) {
+      expect(words).toHaveLength(MATCH_WORDS);
+      expect(words.filter((word) => word.category === "phrase")).toHaveLength(PHRASES_PER_MATCH);
+      for (const key of keys) {
+        expect(words.filter((word) => jaKeys(word).has(key)).length).toBeGreaterThanOrEqual(WORDS_PER_WEAK_KEY);
+      }
+    }
+  });
+
+  it("苦手キーが無ければ、10試合続けても同じ語は出ない", () => {
+    const ids = playMany(TOPICS, jaKeys, [], 10).flat().map((word) => word.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("苦手キーがあっても、お題が100個の英語でも、直前2試合の語は出ない", () => {
+    for (const played of [playMany(TOPICS, jaKeys, ["z", "f", "w"], 60), playMany(TOPICS_EN, enKeys, ["w", "g"], 60)]) {
+      played.forEach((words, index) => {
+        const before = new Set(played.slice(Math.max(0, index - 2), index).flat().map((word) => word.id));
+        expect(words.filter((word) => before.has(word.id))).toEqual([]);
+      });
+    }
+  });
+});
+
 describe("recentTopicIds", () => {
   it("新しい方から2試合ぶん。「もう一度」の同じ10語は1試合と数える", () => {
-    expect(recentTopicIds(["a,b", "c,d", "e,f", "e,f"])).toEqual(["e", "f", "c", "d"]);
+    expect(recentTopicIds(["a,b", "c,d", "e,f", "e,f"], 2)).toEqual(["e", "f", "c", "d"]);
     expect(recentTopicIds([])).toEqual([]);
   });
 });

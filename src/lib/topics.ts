@@ -6,11 +6,11 @@
 import type { Language } from "../types/typing";
 
 /** お題のカテゴリ。増やすときは、ここと TOPICS の両方に足す */
-export type TopicCategory = "it" | "jobHunting" | "sports" | "games" | "entertainment";
+export type TopicCategory = "it" | "jobHunting" | "sports" | "games" | "entertainment" | "phrase";
 
 export interface Topic {
   /**
-   * お題を見分ける名前。「カテゴリのキー-2桁の番号」（例: "it-01"）。
+   * お題を見分ける名前。「カテゴリのキー-2桁以上の番号」（例: "it-01"）。
    * 並び順から計算せず、データに直接書いておく。並びを変えても id が変わらないようにするため
    * （Phase 1.5 で、お題ごとの記録をこの id で結び付ける）
    */
@@ -24,7 +24,9 @@ export interface Topic {
 }
 
 /**
- * 全部のお題。カテゴリごとに60個ずつ（5カテゴリで300個）、この順に並べる。
+ * 全部のお題。カテゴリごとに60個ずつ（5カテゴリで300個）と、「ひとこと」100個。この順に並べる。
+ * 「ひとこと」は名詞ではない短い文（2026-12-29、AI が作成。おぐこうの確認が要る）。300個に増やしても名詞ばかりで、
+ * 言葉の種類が少なく感じられたため（おぐこうの試遊）。長さはほかの語と同じく、かな10文字まで。1試合に混ぜる数は match.ts
  * 2026-12-29 に、各カテゴリ20個から60個に増やした（21〜60 は AI が作成。おぐこうの確認が要る）。
  * 100個だと10試合で65個、20試合で88個を見終わり、すぐ見たことのある語ばかりになったため
  * 2026-11-23 に、各カテゴリ5個から20個に増やした（06〜20 は AI が作成。おぐこうの確認が要る）。
@@ -337,6 +339,107 @@ export const TOPICS: readonly Topic[] = [
   { id: "entertainment-58", category: "entertainment", text: "ポップコーン", reading: "ぽっぷこーん" },
   { id: "entertainment-59", category: "entertainment", text: "ジェットコースター", reading: "じぇっとこーすたー" },
   { id: "entertainment-60", category: "entertainment", text: "プラネタリウム", reading: "ぷらねたりうむ" },
+  // ひとこと
+  { id: "phrase-01", category: "phrase", text: "お腹すいた", reading: "おなかすいた" },
+  { id: "phrase-02", category: "phrase", text: "もう一回", reading: "もういっかい" },
+  { id: "phrase-03", category: "phrase", text: "まだ寝たい", reading: "まだねたい" },
+  { id: "phrase-04", category: "phrase", text: "あと五分", reading: "あとごふん" },
+  { id: "phrase-05", category: "phrase", text: "二度寝した", reading: "にどねした" },
+  { id: "phrase-06", category: "phrase", text: "明日やる", reading: "あしたやる" },
+  { id: "phrase-07", category: "phrase", text: "今やる", reading: "いまやる" },
+  { id: "phrase-08", category: "phrase", text: "ご飯まだ", reading: "ごはんまだ" },
+  { id: "phrase-09", category: "phrase", text: "雨が降る", reading: "あめがふる" },
+  { id: "phrase-10", category: "phrase", text: "傘を忘れた", reading: "かさをわすれた" },
+  { id: "phrase-11", category: "phrase", text: "財布がない", reading: "さいふがない" },
+  { id: "phrase-12", category: "phrase", text: "電車が遅れた", reading: "でんしゃがおくれた" },
+  { id: "phrase-13", category: "phrase", text: "終電を逃した", reading: "しゅうでんをのがした" },
+  { id: "phrase-14", category: "phrase", text: "充電が切れた", reading: "じゅうでんがきれた" },
+  { id: "phrase-15", category: "phrase", text: "鍵をかけた", reading: "かぎをかけた" },
+  { id: "phrase-16", category: "phrase", text: "部屋が汚い", reading: "へやがきたない" },
+  { id: "phrase-17", category: "phrase", text: "猫がかわいい", reading: "ねこがかわいい" },
+  { id: "phrase-18", category: "phrase", text: "犬と走る", reading: "いぬとはしる" },
+  { id: "phrase-19", category: "phrase", text: "星がきれい", reading: "ほしがきれい" },
+  { id: "phrase-20", category: "phrase", text: "お茶を飲む", reading: "おちゃをのむ" },
+  { id: "phrase-21", category: "phrase", text: "パンを焼く", reading: "ぱんをやく" },
+  { id: "phrase-22", category: "phrase", text: "肉を食べたい", reading: "にくをたべたい" },
+  { id: "phrase-23", category: "phrase", text: "デザートは別腹", reading: "でざーとはべつばら" },
+  { id: "phrase-24", category: "phrase", text: "ピザを頼もう", reading: "ぴざをたのもう" },
+  { id: "phrase-25", category: "phrase", text: "冷蔵庫が空", reading: "れいぞうこがから" },
+  { id: "phrase-26", category: "phrase", text: "服を選ぶ", reading: "ふくをえらぶ" },
+  { id: "phrase-27", category: "phrase", text: "早く帰りたい", reading: "はやくかえりたい" },
+  { id: "phrase-28", category: "phrase", text: "週末まだかな", reading: "しゅうまつまだかな" },
+  { id: "phrase-29", category: "phrase", text: "月曜がつらい", reading: "げつようがつらい" },
+  { id: "phrase-30", category: "phrase", text: "夜ふかしした", reading: "よふかしした" },
+  { id: "phrase-31", category: "phrase", text: "課題が終わらない", reading: "かだいがおわらない" },
+  { id: "phrase-32", category: "phrase", text: "締め切りは今日", reading: "しめきりはきょう" },
+  { id: "phrase-33", category: "phrase", text: "一夜漬けした", reading: "いちやづけした" },
+  { id: "phrase-34", category: "phrase", text: "ノート貸して", reading: "のーとかして" },
+  { id: "phrase-35", category: "phrase", text: "単位が欲しい", reading: "たんいがほしい" },
+  { id: "phrase-36", category: "phrase", text: "授業に遅刻", reading: "じゅぎょうにちこく" },
+  { id: "phrase-37", category: "phrase", text: "名前を書き忘れた", reading: "なまえをかきわすれた" },
+  { id: "phrase-38", category: "phrase", text: "会議が長い", reading: "かいぎがながい" },
+  { id: "phrase-39", category: "phrase", text: "話がそれた", reading: "はなしがそれた" },
+  { id: "phrase-40", category: "phrase", text: "返事を待つ", reading: "へんじをまつ" },
+  { id: "phrase-41", category: "phrase", text: "了解です", reading: "りょうかいです" },
+  { id: "phrase-42", category: "phrase", text: "お疲れさま", reading: "おつかれさま" },
+  { id: "phrase-43", category: "phrase", text: "はじめまして", reading: "はじめまして" },
+  { id: "phrase-44", category: "phrase", text: "ありがとう", reading: "ありがとう" },
+  { id: "phrase-45", category: "phrase", text: "ごめんなさい", reading: "ごめんなさい" },
+  { id: "phrase-46", category: "phrase", text: "おはよう", reading: "おはよう" },
+  { id: "phrase-47", category: "phrase", text: "行ってきます", reading: "いってきます" },
+  { id: "phrase-48", category: "phrase", text: "ただいま", reading: "ただいま" },
+  { id: "phrase-49", category: "phrase", text: "また明日", reading: "またあした" },
+  { id: "phrase-50", category: "phrase", text: "久しぶり", reading: "ひさしぶり" },
+  { id: "phrase-51", category: "phrase", text: "なぜか動いた", reading: "なぜかうごいた" },
+  { id: "phrase-52", category: "phrase", text: "昨日は動いた", reading: "きのうはうごいた" },
+  { id: "phrase-53", category: "phrase", text: "保存し忘れた", reading: "ほぞんしわすれた" },
+  { id: "phrase-54", category: "phrase", text: "それは仕様です", reading: "それはしようです" },
+  { id: "phrase-55", category: "phrase", text: "再起動で直った", reading: "さいきどうでなおった" },
+  { id: "phrase-56", category: "phrase", text: "パスワード忘れた", reading: "ぱすわーどわすれた" },
+  { id: "phrase-57", category: "phrase", text: "画面が固まった", reading: "がめんがかたまった" },
+  { id: "phrase-58", category: "phrase", text: "更新が終わらない", reading: "こうしんがおわらない" },
+  { id: "phrase-59", category: "phrase", text: "既読がつかない", reading: "きどくがつかない" },
+  { id: "phrase-60", category: "phrase", text: "電波が悪い", reading: "でんぱがわるい" },
+  { id: "phrase-61", category: "phrase", text: "ここが勝負", reading: "ここがしょうぶ" },
+  { id: "phrase-62", category: "phrase", text: "まだ負けてない", reading: "まだまけてない" },
+  { id: "phrase-63", category: "phrase", text: "あと一歩", reading: "あといっぽ" },
+  { id: "phrase-64", category: "phrase", text: "逆転するぞ", reading: "ぎゃくてんするぞ" },
+  { id: "phrase-65", category: "phrase", text: "絶対に勝つ", reading: "ぜったいにかつ" },
+  { id: "phrase-66", category: "phrase", text: "指が止まらない", reading: "ゆびがとまらない" },
+  { id: "phrase-67", category: "phrase", text: "指がつりそう", reading: "ゆびがつりそう" },
+  { id: "phrase-68", category: "phrase", text: "後ろを見るな", reading: "うしろをみるな" },
+  { id: "phrase-69", category: "phrase", text: "追いつかれる", reading: "おいつかれる" },
+  { id: "phrase-70", category: "phrase", text: "本気を出す", reading: "ほんきをだす" },
+  { id: "phrase-71", category: "phrase", text: "ラスボス強い", reading: "らすぼすつよい" },
+  { id: "phrase-72", category: "phrase", text: "ガチャで大当たり", reading: "がちゃでおおあたり" },
+  { id: "phrase-73", category: "phrase", text: "負けて悔しい", reading: "まけてくやしい" },
+  { id: "phrase-74", category: "phrase", text: "次は勝てる", reading: "つぎはかてる" },
+  { id: "phrase-75", category: "phrase", text: "作戦通り", reading: "さくせんどおり" },
+  { id: "phrase-76", category: "phrase", text: "油断するな", reading: "ゆだんするな" },
+  { id: "phrase-77", category: "phrase", text: "焦ったら負け", reading: "あせったらまけ" },
+  { id: "phrase-78", category: "phrase", text: "落ち着いて打て", reading: "おちついてうて" },
+  { id: "phrase-79", category: "phrase", text: "全力で走れ", reading: "ぜんりょくではしれ" },
+  { id: "phrase-80", category: "phrase", text: "奇跡を起こせ", reading: "きせきをおこせ" },
+  { id: "phrase-81", category: "phrase", text: "猿も木から落ちる", reading: "さるもきからおちる" },
+  { id: "phrase-82", category: "phrase", text: "猫に小判", reading: "ねこにこばん" },
+  { id: "phrase-83", category: "phrase", text: "花より団子", reading: "はなよりだんご" },
+  { id: "phrase-84", category: "phrase", text: "急がば回れ", reading: "いそがばまわれ" },
+  { id: "phrase-85", category: "phrase", text: "七転び八起き", reading: "ななころびやおき" },
+  { id: "phrase-86", category: "phrase", text: "棚からぼた餅", reading: "たなからぼたもち" },
+  { id: "phrase-87", category: "phrase", text: "犬も歩けば", reading: "いぬもあるけば" },
+  { id: "phrase-88", category: "phrase", text: "ちりも積もれば", reading: "ちりもつもれば" },
+  { id: "phrase-89", category: "phrase", text: "負けるが勝ち", reading: "まけるがかち" },
+  { id: "phrase-90", category: "phrase", text: "笑う門には福", reading: "わらうかどにはふく" },
+  { id: "phrase-91", category: "phrase", text: "馬の耳に念仏", reading: "うまのみみにねんぶつ" },
+  { id: "phrase-92", category: "phrase", text: "鬼に金棒", reading: "おににかなぼう" },
+  { id: "phrase-93", category: "phrase", text: "灯台下暗し", reading: "とうだいもとくらし" },
+  { id: "phrase-94", category: "phrase", text: "一石二鳥", reading: "いっせきにちょう" },
+  { id: "phrase-95", category: "phrase", text: "十人十色", reading: "じゅうにんといろ" },
+  { id: "phrase-96", category: "phrase", text: "継続は力なり", reading: "けいぞくはちからなり" },
+  { id: "phrase-97", category: "phrase", text: "布団が吹っ飛んだ", reading: "ふとんがふっとんだ" },
+  { id: "phrase-98", category: "phrase", text: "宇宙人を見た", reading: "うちゅうじんをみた" },
+  { id: "phrase-99", category: "phrase", text: "忍者が隠れた", reading: "にんじゃがかくれた" },
+  { id: "phrase-100", category: "phrase", text: "恐竜が来た", reading: "きょうりゅうがきた" },
 ];
 
 /**

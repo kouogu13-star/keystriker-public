@@ -59,6 +59,7 @@ describe("categoryName", () => {
     expect(categoryName("it", m)).toBe("IT用語");
     expect(categoryName("jobHunting", m)).toBe("就活");
     expect(categoryName("entertainment", m)).toBe("娯楽");
+    expect(categoryName("phrase", m)).toBe("ひとこと");
   });
 
   // 1試合（10語）の何語目か（2026-11-01 から。前は25問の何問目かを ROUND で出していた）
