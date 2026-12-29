@@ -69,7 +69,7 @@ import {
 } from "@/lib/raceFlow";
 import type { FinishedPlay } from "@/lib/sessionRecord";
 import { buildMatchCourse, locateKana, type MatchCourse } from "@/lib/match";
-import { playSound, type SoundName } from "@/lib/sound";
+import { keyPitchRate, playSound, resultSoundOf, type SoundName } from "@/lib/sound";
 import { weakHitsOnKey } from "@/lib/weakPoints";
 import { weakKeysInMatch, type LanguageKit } from "@/lib/languageKit";
 import { computeStats } from "@/lib/stats";
@@ -428,6 +428,8 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
   const missedKanaRef = useRef<Set<number>>(new Set<number>());
   // この語で正しく打ったキー（日本語のローマ字の行の、打てた分。語が変わったら空にする）
   const romajiTypedRef = useRef("");
+  // ミスなしで続けて打った数。打鍵音の高さに使う（語をまたいで数え、ミスで 0 に戻す）
+  const cleanStreakRef = useRef(0);
   // いま CPU が止まっているか（「ひるみ！」を出す）
   const [cpuStunned, setCpuStunned] = useState(false);
   // 競走中だけ CPU を動かす。0 の時刻からの経過時間で位置を計算し、次に動く時刻まで待つ（cpuNextChangeMs）。
@@ -599,6 +601,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
       if (result.isCorrect) {
         romajiTypedRef.current += event.key.toLowerCase();
       }
+      cleanStreakRef.current = result.isCorrect ? cleanStreakRef.current + 1 : 0;
 
       // 3語打ち終えたら、ここまでの打ち方で CPU の速さを決める。下の弱点や攻撃の処理より先に決める
       if (calibratingRef.current && result.isFinished && currentWord + 1 >= CALIBRATION_WORDS && atKey.phase === "racing") {
@@ -732,7 +735,9 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
         }
       }
       if (!result.isFinished) {
-        playSound(battleSound ?? (stunned ? "stun" : result.isCorrect ? "key" : "miss"));
+        const sound = battleSound ?? (stunned ? "stun" : result.isCorrect ? "key" : "miss");
+        // 打鍵音だけ、ミスなしが続くほど高くする（sound.ts の keyPitchRate）
+        playSound(sound, sound === "key" ? keyPitchRate(cleanStreakRef.current) : 1);
       }
 
       // 打ち切ったら、タイムを決める。打ち切ったキーを押した時刻は event.timeStamp（performance.now と同じ時計）。
@@ -758,7 +763,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
             // BATTLE RACE で加速していた分は、タイムが縮む
             cpuFinishMs(pace, course.strokes.length, stunsRef.current, rushesRef.current),
           );
-          playSound(race.outcome === "win" ? "win" : "lose");
+          playSound(resultSoundOf(race.outcome));
           // 記録の保存は親に任せる。最初のキーの時刻は、打ち切ったキーより前に必ず入っている
           const firstKeyAt = firstKeyAtRef.current ?? finishedRace.finishAt;
           reactionMs = elapsedMsBetween(finishedRace.zeroAt, firstKeyAt);
