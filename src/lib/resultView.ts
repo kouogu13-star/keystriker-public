@@ -154,7 +154,7 @@ function signedDiff(diff: number): string {
  * - 前も後も作れている: 「38 → 40 WPM（+2）」。遅くなった回は差を出さず「いま 38 WPM」とだけ出す。
  *   最近5回の中央値で決まるので、勝った回でも下がることがあり、「（−2）」と出ると勝ったのに後退したように見えたため（2026-12-29）
  * - この回で初めて作れた: 「40 WPM（ここから成長）」
- * - まだ作れない: 「あと 2 回で始まる（それまでは「ふつう」の速さ）」
+ * - まだ作れない: 「あと 2 回で強さが決まる」。それまでは試合の最初の3語で速さを合わせる（calibration.ts）
  */
 export function buildGrowthRow(change: GrowthChange, m: Messages): ResultRow {
   const { before, after } = change;

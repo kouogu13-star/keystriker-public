@@ -48,6 +48,10 @@ describe("rankOf", () => {
     expect(rankOf([play(43), play(47), play(49)])).toBe(40);
   });
 
+  it("10 WPM に届くまでは出さない", () => {
+    expect(rankOf([play(8), play(8), play(8)])).toBeNull();
+  });
+
   it("1回のまぐれでは上がらない", () => {
     expect(rankOf([play(43), play(44), play(90), play(45)])).toBe(40);
   });

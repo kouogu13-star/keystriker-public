@@ -30,7 +30,7 @@ export function winLossOf(records: readonly SessionRecord[]): WinLoss | null {
 export const RANK_STEP_WPM = 10;
 
 /**
- * 到達した段位（10 WPM 刻み。43 WPM なら 40）。まだ決められなければ null。
+ * 到達した段位（10 WPM 刻み。43 WPM なら 40）。まだ決められないか、10 WPM に届いていなければ null（「0 WPM 級」とは出さない）。
  * 成長する CPU と同じ「最近5回の中央値」を、記録の最初から順に出し、いちばん高かったところで決める。
  * 中央値なので1回のまぐれでは上がらず、いちばん高いところを使うので、調子の悪い日にも下がらない。
  * @param records 保存した記録（古い順）
@@ -47,5 +47,5 @@ export function rankOf(records: readonly SessionRecord[]): number | null {
       best = middle;
     }
   }
-  return best === null ? null : Math.floor(best / RANK_STEP_WPM) * RANK_STEP_WPM;
+  return best === null || best < RANK_STEP_WPM ? null : Math.floor(best / RANK_STEP_WPM) * RANK_STEP_WPM;
 }

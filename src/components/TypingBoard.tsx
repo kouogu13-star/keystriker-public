@@ -35,7 +35,7 @@ import {
   type AttackResult,
   type BattleState,
 } from "@/lib/battleRace";
-import { CALIBRATION_WORDS, calibratedPace } from "@/lib/calibration";
+import { CALIBRATION_WORDS, calibratedPace, pausedMs } from "@/lib/calibration";
 import { battleCalloutQueue, type BattleCalloutKind } from "@/lib/battleCallout";
 import { raceResult, type RaceResult } from "@/lib/raceResult";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
@@ -607,6 +607,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
           reactionMs: elapsedMsBetween(atKey.zeroAt, firstKeyAtRef.current),
           correctKeys: logs.filter((log) => log.isCorrect).length,
           firstKeyCorrect: logs[0]?.isCorrect ?? false,
+          pausedMs: pausedMs(logs.map((log) => log.intervalMs).filter((ms): ms is number => ms !== null)),
         });
         if (measured !== null) {
           cpuPaceRef.current = measured;
@@ -616,7 +617,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
         setCalibrating(false);
       }
       const pace = cpuPaceRef.current;
-      // CPU がまだゴールしていないか。測っている間は必ず走っている（同じ速さで走らせるので、3語のうちにゴールしない）
+      // CPU がまだゴールしていないか。測っている間は必ず走っている（自分と同じ速さと出遅れで走らせるので、3語のうちにゴールしない）
       const isCpuRunningAt = (ms: number): boolean =>
         calibratingRef.current ||
         cpuKanaAt(ms, pace, course.strokes, stunsRef.current, rushesRef.current) < course.totalKana;
