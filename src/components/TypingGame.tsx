@@ -6,13 +6,14 @@
 // 打ち切った回の記録も、ここで保存する（保存の窓口 SessionRepository を通す。中身は localStorage）。
 
 import { useCallback, useEffect, useMemo, useReducer, useState, useSyncExternalStore } from "react";
-import { defaultCpuChoice, paceForChoice, sessionCpuFor, type CpuChoice } from "@/lib/cpuChoice";
+import { DEFAULT_CPU_CHOICE, needsCalibration, paceForChoice, sessionCpuFor, type CpuChoice } from "@/lib/cpuChoice";
 import { growingCpuFrom, growthSkipReason, type GrowthChange } from "@/lib/growingCpu";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { kitFor } from "@/lib/languageKit";
 import { getLanguage, getServerLanguage, setLanguage, subscribeLanguage } from "@/lib/languagePreference";
 import { createBrowserSessionRepository } from "@/lib/localSessionRepository";
 import { matchSeed, pickMatchItems } from "@/lib/match";
+import { rankOf } from "@/lib/matchRecord";
 import { cpuSpeedName, getMessages } from "@/lib/messages";
 import { prepareSound } from "@/lib/sound";
 import { classifyStorageError, nextStorageFailed } from "@/lib/storageStatus";
@@ -36,7 +37,7 @@ export function TypingGame() {
   const m = getMessages();
   const [state, dispatch] = useReducer(reducer, INITIAL_GAME_STATE);
   // 選んだ CPU。ここ（スタート画面と盤面の親）で持つので、「速さを変える」で戻っても、選んだものを覚えている。
-  // null は「まだ自分で選んでいない」。そのあいだは、記録の数から決めたもの（defaultCpuChoice）を選んでおく
+  // null は「まだ自分で選んでいない」。そのあいだは DEFAULT_CPU_CHOICE（成長する CPU）を選んでおく
   const [pickedChoice, setPickedChoice] = useState<CpuChoice | null>(null);
 
   // 保存の窓口は1回だけ作る。作るときにはまだ localStorage に触らない（サーバーで画面を作るときにも動くように）
@@ -105,8 +106,14 @@ export function TypingGame() {
     setMatchCount((count) => count + 1);
     dispatch({ type: "next" });
   }, []);
+  // 固定の速さで遊んでいて、成長する CPU の強さが決まった回の結果から、そのまま成長する CPU との試合に進む（2026-12-29）。
+  // 前は「次の試合」を押す限りずっと同じ速さのままで、いちばんの売りに気づかない人が出ていた
+  const challengeGrowing = useCallback(() => {
+    setPickedChoice("growing");
+    next();
+  }, [next]);
   const changeSpeed = useCallback(() => dispatch({ type: "changeSpeed" }), []);
-  const choice: CpuChoice = pickedChoice ?? defaultCpuChoice(records);
+  const choice: CpuChoice = pickedChoice ?? DEFAULT_CPU_CHOICE;
   // スタートを押したら、そのとき選ばれていたものを「自分で選んだもの」として固定する。
   // 記録が増えて既定の選択が「成長する CPU」に変わっても、「速さを変える」で戻ったときは直前のままにするため
   // （Phase 1.5 の決まりを変えない。おぐこう確定 2026-10-23）
@@ -152,7 +159,7 @@ export function TypingGame() {
         id: createSessionId(),
         language,
         topicId,
-        cpu: sessionCpuFor(choice, cpuPace),
+        cpu: sessionCpuFor(choice, play.cpuPace ?? cpuPace),
         playedAt: Date.now(),
         // BATTLE RACE の回だけ、記録に試合の種類を残す（通常レースの記録の形は今までと同じ）
         mode,
@@ -165,7 +172,8 @@ export function TypingGame() {
           // 保存できたので、前に失敗して出していた「保存できない」の注意は消す
           setStorageFailed((current) => nextStorageFailed(current, "succeeded"));
           setRecords(saved);
-          setGrowth({ before, after: growingCpuFrom(saved), skipped: growthSkipReason(record) });
+          setGrowth({ before, after: growingCpuFrom(saved), skipped: growthSkipReason(record),
+            rank: { before: rankOf(records ?? []), after: rankOf(saved) } });
         })
         .catch(handleStorageError);
     },
@@ -210,9 +218,11 @@ export function TypingGame() {
       rivalName={choice === "growing" ? m.speedGrowing : cpuSpeedName(choice, m)}
       onRetry={retry}
       onNext={next}
+      onChallengeGrowing={choice === "growing" ? null : challengeGrowing}
       onChangeSpeed={changeSpeed}
       // CPU はスタート画面でしか選べない。成長する CPU の速さも、記録を保存した後（打ち切った後）にしか変わらない
       cpuPace={cpuPace}
+      calibrate={needsCalibration(choice, growing ?? { ready: false, remaining: 0 })}
       onFinished={saveFinishedPlay}
       growth={growth}
       storageFailed={storageFailed}

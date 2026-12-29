@@ -20,6 +20,7 @@ export interface ResultRow {
     | "cpu"
     | "gap"
     | "growth"
+    | "rank"
     | "comboAttacks"
     | "guard"
     | "attackGain"
@@ -142,23 +143,18 @@ export function buildRaceSummary(result: RaceResult, m: Messages): RaceSummary {
   };
 }
 
-/** 速さの差を、符号付きの文字にする（2 → "+2"、-1 → "−1"、0 → "±0"）。マイナスは、読みやすい全角幅の記号（−）にする */
+/** 速さの伸びを、符号付きの文字にする（2 → "+2"、0 → "±0"）。遅くなった回は差を出さないので、マイナスは来ない */
 function signedDiff(diff: number): string {
-  if (diff > 0) {
-    return `+${diff}`;
-  }
-  if (diff < 0) {
-    return `−${-diff}`;
-  }
-  return "±0";
+  return diff > 0 ? `+${diff}` : "±0";
 }
 
 /**
  * 勝負の欄の「成長する CPU」の行。1回遊んで、成長する CPU がどう変わったかを数字で見せる。
  * 勝ち負けの文には混ぜない（強くなった実感を、勝ち負けではなく数字で伝えるため）。
- * - 前も後も作れている: 「38 → 40 WPM（+2）」
+ * - 前も後も作れている: 「38 → 40 WPM（+2）」。遅くなった回は差を出さず「いま 38 WPM」とだけ出す。
+ *   最近5回の中央値で決まるので、勝った回でも下がることがあり、「（−2）」と出ると勝ったのに後退したように見えたため（2026-12-29）
  * - この回で初めて作れた: 「40 WPM（ここから成長）」
- * - まだ作れない: 「あと 2 回で始まる（それまでは「ふつう」の速さ）」
+ * - まだ作れない: 「あと 2 回で強さが決まる」。それまでは試合の最初の3語で速さを合わせる（calibration.ts）
  */
 export function buildGrowthRow(change: GrowthChange, m: Messages): ResultRow {
   const { before, after } = change;
@@ -167,10 +163,23 @@ export function buildGrowthRow(change: GrowthChange, m: Messages): ResultRow {
     value = m.growingRemaining(String(after.remaining));
   } else if (!before.ready) {
     value = m.growthStarted(String(after.wpm));
+  } else if (after.wpm < before.wpm) {
+    value = m.growingNow(String(after.wpm));
   } else {
     value = m.wpmValue(`${before.wpm} → ${after.wpm}`) + m.growthChange(signedDiff(after.wpm - before.wpm));
   }
   return { id: "growth", label: m.raceGrowthLabel, value };
+}
+
+/** 到達した段位の行。まだ決まっていなければ null。この回で上がったら「昇格！」を付ける */
+export function buildRankRow(change: GrowthChange, m: Messages): ResultRow | null {
+  const after = change.rank?.after ?? null;
+  if (after === null) {
+    return null;
+  }
+  const before = change.rank?.before ?? null;
+  const name = m.rankName(String(after));
+  return { id: "rank", label: m.rankLabel, value: before !== null && after > before ? m.rankUp(name) : name };
 }
 
 /**

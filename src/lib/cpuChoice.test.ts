@@ -1,42 +1,16 @@
 import { describe, expect, it } from "vitest";
-import type { SessionRecord } from "@/types/typing";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
-import { defaultCpuChoice, paceForChoice, sessionCpuFor } from "./cpuChoice";
+import { DEFAULT_CPU_CHOICE, needsCalibration, paceForChoice, sessionCpuFor } from "./cpuChoice";
 
-/** 60 WPM（打つ速さ）・反応 0.5秒の記録。正しい11キー（1 を引いて10キー）を 2秒で打った */
-function play(id: string): SessionRecord {
-  return {
-    version: 1,
-    id,
-    language: "ja",
-    topicId: "it-01",
-    cpu: { kind: "fixed", speed: "normal", wpm: 45, reactionMs: 400 },
-    playedAt: 1_760_000_000_000,
-    durationMs: 2500,
-    reactionMs: 500,
-    firstKeyCorrect: true,
-    correctKeys: 11,
-    misses: [],
-  };
-}
-
-describe("defaultCpuChoice", () => {
-  it("読み込み中（null）は「ふつう」", () => {
-    expect(defaultCpuChoice(null)).toBe("normal");
+describe("最初に選んでおく CPU と、最初の3語で合わせるか", () => {
+  it("最初から「成長する CPU」を選んでおく", () => {
+    expect(DEFAULT_CPU_CHOICE).toBe("growing");
   });
 
-  it("使える記録が3回より少なければ「ふつう」", () => {
-    expect(defaultCpuChoice([])).toBe("normal");
-    expect(defaultCpuChoice([play("a"), play("b")])).toBe("normal");
-  });
-
-  it("3回以上なら「成長する CPU」", () => {
-    expect(defaultCpuChoice([play("a"), play("b"), play("c")])).toBe("growing");
-  });
-
-  it("反応時間が3秒を超えた回は数えない（2回 + 長すぎる1回なら、まだ「ふつう」）", () => {
-    const slow: SessionRecord = { ...play("c"), reactionMs: 3500, durationMs: 5500 };
-    expect(defaultCpuChoice([play("a"), play("b"), slow])).toBe("normal");
+  it("成長する CPU を選んでいて、記録から強さを決められないときだけ合わせる", () => {
+    expect(needsCalibration("growing", { ready: false, remaining: 3 })).toBe(true);
+    expect(needsCalibration("growing", { ready: true, wpm: 38, reactionMs: 500 })).toBe(false);
+    expect(needsCalibration("normal", { ready: false, remaining: 3 })).toBe(false);
   });
 });
 
