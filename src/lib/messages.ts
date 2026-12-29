@@ -165,6 +165,16 @@ export interface Messages {
   readonly growingNow: (value: string) => string;
   /** 成長する CPU をまだ作れないとき。value はあと何回遊べばよいか */
   readonly growingRemaining: (value: string) => string;
+  /** 記録がまだ足りないときの、スタート画面のカードの文と、試合中のヘッダーの速さの代わり（calibration.ts） */
+  readonly growingCalibrate: string;
+  readonly calibratingWpm: string;
+  readonly calibratingStatus: string;
+  /** 到達した段位（matchRecord.ts） */
+  readonly rankLabel: string;
+  readonly rankName: (value: string) => string;
+  readonly rankUp: (name: string) => string;
+  /** 固定の速さで遊んでいて、成長する CPU の強さが決まった回の、主なボタン */
+  readonly challengeGrowingButton: string;
   /** 結果の勝負の欄の下に出す、この回を成長する CPU に数えなかった理由（打ち始めが遅すぎた / 打つ速さが測れなかった） */
   readonly growthSkippedSlowStart: (value: string) => string;
   readonly growthSkippedNoWpm: string;
@@ -212,6 +222,7 @@ export interface Messages {
   readonly recordLoading: string;
   /** 上の4つの数の札と値。value は数 */
   readonly recordMatchesLabel: string;
+  readonly recordWinLoss: (wins: string, losses: string, draws: string) => string;
   readonly recordDaysLabel: string;
   readonly recordStreakLabel: string;
   readonly recordBestLabel: string;
@@ -390,7 +401,14 @@ const ja: Messages = {
   speedFast: "はやい",
   speedGrowing: "成長する CPU",
   growingNow: (value) => `いま ${value} WPM`,
-  growingRemaining: (value) => `あと ${value} 回で解放`,
+  growingRemaining: (value) => `あと ${value} 回で強さが決まる`,
+  growingCalibrate: "最初の3語で合わせる",
+  calibratingWpm: "計測中",
+  calibratingStatus: "CPU があなたの速さを計測中",
+  rankLabel: "段位",
+  rankName: (value) => `${value} WPM 級`,
+  rankUp: (name) => `昇格！ ${name}`,
+  challengeGrowingButton: "成長する CPU に挑む",
   // 「遅かった」と言うと責められている感じになるので、決まりと次にどうするかだけを伝える（Claude Code のレビュー、2026-11-07）
   growthSkippedSlowStart: (value) =>
     `スタートから ${value} 秒たってから打ち始めた試合は、成長する CPU に数えないよ。次は合図ですぐ打ってみよう`,
@@ -425,6 +443,7 @@ const ja: Messages = {
   recordEmpty: "まだ記録がない。1試合遊ぶと、ここに打つ速さの移り変わりが出る",
   recordLoading: "記録を読み込み中",
   recordMatchesLabel: "遊んだ試合",
+  recordWinLoss: (wins, losses, draws) => `${wins}勝 ${losses}敗 ${draws}分`,
   recordDaysLabel: "遊んだ日",
   recordStreakLabel: "連続",
   recordBestLabel: "最高 WPM",

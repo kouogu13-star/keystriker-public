@@ -12,7 +12,9 @@ import type {
   SessionMiss,
   SessionRecord,
   SessionRecordV2,
+  SessionResult,
 } from "@/types/typing";
+import type { CpuPace } from "./cpuRival";
 import { CPU_SPEEDS, type CpuSpeedId } from "./cpuSpeed";
 
 /** 1単語を5打と数える（stats.ts・cpuRival.ts と同じ物差し） */
@@ -86,6 +88,18 @@ function parseMisses(value: unknown): SessionMiss[] | null {
   return misses;
 }
 
+/** 勝敗（2026-12-29〜）。無い・読めない値なら undefined（記録そのものは捨てない） */
+function parseResult(value: unknown): SessionResult | undefined {
+  if (!isObject(value)) {
+    return undefined;
+  }
+  const { outcome, gapTenths } = value;
+  if ((outcome !== "win" && outcome !== "lose" && outcome !== "draw") || !isNonNegativeNumber(gapTenths) || !Number.isInteger(gapTenths)) {
+    return undefined;
+  }
+  return { outcome, gapTenths };
+}
+
 /** このアプリが書く記録の、いちばん新しい形の版 */
 export const LATEST_SESSION_VERSION = 2;
 
@@ -137,7 +151,8 @@ export function parseSessionRecord(value: unknown): SessionRecord | null {
   // 試合の種類（2026-11-23〜）。BATTLE RACE の回だけ持つ。無い・読めない値なら通常レースとして扱い、記録は捨てない
   // （打つ速さや正確さは、試合の種類によらず使えるため）
   const mode = value.mode === "battle" ? { mode: "battle" as const } : {};
-  const base = { id, language, topicId, cpu, playedAt, durationMs, reactionMs, firstKeyCorrect, correctKeys, misses, ...mode };
+  const result = parseResult(value.result);
+  const base = { id, language, topicId, cpu, playedAt, durationMs, reactionMs, firstKeyCorrect, correctKeys, misses, ...mode, ...(result === undefined ? {} : { result }) };
   if (version === 1) {
     return { version, ...base };
   }
@@ -179,6 +194,10 @@ export interface FinishedPlay {
   readonly reactionMs: number;
   /** その回の打鍵ログ（判定に回したキーだけ。カウントダウン中のキーは入っていない） */
   readonly logs: readonly KeystrokeLog[];
+  /** CPU との勝敗と差 */
+  readonly result?: SessionResult;
+  /** 実際に走った CPU の動き方。試合の途中で速さを決めた回（calibration.ts）は、盤面にしか分からないため */
+  readonly cpuPace?: CpuPace;
 }
 
 /** 記録に添える、盤面の外で決まる値 */
@@ -218,6 +237,7 @@ export function buildSessionRecord(play: FinishedPlay, context: SessionContext):
     misses,
     expectedCounts,
     ...(context.mode === "battle" ? { mode: "battle" as const } : {}),
+    ...(play.result === undefined ? {} : { result: play.result }),
   };
 }
 

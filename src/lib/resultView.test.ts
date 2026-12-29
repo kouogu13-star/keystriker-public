@@ -6,6 +6,7 @@ import {
   buildGrowthRow,
   buildGrowthSkipNote,
   buildRaceSummary,
+  buildRankRow,
   buildResultRows,
   buildWeakHitsRow,
 } from "./resultView";
@@ -147,10 +148,10 @@ describe("buildGrowthRow", () => {
     expect(text(row)).toBe("成長する CPU: 38 → 40 WPM（+2）");
   });
 
-  it("下がったら「−1」、変わらなければ「±0」", () => {
+  it("下がったら差を出さず「いま」の速さだけ、変わらなければ「±0」", () => {
     const before = { ready: true, wpm: 40, reactionMs: 500 } as const;
     expect(buildGrowthRow({ before, after: { ready: true, wpm: 39, reactionMs: 500 }, ...counted }, m).value).toBe(
-      "40 → 39 WPM（−1）",
+      "いま 39 WPM",
     );
     expect(buildGrowthRow({ before, after: { ready: true, wpm: 40, reactionMs: 400 }, ...counted }, m).value).toBe(
       "40 → 40 WPM（±0）",
@@ -170,7 +171,7 @@ describe("buildGrowthRow", () => {
       { before: { ready: false, remaining: 3 }, after: { ready: false, remaining: 2 }, ...counted },
       m,
     );
-    expect(row.value).toBe("あと 2 回で解放");
+    expect(row.value).toBe("あと 2 回で強さが決まる");
   });
 
   it("数えなかった回でも、行の値には理由を混ぜない（理由は buildGrowthSkipNote の別の一文）", () => {
@@ -178,7 +179,7 @@ describe("buildGrowthRow", () => {
       { before: { ready: false, remaining: 3 }, after: { ready: false, remaining: 3 }, skipped: "slowStart" },
       m,
     );
-    expect(row.value).toBe("あと 3 回で解放");
+    expect(row.value).toBe("あと 3 回で強さが決まる");
   });
 });
 
@@ -222,5 +223,21 @@ describe("buildWeakHitsRow", () => {
 
   it("0回も「0 回（ひるみ 0.0 秒）」と出す（印が出ていた回は、打てなくても行を出す）", () => {
     expect(buildWeakHitsRow(0, 0, m).value).toBe("0 回（ひるみ 0.0 秒）");
+  });
+});
+
+describe("buildRankRow（段位）", () => {
+  const ready = { ready: true, wpm: 40, reactionMs: 400 } as const;
+  const change = (before: number | null, after: number | null) => ({ before: ready, after: ready, skipped: null, rank: { before, after } });
+  const messages = getMessages("ja");
+
+  it("上がった回だけ「昇格！」を付ける。初めて決まった回は付けない", () => {
+    expect(buildRankRow(change(30, 40), messages)?.value).toBe("昇格！ 40 WPM 級");
+    expect(buildRankRow(change(40, 40), messages)?.value).toBe("40 WPM 級");
+    expect(buildRankRow(change(null, 40), messages)?.value).toBe("40 WPM 級");
+  });
+
+  it("まだ決まっていなければ出さない", () => {
+    expect(buildRankRow(change(null, null), messages)).toBeNull();
   });
 });

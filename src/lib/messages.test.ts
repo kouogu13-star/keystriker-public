@@ -29,7 +29,7 @@ describe("getMessages", () => {
     const entries = Object.entries(m) as [string, Messages[keyof Messages]][];
     for (const [key, value] of entries) {
       // 関数の文言は、仮の値を入れて試す
-      const text: string = typeof value === "function" ? value("x") : value;
+      const text: string = typeof value === "function" ? value("x", "x", "x") : value;
       expect(text.trim(), key).not.toBe("");
     }
   });
@@ -49,7 +49,7 @@ describe("成長する CPU の文言", () => {
     const m = getMessages("ja");
     expect(m.growingNow("38")).toBe("いま 38 WPM");
     // カードに収まるよう短くした（2026-11-01）。それまでの速さは、カードの説明と「ふつう」の動きで伝わる
-    expect(m.growingRemaining("2")).toBe("あと 2 回で解放");
+    expect(m.growingRemaining("2")).toBe("あと 2 回で強さが決まる");
   });
 });
 

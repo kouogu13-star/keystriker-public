@@ -49,6 +49,8 @@ export interface GrowthChange {
    * 画面に理由が出ないと「遊んだのに残り回数が減らない」と感じて、続ける気がそがれるため（公開先の確認、2026-11-07）
    */
   readonly skipped: GrowthSkipReason | null;
+  /** 到達した段位の、この回の前と後（matchRecord.ts の rankOf） */
+  readonly rank?: { readonly before: number | null; readonly after: number | null };
 }
 
 /** その回の記録を、成長する CPU の計算に数えない理由。数えるなら null */

@@ -86,6 +86,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 数の下に小さく添える文（勝敗、段位） */
+.statSub {
+  color: var(--color-text-sub);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
 /* パネル（Frame.module.css の .frame と一緒に使う） */
 .panel {
   display: flex;

@@ -35,6 +35,7 @@ import {
   type AttackResult,
   type BattleState,
 } from "@/lib/battleRace";
+import { CALIBRATION_WORDS, calibratedPace } from "@/lib/calibration";
 import { battleCalloutQueue, type BattleCalloutKind } from "@/lib/battleCallout";
 import { raceResult, type RaceResult } from "@/lib/raceResult";
 import { EmptyReadingError, UnsupportedCharacterError } from "@/engines/japanese/errors";
@@ -253,6 +254,8 @@ interface TypingBoardProps {
   readonly onRetry: () => void;
   /** 「次のお題」ボタンが押されたときに呼ぶ */
   readonly onNext: () => void;
+  /** 成長する CPU を選んで次の試合に進む。もう選んでいるときは null */
+  readonly onChallengeGrowing: (() => void) | null;
   /** 「速さを変える」ボタンが押されたときに呼ぶ（スタート画面に戻る） */
   readonly onChangeSpeed: () => void;
   /**
@@ -260,6 +263,8 @@ interface TypingBoardProps {
    * （後から値が変わっても、この盤面の競走と表示は変えない）
    */
   readonly cpuPace: CpuPace;
+  /** 試合の最初の3語で CPU の速さを決めるか（calibration.ts）。決まるまで cpuPace は使わない */
+  readonly calibrate: boolean;
   /** 打ち切ったときに呼ぶ（記録の保存に使う）。キーを処理している最中に1回だけ呼ぶ */
   readonly onFinished: (play: FinishedPlay) => void;
   /** この回で成長する CPU がどう変わったか（親が記録を保存した後に渡す）。それまでは null */
@@ -274,7 +279,7 @@ interface TypingBoardProps {
   readonly mode: GameMode;
 }
 
-export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed, cpuPace: initialCpuPace, onFinished, growth, storageFailed, weakKeys, kit, mode }: TypingBoardProps) {
+export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGrowing, onChangeSpeed, cpuPace: initialCpuPace, calibrate, onFinished, growth, storageFailed, weakKeys, kit, mode }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // この盤面で競走する CPU の動き方。盤面を作ったときの値のまま、最後まで使う。
@@ -282,7 +287,12 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   // 結果の画面のヘッダーが「いま競走した速さ」ではなく「次の速さ」に変わってしまった
   // （191 WPM と競走したのに、打ち切った後のヘッダーが 190 WPM。2026-11-11 に画面で見つけた）。
   // 新しい速さは、次に作る盤面（もう一度・次の試合）から使う
-  const [cpuPace] = useState<CpuPace>(initialCpuPace);
+  // ただし、最初の3語で速さを決める試合だけは、決まったときに1回置き換える（calibration.ts）。
+  // 測っている間（calibrating）は、CPU の位置も速さも画面に出さない。キーの処理の中では ref の方を読む
+  const [cpuPace, setCpuPace] = useState<CpuPace>(initialCpuPace);
+  const cpuPaceRef = useRef<CpuPace>(initialCpuPace);
+  const [calibrating, setCalibrating] = useState(calibrate);
+  const calibratingRef = useRef(calibrate);
   // 最初の1回だけ作る。再描画のたびに作り直さない
   const [session] = useState<Session>(() => createSession(topics, kit, m));
   const [view, setView] = useState<BoardView | null>(session.ok ? session.view : null);
@@ -424,7 +434,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   // 自分が打ち切ったら止める。CPU のカーソルは、自分がゴールした瞬間の位置のまま残る
   const racingZeroAt = race.phase === "racing" ? race.zeroAt : null;
   useEffect(() => {
-    if (racingZeroAt === null || cpuStrokes === null) {
+    if (racingZeroAt === null || cpuStrokes === null || calibrating) {
       return;
     }
     let timerId: ReturnType<typeof setTimeout> | undefined;
@@ -448,7 +458,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
     return () => {
       clearTimeout(timerId);
     };
-  }, [racingZeroAt, cpuStrokes, cpuPace, stuns, rushes]);
+  }, [racingZeroAt, cpuStrokes, cpuPace, stuns, rushes, calibrating]);
 
   // コンボ攻撃の知らせは、しばらくしたら消す（次の攻撃が出たら、その時点から数え直す）
   useEffect(() => {
@@ -589,6 +599,28 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         romajiTypedRef.current += event.key.toLowerCase();
       }
 
+      // 3語打ち終えたら、ここまでの打ち方で CPU の速さを決める。下の弱点や攻撃の処理より先に決める
+      if (calibratingRef.current && result.isFinished && currentWord + 1 >= CALIBRATION_WORDS && atKey.phase === "racing") {
+        const logs = logsRef.current;
+        const measured = calibratedPace({
+          elapsedMs: elapsedMsBetween(atKey.zeroAt, fromEventTime(event.timeStamp)),
+          reactionMs: elapsedMsBetween(atKey.zeroAt, firstKeyAtRef.current),
+          correctKeys: logs.filter((log) => log.isCorrect).length,
+          firstKeyCorrect: logs[0]?.isCorrect ?? false,
+        });
+        if (measured !== null) {
+          cpuPaceRef.current = measured;
+          setCpuPace(measured);
+        }
+        calibratingRef.current = false;
+        setCalibrating(false);
+      }
+      const pace = cpuPaceRef.current;
+      // CPU がまだゴールしていないか。測っている間は必ず走っている（同じ速さで走らせるので、3語のうちにゴールしない）
+      const isCpuRunningAt = (ms: number): boolean =>
+        calibratingRef.current ||
+        cpuKanaAt(ms, pace, course.strokes, stunsRef.current, rushesRef.current) < course.totalKana;
+
       // C2: 弱点のかなをミスなしで打ち終えたら、CPU を止める（おぐこう確定 2026-10-26）
       if (!result.isCorrect) {
         missedKanaRef.current.add(indexBeforeKey);
@@ -606,7 +638,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         // 止まり始める時刻も、キーを押した時刻（event.timeStamp）で決める。勝ち負けと同じ時計
         const hitAtMs = elapsedMsBetween(atKey.zeroAt, fromEventTime(event.timeStamp));
         // CPU がもう試合を打ち切っていたら、止めない（タイムも変わらない）
-        if (cpuKanaAt(hitAtMs, cpuPace, course.strokes, stunsRef.current, rushesRef.current) < course.totalKana) {
+        if (isCpuRunningAt(hitAtMs)) {
           stunStartsRef.current.push(hitAtMs);
           const nextStuns = matchStuns(mode, stunStartsRef.current, attackStartsRef.current);
           // 上限に届いていたら合計は増えない。そのときはひるみの音を鳴らさない（止まっていないのに鳴ると嘘になる）
@@ -630,7 +662,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         // 起きた時刻も、キーを押した時刻（event.timeStamp）で決める。勝ち負けと同じ時計
         const atMs = elapsedMsBetween(atKey.zeroAt, fromEventTime(event.timeStamp));
         // CPU がもう試合を打ち切っていたら、止めも加速もしない（タイムも変わらない）
-        const cpuRunning = cpuKanaAt(atMs, cpuPace, course.strokes, stunsRef.current, rushesRef.current) < course.totalKana;
+        const cpuRunning = isCpuRunningAt(atMs);
         let attackForCallout: AttackResult | null = null;
         if (step.attack) {
           const stunBeforeMs = totalStunMs(stunsRef.current);
@@ -703,7 +735,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         updateRace(finishedRace);
         elapsedMs = raceElapsedMs(finishedRace) ?? 0;
         // CPU のカーソルを、自分がゴールした瞬間の位置にそろえる（タイマーが少し遅れていても、ずれを残さない）
-        setCpuKana(cpuKanaAt(elapsedMs, cpuPace, course.strokes, stunsRef.current, rushesRef.current));
+        setCpuKana(cpuKanaAt(elapsedMs, pace, course.strokes, stunsRef.current, rushesRef.current));
         setCpuStunned(false);
         setCpuRushing(false);
         // 勝ち負けも、同じ時計（0 の時刻と event.timeStamp）から決める。
@@ -714,7 +746,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
             finishedRace.finishAt,
             // CPU のタイムには、ゴール前に実際に止まっていた時間を足す（重なりは二重に数えない）。
             // BATTLE RACE で加速していた分は、タイムが縮む
-            cpuFinishMs(cpuPace, course.strokes.length, stunsRef.current, rushesRef.current),
+            cpuFinishMs(pace, course.strokes.length, stunsRef.current, rushesRef.current),
           );
           playSound(race.outcome === "win" ? "win" : "lose");
           // 記録の保存は親に任せる。最初のキーの時刻は、打ち切ったキーより前に必ず入っている
@@ -725,6 +757,12 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
             reactionMs,
             // ミスの押すべきキーを、その人の打ち方（そのあと正しく押したキー）に直してから記録する
             logs: attributeMissesToNextCorrectKey(logsRef.current),
+            // 負けは差の大きさで2つに分かれているが、記録には1つにまとめ、差を別に残す
+            result: {
+              outcome: race.outcome === "win" || race.outcome === "draw" ? race.outcome : "lose",
+              gapTenths: race.gapTenths,
+            },
+            cpuPace: pace,
           });
         }
       }
@@ -757,7 +795,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                     ? summarizeBattle(
                         battleRef.current,
                         battleTimeEffect(
-                          (stuns, rushes) => cpuFinishMs(cpuPace, course.strokes.length, stuns, rushes),
+                          (stuns, rushes) => cpuFinishMs(pace, course.strokes.length, stuns, rushes),
                           stunsRef.current,
                           appliedWeakStuns(mode, stunStartsRef.current, stunsRef.current),
                           rushesRef.current,
@@ -784,7 +822,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
     return () => {
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [session, updateRace, cpuPace, onFinished, weakByWord, shownWeakKeys, mode, kit.language]);
+  }, [session, updateRace, onFinished, weakByWord, shownWeakKeys, mode, kit.language]);
 
   if (!session.ok || view === null) {
     return (
@@ -809,9 +847,11 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
   // CPU が試合のどこにいるか。自分と同じ語にいるときだけ、かなの上に ▼ を出す。
   // 違う語にいるときは、「CPU は 4 / 10 語目」の文で伝える
   const cpuAt = locateKana(cpuKana, session.course);
-  const cpuOnThisWord = cpuAt.word === wordIndex;
+  const cpuOnThisWord = !calibrating && cpuAt.word === wordIndex;
   const cpu = cpuMarker(cpuAt.kana, cells.length);
-  const cpuStatusText = cpuAt.finished
+  const cpuStatusText = calibrating
+    ? m.calibratingStatus
+    : cpuAt.finished
     ? m.cpuFinished
     : cpuStunned
       ? m.cpuStunnedStatus
@@ -831,10 +871,12 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
     {
       id: "cpu",
       label: mode === "battle" ? cpuTag : m.cpuLabel,
-      done: cpuAt.finished ? topics.length : cpuAt.word,
-      current: cpuAt.finished ? -1 : cpuAt.word,
+      done: calibrating ? 0 : cpuAt.finished ? topics.length : cpuAt.word,
+      current: calibrating || cpuAt.finished ? -1 : cpuAt.word,
     },
   ] as const;
+  // この回で成長する CPU の強さが決まったら、主なボタンを「成長する CPU に挑む」に変える
+  const challenge = growth !== null && !growth.before.ready && growth.after.ready ? onChallengeGrowing : null;
   const pad = (value: number): string => String(value).padStart(2, "0");
   const counter = m.topicCounter(`${pad(wordIndex + 1)} / ${pad(topics.length)}`);
 
@@ -848,7 +890,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
         <span className={styles.rival}>
           <span className={styles.vs}>{m.labelVs}</span>
           <span>{rivalName}</span>
-          <span className={styles.rivalWpm}>{m.wpmValue(String(cpuPace.wpm))}</span>
+          <span className={styles.rivalWpm}>{calibrating ? m.calibratingWpm : m.wpmValue(String(cpuPace.wpm))}</span>
         </span>
       </GameHeader>
 
@@ -874,9 +916,9 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChangeSpeed,
                 ref={nextButtonRef}
                 aria-describedby={`${resultHeadlineId}-word ${resultHeadlineId}-message`}
                 className={`${buttonStyles.button} ${buttonStyles.primary}`}
-                onClick={onNext}
+                onClick={challenge ?? onNext}
               >
-                {m.nextButton}
+                {challenge === null ? m.nextButton : m.challengeGrowingButton}
               </button>
             </>
           }

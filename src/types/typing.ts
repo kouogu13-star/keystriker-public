@@ -79,6 +79,14 @@ interface SessionRecordBase {
    * 打つ速さや正確さは、どちらの種類でも自分の打鍵だけから測るので、成長する CPU や RECORD 画面には区別せずに使える
    */
   readonly mode?: GameMode;
+  /** CPU との勝敗と差（2026-12-29〜）。それより前の記録は持たない。CPU が止まった時間は残していないので、後からは計算できない */
+  readonly result?: SessionResult;
+}
+
+/** 記録に残す勝敗。gapTenths は差の大きさ（0.1秒単位の整数） */
+export interface SessionResult {
+  readonly outcome: "win" | "lose" | "draw";
+  readonly gapTenths: number;
 }
 
 /** 試合の種類。通常レースと、攻撃と防御のある BATTLE RACE */

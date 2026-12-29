@@ -13,6 +13,7 @@ import {
   buildGrowthRow,
   buildGrowthSkipNote,
   buildRaceSummary,
+  buildRankRow,
   buildResultRows,
   buildWeakHitsRow,
   splitNumbers,
@@ -121,7 +122,8 @@ export function ResultPanel({ result, m, growth, storageFailed, actions, headlin
   const cpuRow = race.rows.find((row) => row.id === "cpu");
   // 差と、成長する CPU の変わり方。成長する CPU の行は、記録を保存できてから足す（保存できないときは、代わりに下の注意を出す）
   const gapRows = race.rows.filter((row) => row.id === "gap");
-  const panelRows = growth === null || storageFailed ? gapRows : [...gapRows, buildGrowthRow(growth, m)];
+  const rankRow = growth === null ? null : buildRankRow(growth, m);
+  const panelRows = growth === null || storageFailed ? gapRows : [...gapRows, buildGrowthRow(growth, m), ...(rankRow === null ? [] : [rankRow])];
   // この回を成長する CPU に数えなかったときだけ、勝負の欄の下に理由を一文で出す
   const growthSkipNote = buildGrowthSkipNote(growth, storageFailed, m);
   const weakHitsRow = result.weak === null ? null : buildWeakHitsRow(result.weak.hits, result.weak.stunMs, m);

@@ -15,6 +15,7 @@ import {
   weakKeyTrends,
   type WeakKeyTrend,
 } from "@/lib/progress";
+import { rankOf, winLossOf } from "@/lib/matchRecord";
 import { formatOneDecimal } from "@/lib/stats";
 import { weakKeysFrom } from "@/lib/weakKeys";
 import type { SessionRecord } from "@/types/typing";
@@ -89,6 +90,8 @@ export function RecordScreen({ m, records, onBack, storageFailed }: RecordScreen
 
   const loaded = useMemo(() => records ?? [], [records]);
   const summary = useMemo(() => progressSummary(loaded, now), [loaded, now]);
+  const winLoss = useMemo(() => winLossOf(loaded), [loaded]);
+  const rank = useMemo(() => rankOf(loaded), [loaded]);
   const chartPoints = useMemo(() => progressPoints(loaded).slice(-PROGRESS_CHART_COUNT), [loaded]);
   const trends = useMemo(() => weakKeyTrends(loaded, weakKeysFrom(loaded).map((weak) => weak.key)), [loaded]);
 
@@ -135,6 +138,12 @@ export function RecordScreen({ m, records, onBack, storageFailed }: RecordScreen
               <div className={styles.stat}>
                 <dt className={styles.statLabel}>{m.recordMatchesLabel}</dt>
                 <dd className={styles.statValue}>{summary.totalMatches}</dd>
+                {/* 勝敗は 2026-12-29 から残している。それより前の試合は分からないので、合計が試合数に届かないことがある */}
+                {winLoss === null ? null : (
+                  <dd className={styles.statSub}>
+                    {m.recordWinLoss(String(winLoss.wins), String(winLoss.losses), String(winLoss.draws))}
+                  </dd>
+                )}
               </div>
               <div className={styles.stat}>
                 <dt className={styles.statLabel}>{m.recordDaysLabel}</dt>
@@ -147,6 +156,7 @@ export function RecordScreen({ m, records, onBack, storageFailed }: RecordScreen
               <div className={styles.stat}>
                 <dt className={styles.statLabel}>{m.recordBestLabel}</dt>
                 <dd className={styles.statValue}>{formatOneDecimal(summary.bestWpm, "—")}</dd>
+                {rank === null ? null : <dd className={styles.statSub}>{`${m.rankLabel} ${m.rankName(String(rank))}`}</dd>}
               </div>
             </dl>
 

@@ -82,12 +82,12 @@ function ModeCard({ m, value, selected, onSelect, en, name, note }: ModeCardProp
   );
 }
 
-/** 成長する CPU の選択肢の横に出す文。いまの WPM か、あと何回で始まるか */
+/** 成長する CPU の選択肢の横に出す文。いまの WPM か、記録が足りなければ最初の3語で合わせること */
 function growingDetail(growing: GrowingCpu | null, m: Messages): string {
   if (growing === null) {
     return m.growingLoading;
   }
-  return growing.ready ? m.growingNow(String(growing.wpm)) : m.growingRemaining(String(growing.remaining));
+  return growing.ready ? m.growingNow(String(growing.wpm)) : m.growingCalibrate;
 }
 
 interface RivalCardProps {
