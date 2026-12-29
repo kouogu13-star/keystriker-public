@@ -148,6 +148,8 @@ export interface Messages {
   /** スタート画面の説明（2行）。0 で同時にスタートすること、記録をブラウザに保存すること */
   readonly startNoteSync: string;
   readonly startNoteStorage: string;
+  readonly feedbackLink: string;
+  readonly feedbackLinkNote: string;
   /** スマホ・タブレットで開いたときだけ出す注意（キーボードが無いと打てない） */
   readonly startTouchNotice: string;
   /** スマホ・タブレットで、押せないスタートボタンの下に出す一言 */
@@ -402,6 +404,8 @@ const ja: Messages = {
   selectedTag: "選択中",
   startNoteSync: "1試合は10語。3・2・1 の 0 で、あなたと CPU が同時にスタート。止まらずに打ち切れ",
   startNoteStorage: "記録はこのブラウザの中に保存されて、成長する CPU の強さになるよ",
+  feedbackLink: "感想を送る",
+  feedbackLinkNote: "感想や不具合を送る。GitHub が別のタブで開く",
   // 「タブレットでは打てない」と言い切らない。キーボードをつないだタブレットなら打てるため（公開前レビューの追記、2026-11-07）
   startTouchNotice: "このゲームはキーボードで打って遊ぶよ。画面に出るキーボードでは打てないので、PC か、キーボードをつないだ端末で開いてね",
   startTouchButtonNote: "キーボードのある端末で開いてね",

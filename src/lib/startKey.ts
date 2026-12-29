@@ -13,7 +13,7 @@ export interface StartKeyInput {
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
   readonly shiftKey: boolean;
-  /** フォーカスがボタン（またはその中）にあるか。ボタンの Enter は、ボタン自身の動き（音のオンオフなど）を優先する */
+  /** フォーカスがボタンかリンク（またはその中）にあるか。そこでの Enter は、そのボタンやリンク自身の動きを優先する */
   readonly onButton: boolean;
 }
 
