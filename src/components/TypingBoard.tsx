@@ -47,7 +47,7 @@ import {
   loggedExpectedKey,
   shouldJudgeKey,
 } from "@/lib/keystrokeLog";
-import type { GrowthChange } from "@/lib/growingCpu";
+import type { GrowthChange, GrowthNews } from "@/lib/growingCpu";
 import { categoryName, describeKey, getMessages, type Messages } from "@/lib/messages";
 import { addMissedIndex, buildReadingCells, cpuMarker, type ReadingCell } from "@/lib/readingView";
 import { countShiftMisses, topMissedKeys } from "@/lib/missKeys";
@@ -270,6 +270,8 @@ interface TypingBoardProps {
   readonly onFinished: (play: FinishedPlay) => void;
   /** この回で成長する CPU がどう変わったか（親が記録を保存した後に渡す）。それまでは null */
   readonly growth: GrowthChange | null;
+  /** 前の試合で CPU が育ったことの知らせ。カウントダウンの間だけ出す */
+  readonly growthNews: GrowthNews | null;
   /** ブラウザ内に記録を保存できなかったか */
   readonly storageFailed: boolean;
   /** 苦手キー（多くて3つ。weakKeys.ts）。空なら弱点の印を出さない */
@@ -280,7 +282,7 @@ interface TypingBoardProps {
   readonly mode: GameMode;
 }
 
-export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGrowing, onChangeSpeed, cpuPace: initialCpuPace, calibrate, onFinished, growth, storageFailed, weakKeys, kit, mode }: TypingBoardProps) {
+export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGrowing, onChangeSpeed, cpuPace: initialCpuPace, calibrate, onFinished, growth, growthNews, storageFailed, weakKeys, kit, mode }: TypingBoardProps) {
   // 文言は辞書から引く（直書きしない）。言語の切り替えを作るまでは日本語
   const m = getMessages();
   // この盤面で競走する CPU の動き方。盤面を作ったときの値のまま、最後まで使う。
@@ -942,9 +944,19 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
         <div className={styles.stage}>
           {/* カウントダウン。数字が出ないときも高さを取っておき、下のお題が上下に動かないようにする。
               動き（拡大・フェード）は付けていないので、「動きを減らす」設定でも見え方は同じ */}
-          <p className={styles.countdown} aria-live="polite">
-            {countdown === null ? "" : countdown === "go" ? m.countdownGo : countdown}
-          </p>
+          <div className={styles.countdownRow}>
+            <p className={styles.countdown} aria-live="polite">
+              {countdown === null ? "" : countdown === "go" ? m.countdownGo : countdown}
+            </p>
+            {/* 下の段が動かないよう、カウントダウンの数字の横に重ねて置く。打ち始めたら消す */}
+            {growthNews !== null && countdown !== null && countdown !== "go" ? (
+              <p className={styles.growthNews}>
+                {growthNews.from === null
+                  ? m.growthNewsStarted(String(growthNews.to))
+                  : m.growthNews(String(growthNews.from), String(growthNews.to))}
+              </p>
+            ) : null}
+          </div>
           {/*
             レースの進み具合。上があなた、下が CPU。10語を10マスで見せ、打ち終えた語は塗り、いま打っている語は枠にする。
             色だけでなく「塗り / 枠 / 空き」の形でも見分けられる。読み上げでは、下の状態の文（CPU は ◯ 語目）で伝える

@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useReducer, useState, useSyncExternalStore } from "react";
 import { DEFAULT_CPU_CHOICE, needsCalibration, paceForChoice, sessionCpuFor, type CpuChoice } from "@/lib/cpuChoice";
-import { growingCpuFrom, growthSkipReason, type GrowthChange } from "@/lib/growingCpu";
+import { growingCpuFrom, growthJourneyOf, growthNewsOf, growthSkipReason, type GrowthChange, type GrowthNews } from "@/lib/growingCpu";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { kitFor } from "@/lib/languageKit";
 import { getLanguage, getServerLanguage, setLanguage, subscribeLanguage } from "@/lib/languagePreference";
@@ -59,6 +59,8 @@ export function TypingGame() {
   const [storageFailed, setStorageFailed] = useState(false);
   // いまの盤面で打ち切った回の、成長する CPU の変わり方。保存し終えたら入れ、盤面が変わるときに空にする
   const [growth, setGrowth] = useState<GrowthChange | null>(null);
+  // 前の試合で CPU が育ったことの知らせ。次の試合のカウントダウンの間だけ出す
+  const [growthNews, setGrowthNews] = useState<GrowthNews | null>(null);
   // 何試合目か（0 始まり）。「次の試合」でだけ進む。試合の10語を選ぶ種に使う（下の matchTopics）
   const [matchCount, setMatchCount] = useState(0);
   // スタート前に RECORD 画面（記録の推移）を開いているか。スタート画面からだけ開ける
@@ -110,16 +112,18 @@ export function TypingGame() {
   // 「もう一度」「次のお題」も、押した操作の中で音の準備を済ませる（スタートと同じ理由。prepareSound）
   const retry = useCallback(() => {
     prepareSound();
+    setGrowthNews(growthNewsOf(growth));
     setGrowth(null);
     dispatch({ type: "retry" });
-  }, []);
+  }, [growth]);
   const next = useCallback(() => {
     prepareSound();
+    setGrowthNews(growthNewsOf(growth));
     setGrowth(null);
     setMatchCount((count) => count + 1);
     setPickHints(hintsFrom(records));
     dispatch({ type: "next" });
-  }, [records]);
+  }, [records, growth]);
   // 固定の速さで遊んでいて、成長する CPU の強さが決まった回の結果から、そのまま成長する CPU との試合に進む（2026-12-29）。
   // 前は「次の試合」を押す限りずっと同じ速さのままで、いちばんの売りに気づかない人が出ていた
   const challengeGrowing = useCallback(() => {
@@ -137,12 +141,14 @@ export function TypingGame() {
     setFocusRecordsButton(false);
     setPickedChoice(choice);
     setGrowth(null);
+    setGrowthNews(null);
     // 最初の試合の語は、スタートを押したときの記録で決める。「速さを変える」で戻ってきたときは、同じ10語のまま
     setPickHints((current) => current ?? hintsFrom(records));
     dispatch({ type: "start" });
   }, [choice, records]);
   // 成長する CPU のいまの強さ（記録を読み込み中は null）。記録を保存するたびに計算し直す
   const growing = useMemo(() => (records === null ? null : growingCpuFrom(records)), [records]);
+  const journey = useMemo(() => (records === null ? null : growthJourneyOf(records)), [records]);
   // 苦手キー（最近20回の記録から。多くて3つ）。盤面は作ったときの値で弱点の印を決める
   const weakKeys = useMemo(() => weakKeysFrom(records ?? []).map((weak) => weak.key), [records]);
   // CPU の動き方も使い回す。毎回新しいオブジェクトを渡すと、盤面の CPU のタイマーが描き直しのたびにやり直しになるため。
@@ -192,6 +198,7 @@ export function TypingGame() {
           setStorageFailed((current) => nextStorageFailed(current, "succeeded"));
           setRecords(saved);
           setGrowth({ before, after: growingCpuFrom(saved), skipped: growthSkipReason(record),
+            journey: growthJourneyOf(saved),
             rank: { before: rankOf(records ?? []), after: rankOf(saved) } });
         })
         .catch(handleStorageError);
@@ -216,6 +223,7 @@ export function TypingGame() {
         choice={choice}
         onChoiceChange={setPickedChoice}
         growing={growing}
+        journey={journey}
         storageFailed={storageFailed}
         onOpenRecords={openRecords}
         focusRecordsButton={focusRecordsButton}
@@ -244,6 +252,8 @@ export function TypingGame() {
       calibrate={needsCalibration(choice, growing ?? { ready: false, remaining: 0 })}
       onFinished={saveFinishedPlay}
       growth={growth}
+      // 固定の速さの CPU と競っているときは、成長する CPU の知らせを出さない
+      growthNews={choice === "growing" ? growthNews : null}
       storageFailed={storageFailed}
       weakKeys={weakKeys}
       // 打つ言葉の部品（エンジン・CPU の進み方・弱点の印）

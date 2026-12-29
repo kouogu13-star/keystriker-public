@@ -5,7 +5,10 @@ import { cpuFinishMs } from "./cpuRival";
 import {
   GROWING_MAX_REACTION_MS,
   GROWING_MIN_RECORDS,
+  grownSinceFirst,
   growingCpuFrom,
+  growthJourneyOf,
+  growthNewsOf,
   growthSkipReason,
   isUsableForGrowth,
   median,
@@ -188,5 +191,52 @@ describe("狙いの証明: お題の長さが違っても、成長する CPU は
     // 50 + 13 × 6,000 ÷ (52 × 51.5) ≒ 79.1ミリ秒
     expect(allowedGapMs(LONG, cpu.wpm)).toBeCloseTo(79.1, 1);
     expect(allowedGapMs(LONG, cpu.wpm)).toBeLessThan(100);
+  });
+});
+
+describe("growthJourneyOf（どれだけ育ったかと、次に育つ条件）", () => {
+  const plays = (wpms: readonly number[]) => wpms.map((wpm) => steadyPlay(100, wpm, 400));
+  const wpmOf = (records: readonly SessionRecord[]): number => {
+    const cpu = growingCpuFrom(records);
+    return cpu.ready ? cpu.wpm : 0;
+  };
+
+  it("強さが決まるまでは null", () => {
+    expect(growthJourneyOf(plays([40, 40]))).toBeNull();
+  });
+
+  it("出会ったときの強さは、最初の3回で決まった強さのまま変わらない", () => {
+    const journey = growthJourneyOf(plays([40, 41, 42, 50, 50, 50, 50, 50]));
+    expect(journey?.firstWpm).toBe(41);
+    expect(journey === null ? null : grownSinceFirst(journey)).toBe(9);
+  });
+
+  it("画面に出した回数だけ、出した速さで打つと、本当に育つ。1回少ないと育たない", () => {
+    const histories = [[40, 40, 40], [40, 45, 50], [50, 45, 40, 60], [30, 60, 30, 60, 30], [44, 43, 47, 41, 44, 52], [60, 50, 40, 30, 20]];
+    for (const history of histories) {
+      const records = plays(history);
+      const journey = growthJourneyOf(records);
+      expect(journey).not.toBeNull();
+      if (journey === null) continue;
+      const more = (count: number) => [...records, ...plays(Array.from({ length: count }, () => journey.targetWpm))];
+      expect(wpmOf(more(journey.matchesToGrow)), history.join()).toBeGreaterThan(wpmOf(records));
+      if (journey.matchesToGrow > 1) {
+        expect(wpmOf(more(journey.matchesToGrow - 1)), history.join()).toBeLessThanOrEqual(wpmOf(records));
+      }
+    }
+  });
+});
+
+describe("growthNewsOf（次の試合の始まりに出す知らせ）", () => {
+  const ready = (wpm: number) => ({ ready: true, wpm, reactionMs: 400 }) as const;
+  const waiting = { ready: false, remaining: 1 } as const;
+
+  it("育ったときと、強さが初めて決まったときだけ出す。同じか遅くなったときは出さない", () => {
+    expect(growthNewsOf({ before: ready(40), after: ready(42), skipped: null })).toEqual({ from: 40, to: 42 });
+    expect(growthNewsOf({ before: waiting, after: ready(42), skipped: null })).toEqual({ from: null, to: 42 });
+    expect(growthNewsOf({ before: ready(42), after: ready(42), skipped: null })).toBeNull();
+    expect(growthNewsOf({ before: ready(42), after: ready(41), skipped: null })).toBeNull();
+    expect(growthNewsOf({ before: waiting, after: waiting, skipped: null })).toBeNull();
+    expect(growthNewsOf(null)).toBeNull();
   });
 });

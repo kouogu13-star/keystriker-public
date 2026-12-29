@@ -12,6 +12,8 @@ import {
   buildBattleRows,
   buildGrowthRow,
   buildGrowthSkipNote,
+  buildJourneyNotes,
+  hasGrown,
   buildRaceSummary,
   buildRankRow,
   buildResultRows,
@@ -76,12 +78,22 @@ function statLabel(id: ResultRow["id"], m: Messages): string {
 }
 
 /** 項目名と値の組を並べる。dl（説明リスト）にすると、読み上げでも「項目名と値の組」として伝わる */
-function Rows({ rows }: { readonly rows: readonly ResultRow[] }) {
+interface RowsProps {
+  readonly rows: readonly ResultRow[];
+  /** 目立たせる行。色だけに頼らないよう、札（highlightTag）も付ける */
+  readonly highlightId: ResultRow["id"] | null;
+  readonly highlightTag: string;
+}
+
+function Rows({ rows, highlightId, highlightTag }: RowsProps) {
   return (
     <dl className={styles.rows}>
       {rows.map((row) => (
-        <div key={row.id} className={styles.row}>
-          <dt>{row.label}</dt>
+        <div key={row.id} className={row.id === highlightId ? `${styles.row} ${styles.rowGrown}` : styles.row}>
+          <dt>
+            {row.label}
+            {row.id === highlightId ? <span className={styles.grownTag}>{highlightTag}</span> : null}
+          </dt>
           <dd>{row.value}</dd>
         </div>
       ))}
@@ -123,9 +135,11 @@ export function ResultPanel({ result, m, growth, storageFailed, actions, headlin
   // 差と、成長する CPU の変わり方。成長する CPU の行は、記録を保存できてから足す（保存できないときは、代わりに下の注意を出す）
   const gapRows = race.rows.filter((row) => row.id === "gap");
   const rankRow = growth === null ? null : buildRankRow(growth, m);
-  const panelRows = growth === null || storageFailed ? gapRows : [...gapRows, buildGrowthRow(growth, m), ...(rankRow === null ? [] : [rankRow])];
+  const panelRows = growth === null || storageFailed ? gapRows : [...gapRows, ...(rankRow === null ? [] : [rankRow]), buildGrowthRow(growth, m)];
   // この回を成長する CPU に数えなかったときだけ、勝負の欄の下に理由を一文で出す
   const growthSkipNote = buildGrowthSkipNote(growth, storageFailed, m);
+  const grown = growth !== null && !storageFailed && hasGrown(growth);
+  const journey = growth === null || storageFailed ? null : buildJourneyNotes(growth.journey ?? null, m);
   const weakHitsRow = result.weak === null ? null : buildWeakHitsRow(result.weak.hits, result.weak.stunMs, m);
   const battleRows = result.battle === null ? null : buildBattleRows(result.battle, m);
 
@@ -166,7 +180,14 @@ export function ResultPanel({ result, m, growth, storageFailed, actions, headlin
               </div>
             )}
           </dl>
-          <Rows rows={panelRows} />
+          <Rows rows={panelRows} highlightId={grown ? "growth" : null} highlightTag={m.growthTag} />
+          {/* 出会ったときからどれだけ育ったかと、次に何をすれば育つか（2026-12-29。1試合の +1 だけでは、成長しているか分かりづらかった） */}
+          {journey === null ? null : (
+            <>
+              {journey.soFar === null ? null : <p className={styles.growthNote}>{journey.soFar}</p>}
+              <p className={styles.nextGrowth}>{journey.next}</p>
+            </>
+          )}
           {growthSkipNote === null ? null : <p className={styles.growthNote}>{growthSkipNote}</p>}
           {storageFailed ? (
             // 保存できなくても遊ぶのは続けられる。色ではなく文で伝える

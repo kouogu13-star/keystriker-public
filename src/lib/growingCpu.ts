@@ -49,6 +49,8 @@ export interface GrowthChange {
    * 画面に理由が出ないと「遊んだのに残り回数が減らない」と感じて、続ける気がそがれるため（公開先の確認、2026-11-07）
    */
   readonly skipped: GrowthSkipReason | null;
+  /** この回の後の、育った道のり */
+  readonly journey?: GrowthJourney | null;
   /** 到達した段位の、この回の前と後（matchRecord.ts の rankOf） */
   readonly rank?: { readonly before: number | null; readonly after: number | null };
 }
@@ -115,4 +117,59 @@ export function growingCpuFrom(records: readonly SessionRecord[]): GrowingCpu {
     wpm: Math.max(1, Math.round(wpmMedian)),
     reactionMs: msToTenths(reactionMedian) * 100,
   };
+}
+
+/** 成長する CPU がこれまでにどれだけ育ったかと、次に育つ条件（結果とスタート画面で見せる。2026-12-29） */
+export interface GrowthJourney {
+  /** 強さが初めて決まったときの WPM */
+  readonly firstWpm: number;
+  /** この速さ（WPM）以上で打つと育つ */
+  readonly targetWpm: number;
+  /** targetWpm 以上で、あと何回打てば育つか */
+  readonly matchesToGrow: number;
+}
+
+/**
+ * 強さは最近の回の中央値なので、1回速く打っても変わらないことがある。何をすれば育つのかが画面から分からず、
+ * 「成長しているか分かりづらい」とおぐこうが感じたので、次に育つ速さと回数を計算して見せる。
+ * 速さは反応時間を除いた打つ速さで比べる。まだ強さが決まっていなければ null
+ */
+export function growthJourneyOf(records: readonly SessionRecord[]): GrowthJourney | null {
+  const usable = records.filter(isUsableForGrowth);
+  const first = growingCpuFrom(usable.slice(0, GROWING_MIN_RECORDS));
+  const now = growingCpuFrom(usable);
+  if (!first.ready || !now.ready) {
+    return null;
+  }
+  const targetWpm = now.wpm + 1;
+  const wpms = usable.slice(-GROWING_RECENT_COUNT).flatMap((record) => typingWpm(record) ?? []);
+  let matchesToGrow = 1;
+  for (; matchesToGrow < GROWING_RECENT_COUNT; matchesToGrow += 1) {
+    const next = [...wpms, ...Array.from({ length: matchesToGrow }, () => targetWpm)].slice(-GROWING_RECENT_COUNT);
+    if (Math.round(median(next) ?? 0) >= targetWpm) {
+      break;
+    }
+  }
+  return { firstWpm: first.wpm, targetWpm, matchesToGrow };
+}
+
+/** 出会ったときから、いままでに育った WPM。遅くなっていればマイナス */
+export function grownSinceFirst(journey: GrowthJourney): number {
+  return journey.targetWpm - 1 - journey.firstWpm;
+}
+
+/** 次の試合の始まりに出す「CPU が成長した」の知らせ。育っていなければ null。from が null なら、強さが初めて決まったとき */
+export interface GrowthNews {
+  readonly from: number | null;
+  readonly to: number;
+}
+
+export function growthNewsOf(change: GrowthChange | null): GrowthNews | null {
+  if (change === null || !change.after.ready) {
+    return null;
+  }
+  if (!change.before.ready) {
+    return { from: null, to: change.after.wpm };
+  }
+  return change.after.wpm > change.before.wpm ? { from: change.before.wpm, to: change.after.wpm } : null;
 }

@@ -5,6 +5,7 @@ import { raceResult } from "./raceResult";
 import {
   buildGrowthRow,
   buildGrowthSkipNote,
+  buildJourneyNotes,
   buildRaceSummary,
   buildRankRow,
   buildResultRows,
@@ -239,5 +240,17 @@ describe("buildRankRow（段位）", () => {
 
   it("まだ決まっていなければ出さない", () => {
     expect(buildRankRow(change(null, null), messages)).toBeNull();
+  });
+});
+
+describe("buildJourneyNotes（CPU が育った道のりと、次の条件）", () => {
+  it("育っていれば両方、育っていなければ次の条件だけ", () => {
+    const messages = getMessages();
+    expect(buildJourneyNotes({ firstWpm: 41, targetWpm: 45, matchesToGrow: 2 }, messages)).toEqual({
+      soFar: "出会ったときは 41 WPM。ここまで +3 育った",
+      next: "あと 2 回、45 WPM 以上で打つと CPU が育つ",
+    });
+    expect(buildJourneyNotes({ firstWpm: 41, targetWpm: 40, matchesToGrow: 1 }, messages)?.soFar).toBeNull();
+    expect(buildJourneyNotes(null, messages)).toBeNull();
   });
 });
