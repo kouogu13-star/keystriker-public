@@ -105,9 +105,9 @@ export interface Messages {
   readonly keyMiss: (key: string) => string;
   /** ミスの文の後ろに足す、正しいキー（2026-11-29） */
   readonly keyMissExpected: (key: string) => string;
-  /** 日本語入力（IME）がオンだと反応しない、という注意 */
+  /** 日本語入力がオンだと反応しない、という注意 */
   readonly imeHint: string;
-  /** 日本語入力（IME）がオンのままキーを押したときに、状態の文として出す知らせ */
+  /** 日本語入力がオンのままキーを押したときに、状態の文として出す知らせ */
   readonly imeOnWarning: string;
   /** 英語で CapsLock がオンのままキーを押したときに、状態の文として出す知らせ。日本語では出さない */
   readonly capsLockWarning: string;
@@ -338,22 +338,22 @@ const ja: Messages = {
   raceCpuLabel: "CPU",
   raceGapLabel: "差",
   raceGrowthLabel: "成長する CPU",
-  growthChange: (value) => `（${value}）`,
-  growthStarted: (value) => `${value} WPM（ここから成長）`,
+  growthChange: (value) => `　${value}`,
+  growthStarted: (value) => `${value} WPM からスタート`,
   growthTag: "成長！",
   growthSinceFirst: (first, diff) => `出会ったときは ${first} WPM。ここまで +${diff} 育った`,
   growthSinceFirstShort: (first, diff) => `出会ったときの ${first} から +${diff} 育った`,
   growthNext: (matches, wpm) => `あと ${matches} 回、${wpm} WPM 以上で打つと CPU が育つ`,
   growthNews: (from, to) => `CPU が成長した！ ${from} → ${to} WPM`,
   growthNewsStarted: (value) => `CPU の強さが決まった ${value} WPM`,
-  storageFailed: "記録を保存できない（ブラウザの設定のため）。遊ぶのは続けられるよ",
+  storageFailed: "ブラウザの設定で、記録を保存できない。遊ぶのは続けられるよ",
   resultWeakHitsLabel: "弱点ヒット",
-  resultWeakKeysHeading: "いまの苦手キー（CPU の弱点）",
+  resultWeakKeysHeading: "いまの苦手キーは CPU の弱点",
   cpuStunnedLabel: "ひるみ！",
   cpuStunnedStatus: "CPU がひるんだ！",
-  weakLegend: (value) => `CPU の弱点（あなたの苦手キー：${value}）　ミスなしで打つと CPU がひるむ`,
+  weakLegend: (value) => `CPU の弱点は、あなたの苦手な ${value}。ミスなしで打つと CPU がひるむ`,
   weakSpentLegend: "この試合の弱点は使い切った。ここからは速さで勝負！",
-  weakHitStun: (value) => `（ひるみ ${value} 秒）`,
+  weakHitStun: (value) => ` ひるみ ${value} 秒`,
   labelTarget: "TARGET",
   labelVs: "VS",
   labelNextKey: "NEXT KEY",
@@ -376,12 +376,12 @@ const ja: Messages = {
   raceDraw: "同着！ いい勝負",
   raceLoseClose: (gap) => `惜しい！ あと ${gap} 秒。もう一度で追いつこう`,
   raceLoseFar: (gap) => `最後まで打ち切れたね！ CPU との差は ${gap} 秒。少しずつ縮めていこう`,
-  keyCorrect: (key) => `OK（${key}）`,
-  keyMiss: (key) => `✕ ミス（${key} は違うよ）`,
+  keyCorrect: (key) => `OK ${key}`,
+  keyMiss: (key) => `✕ ミス。${key} は違うよ`,
   keyMissExpected: (key) => `　正しくは ${key}`,
-  imeHint: "日本語入力（IME）がオンだと反応しない。半角英数にしてから打ってね。",
-  imeOnWarning: "！ 日本語入力（IME）がオンになっているよ。半角英数に切り替えると打てるよ",
-  capsLockWarning: "！ CapsLock（大文字固定）がオンになっているよ。オフにすると打てるよ",
+  imeHint: "日本語入力がオンだと反応しない。半角英数にしてから打ってね。",
+  imeOnWarning: "！ 日本語入力がオンになっているよ。半角英数に切り替えると打てるよ",
+  capsLockWarning: "！ CapsLock がオンになっているよ。オフにすると打てるよ",
   resultHeading: "結果",
   resultTimeLabel: "タイム",
   resultReactionLabel: "反応",
@@ -510,10 +510,10 @@ const ja: Messages = {
   battleRulesButton: "ルール",
   battleTag: "BATTLE",
   labelCombo: "COMBO",
-  comboToAttack: (value) => `あと ${value} 語で攻撃（ミス1回まで OK）`,
+  comboToAttack: (value) => `あと ${value} 語で攻撃。ミスは1回まで`,
   comboAttack: "COMBO ATTACK！ CPU がひるんだ",
-  comboAttackCapped: "COMBO ATTACK！（ひるみの上限で効かなかった）",
-  comboAttackCpuFinished: "COMBO ATTACK！（CPU はもうゴールしている）",
+  comboAttackCapped: "COMBO ATTACK！ でも、ひるみの上限で効かなかった",
+  comboAttackCpuFinished: "COMBO ATTACK！ でも、CPU はもうゴールしている",
   // 数（2打・ミス1回まで）は battleRace.ts の COMBO_ATTACK_STUN_MS・GUARD_MISSES_ALLOWED・CPU_RUSH_MS と合わせる
   calloutAttackHit: "COMBO ATTACK！ CPU が2打ぶんひるんだ",
   calloutAttackNoEffect: "COMBO ATTACK！ でも効かなかった",
@@ -528,7 +528,7 @@ const ja: Messages = {
   guardActive: "この語をミス1回までで打ち切ればガード",
   guardActiveLastChance: "！ もうミスできない。このまま打ち切ればガード",
   guardFailedRushing: "ガード失敗… CPU が加速中",
-  guardFailed: "ガード失敗（CPU が加速した）",
+  guardFailed: "ガード失敗。CPU が加速した",
   guardBlocked: "ガード成功！ 加速攻撃を防いだ",
   guardCpuFinished: "CPU がゴールしたので、加速攻撃はなし",
   cpuRushLabel: "加速！",
@@ -537,7 +537,7 @@ const ja: Messages = {
   resultGuardLabel: "GUARD",
   resultGuardBlocked: "成功",
   resultGuardFailed: "失敗",
-  resultGuardFailedNoRush: "失敗（加速なし）",
+  resultGuardFailedNoRush: "失敗、加速はなし",
   resultGuardNone: "なし",
   resultAttackGainLabel: "攻撃で稼いだ時間",
   resultRushLossLabel: "加速で取られた時間",
