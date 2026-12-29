@@ -20,6 +20,9 @@ import { LanguageToggle } from "./LanguageToggle";
 import { SoundToggle } from "./SoundToggle";
 import styles from "./StartScreen.module.css";
 
+/** 公開用リポジトリの Issues。送るには GitHub のアカウントが要る */
+const FEEDBACK_URL = "https://github.com/kouogu13-star/keystriker-public/issues";
+
 interface StartScreenProps {
   readonly m: Messages;
   readonly onStart: () => void;
@@ -218,7 +221,7 @@ export function StartScreen({
         ctrlKey: event.ctrlKey,
         metaKey: event.metaKey,
         shiftKey: event.shiftKey,
-        onButton: target !== null && target.closest("button") !== null,
+        onButton: target !== null && target.closest("button, a") !== null,
       });
       if (start) {
         event.preventDefault();
@@ -234,6 +237,11 @@ export function StartScreen({
   return (
     <div className={styles.screen}>
       <GameHeader m={m}>
+        {/* 遊んだ人が感想や不具合を送る場所（1.0 の条件、2026-12-29）。遊んでいる画面を失わないよう、別のタブで開く。
+            画面の下に置くと、小さい画面で縦にはみ出したので、高さの増えないヘッダーに置く */}
+        <a className={styles.feedbackLink} href={FEEDBACK_URL} target="_blank" rel="noopener noreferrer" title={m.feedbackLinkNote}>
+          {m.feedbackLink}
+        </a>
         <LanguageToggle m={m} language={language} onChange={onLanguageChange} />
         <SoundToggle m={m} />
         <p className={styles.imeBadge}>{m.imeBadge}</p>

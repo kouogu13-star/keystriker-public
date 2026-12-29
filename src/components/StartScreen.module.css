@@ -248,6 +248,19 @@
   font-size: 1rem;
 }
 
+/* 感想を送るリンク。遊ぶ邪魔をしないよう控えめにする。下線でリンクだと分かる */
+.feedbackLink {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.feedbackLink:hover {
+  color: var(--color-accent);
+}
+
 /* 指で操作する端末だけに出す注意。ふだんは隠し、下の @media で出す。ミスの橙の枠で目立たせる */
 .touchNotice {
   display: none;
@@ -453,5 +466,15 @@
   .cards,
   .modeCards {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 幅が狭いと、リンクの分だけヘッダーが2段になり、下のスタートボタンがはみ出す。ヘッダーの下の、ロゴの右の空きに重ねて置く */
+@media (max-width: 900px) {
+  .feedbackLink {
+    position: absolute;
+    top: 4rem;
+    right: 1.5rem;
+    z-index: 1;
   }
 }
