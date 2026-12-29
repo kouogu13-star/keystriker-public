@@ -17,8 +17,8 @@ describe("getMessages", () => {
 
   it("引数を取る文言は、値を埋め込んだ文を返す", () => {
     const m = getMessages("ja");
-    expect(m.keyCorrect("a")).toBe("OK（a）");
-    expect(m.keyMiss("x")).toBe("✕ ミス（x は違うよ）");
+    expect(m.keyCorrect("a")).toBe("OK a");
+    expect(m.keyMiss("x")).toBe("✕ ミス。x は違うよ");
     expect(m.typingInProgress("k")).toBe("（打ちかけ: k）");
     expect(m.topicUnusable("空の読み")).toBe("このお題は使えない: 空の読み");
   });

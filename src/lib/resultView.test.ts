@@ -137,7 +137,7 @@ describe("buildGrowthRow", () => {
   // skipped（この回を数えなかった理由）は、最後のテスト以外では null（数えた回）
   const counted = { skipped: null } as const;
 
-  it("強くなったら「38 → 40 WPM（+2）」", () => {
+  it("強くなったら「38 → 40 WPM　+2」", () => {
     const row = buildGrowthRow(
       {
         before: { ready: true, wpm: 38, reactionMs: 500 },
@@ -146,7 +146,7 @@ describe("buildGrowthRow", () => {
       },
       m,
     );
-    expect(text(row)).toBe("成長する CPU: 38 → 40 WPM（+2）");
+    expect(text(row)).toBe("成長する CPU: 38 → 40 WPM　+2");
   });
 
   it("下がったら差を出さず「いま」の速さだけ、変わらなければ「±0」", () => {
@@ -155,16 +155,16 @@ describe("buildGrowthRow", () => {
       "いま 39 WPM",
     );
     expect(buildGrowthRow({ before, after: { ready: true, wpm: 40, reactionMs: 400 }, ...counted }, m).value).toBe(
-      "40 → 40 WPM（±0）",
+      "40 → 40 WPM　±0",
     );
   });
 
-  it("この回で初めて作れたら「40 WPM（ここから成長）」", () => {
+  it("この回で初めて作れたら「40 WPM からスタート」", () => {
     const row = buildGrowthRow(
       { before: { ready: false, remaining: 1 }, after: { ready: true, wpm: 40, reactionMs: 500 }, ...counted },
       m,
     );
-    expect(row.value).toBe("40 WPM（ここから成長）");
+    expect(row.value).toBe("40 WPM からスタート");
   });
 
   it("まだ作れないときは「あと N 回」", () => {
@@ -215,15 +215,15 @@ describe("buildGrowthSkipNote", () => {
 describe("buildWeakHitsRow", () => {
   it("弱点ヒットの回数を「N 回」で出し、実際に CPU が止まった時間を並べる", () => {
     const row = buildWeakHitsRow(3, 600, m);
-    expect(`${row.label}: ${row.value}`).toBe("弱点ヒット: 3 回（ひるみ 0.6 秒）");
+    expect(`${row.label}: ${row.value}`).toBe("弱点ヒット: 3 回 ひるみ 0.6 秒");
   });
 
   it("上限に届いた後の回も数えるので、回数が多くても時間は上限まで（14回でも 1.0 秒）", () => {
-    expect(buildWeakHitsRow(14, 1000, m).value).toBe("14 回（ひるみ 1.0 秒）");
+    expect(buildWeakHitsRow(14, 1000, m).value).toBe("14 回 ひるみ 1.0 秒");
   });
 
-  it("0回も「0 回（ひるみ 0.0 秒）」と出す（印が出ていた回は、打てなくても行を出す）", () => {
-    expect(buildWeakHitsRow(0, 0, m).value).toBe("0 回（ひるみ 0.0 秒）");
+  it("0回も「0 回 ひるみ 0.0 秒」と出す（印が出ていた回は、打てなくても行を出す）", () => {
+    expect(buildWeakHitsRow(0, 0, m).value).toBe("0 回 ひるみ 0.0 秒");
   });
 });
 
