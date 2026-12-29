@@ -61,36 +61,55 @@ export function pickMatchItems<T>(items: readonly T[], seed: number, count: numb
 /** 苦手キー1つにつき、試合に入れる語の数。3つあっても6語までなので、残りはふつうに選んだ語になる */
 export const WORDS_PER_WEAK_KEY = 2;
 /** 言葉を避ける、直前の試合の数 */
-export const AVOID_RECENT_MATCHES = 2;
+export const AVOID_RECENT_MATCHES = 10;
+/** 苦手キーの語が足りないときでも、必ず避ける直前の試合の数 */
+export const AVOID_ALWAYS_MATCHES = 2;
+/** 1試合に混ぜる「ひとこと」（短い文）の数。残りは名詞 */
+export const PHRASES_PER_MATCH = 3;
 
 /** 試合の語を選ぶときに考えに入れるもの。試合の間は変えない（変えると「もう一度」で違う語になる） */
 export interface PickHints {
   /** 多めに入れるキー（weakKeys.ts の practiceKeysFrom。苦手キーが先） */
   readonly practiceKeys: readonly string[];
-  /** 直前の試合で出た語の id */
+  /** 直前の試合で出た語の id。新しい試合が先 */
   readonly avoidIds: readonly string[];
 }
 
 /**
  * 練習になる10語を選ぶ（2026-12-29）。
- * - 直前の試合で出た語は避ける（避けると足りなくなるときは、避けない）
+ * - 「ひとこと」を PHRASES_PER_MATCH 個混ぜ、残りは名詞にする（ひとことが無い英語では、全部が単語）
+ * - 直前の試合で出た語は避ける。お題が少なくて選べる語が減りすぎるときは、古い試合の語から避けるのをやめる
  * - 苦手キーは、それぞれ WORDS_PER_WEAK_KEY 語には入るようにする。前は完全にランダムだったので、
  *   z や f のような出番の少ないキーが苦手だと、見つけても練習する機会がほとんど無かった
  * 同じ種と同じ hints なら、いつも同じ10語になる
  * @param keysOf その語を打つときに押すキーの集まり
  */
-export function pickPracticeItems<T extends { readonly id: string }>(
+export function pickPracticeItems<T extends { readonly id: string; readonly category: string }>(
   items: readonly T[],
   seed: number,
   hints: PickHints,
   keysOf: (item: T) => ReadonlySet<string>,
   count: number = MATCH_WORDS,
 ): T[] {
-  const avoid = new Set(hints.avoidIds);
-  const fresh = items.filter((item) => !avoid.has(item.id));
-  const shuffled = pickMatchItems(fresh.length >= count ? fresh : items, seed, items.length);
-  const picked = shuffled.slice(0, count);
-  const rest = shuffled.slice(count);
+  // 避けた後も、1試合の3倍は選べる語を残す
+  const avoidIds = hints.avoidIds.slice(0, Math.max(0, items.length - count * 3));
+  const avoid = new Set(avoidIds);
+  const shuffled = pickMatchItems(items, seed, items.length);
+  const fresh = shuffled.filter((item) => !avoid.has(item.id));
+  const isPhrase = (item: T): boolean => item.category === "phrase";
+  const phrases = fresh.filter(isPhrase).slice(0, PHRASES_PER_MATCH);
+  const words = fresh.filter((item) => !isPhrase(item)).slice(0, count - phrases.length);
+  const chosen = new Set([...phrases, ...words]);
+  // 混ぜた順のまま取り出すので、ひとことの出る場所は試合ごとに変わる
+  const picked = shuffled.filter((item) => chosen.has(item));
+  // 苦手キーの語の候補。避けていない語を先に使い、無ければ、少し前の試合の語を古い順に使う
+  // （同じ語が直前2試合にも出ていれば、使わない）
+  const always = new Set(avoidIds.slice(0, AVOID_ALWAYS_MATCHES * count));
+  const older = [...new Set(avoidIds.slice(AVOID_ALWAYS_MATCHES * count).reverse())].filter((id) => !always.has(id));
+  const rest = [
+    ...fresh.filter((item) => !chosen.has(item)),
+    ...older.flatMap((id) => items.filter((item) => item.id === id)),
+  ];
   const has = (item: T, key: string): boolean => keysOf(item).has(key);
   const countOf = (key: string): number => picked.filter((item) => has(item, key)).length;
   // 入れ替えてよい語か。ほかの苦手キーの数を減らさない語だけを外す
@@ -98,8 +117,12 @@ export function pickPracticeItems<T extends { readonly id: string }>(
     hints.practiceKeys.every((key) => !has(item, key) || countOf(key) > WORDS_PER_WEAK_KEY);
   for (const key of hints.practiceKeys) {
     while (countOf(key) < WORDS_PER_WEAK_KEY) {
-      const from = rest.findIndex((item) => has(item, key));
-      const to = picked.findIndex((item) => !has(item, key) && canDrop(item));
+      // ひとことの数を変えないよう、ひとことどうし・名詞どうしで入れ替える。名詞の候補が無ければ、ひとことで探す
+      const candidates = [false, true].map((phrase) => ({
+        from: rest.findIndex((item) => isPhrase(item) === phrase && has(item, key)),
+        to: picked.findIndex((item) => isPhrase(item) === phrase && !has(item, key) && canDrop(item)),
+      }));
+      const { from, to } = candidates.find((swap) => swap.from >= 0 && swap.to >= 0) ?? { from: -1, to: -1 };
       const added = rest[from];
       const dropped = picked[to];
       if (added === undefined || dropped === undefined) {
