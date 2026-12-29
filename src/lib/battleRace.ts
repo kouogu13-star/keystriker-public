@@ -39,10 +39,16 @@ export const EFFECT_BASE_WPM = 48;
 export const EFFECT_SCALE_MIN = 0.3;
 export const EFFECT_SCALE_MAX = 6;
 
-/** その速さの CPU に当てるときの、ひるみと加速の時間の倍率 */
+/**
+ * その速さの CPU に当てるときの、ひるみと加速の時間の倍率。
+ * 0.01 きざみにする。0.2秒・0.5秒・1.5秒などに掛けた長さがどれも整数のミリ秒になり、
+ * 上限までの残りに数ミリ秒の端数が出ない（端数が残ると、CPU がほとんど止まらないのに「ひるんだ」と出ていた）
+ */
 export function effectScale(cpuWpm: number): number {
   const scale = EFFECT_BASE_WPM / cpuWpm;
-  return Number.isFinite(scale) ? Math.min(EFFECT_SCALE_MAX, Math.max(EFFECT_SCALE_MIN, scale)) : 1;
+  return Number.isFinite(scale)
+    ? Math.round(Math.min(EFFECT_SCALE_MAX, Math.max(EFFECT_SCALE_MIN, scale)) * 100) / 100
+    : 1;
 }
 
 /** コンボ攻撃1回で CPU がひるむ時間（ミリ秒。EFFECT_BASE_WPM のとき。2打ぶん） */
@@ -258,6 +264,12 @@ export function guardView(phase: GuardPhase, status: GuardStatus): GuardView {
 export type AttackResult = "hit" | "capped" | "cpuFinished";
 
 /**
+ * CPU が止まったと言える、いちばん短い時間（ミリ秒）。攻撃で延びたのがこれより短いときは、上限で効かなかったと伝える。
+ * ◆ のひるみが重なると、上限までの残りが半端に少なくなることがあるため
+ */
+export const VISIBLE_STUN_MS = 50;
+
+/**
  * コンボ攻撃の結果を決める。
  * @param cpuRunning 攻撃が出た時刻に、CPU がまだゴールしていないか
  * @param stunBeforeMs 攻撃を足す前の、止まる時間の合計
@@ -267,12 +279,12 @@ export function attackResult(cpuRunning: boolean, stunBeforeMs: number, stunAfte
   if (!cpuRunning) {
     return "cpuFinished";
   }
-  return stunAfterMs > stunBeforeMs ? "hit" : "capped";
+  return stunAfterMs - stunBeforeMs >= VISIBLE_STUN_MS ? "hit" : "capped";
 }
 
 /** ◆（苦手キー）だけで止まる時間の合計の上限（試合の種類ごと）。通常レースは 1.0秒、BATTLE RACE は 0.5秒 */
 export function weakStunCapMs(mode: GameMode, scale = 1): number {
-  return (mode === "battle" ? BATTLE_WEAK_STUN_TOTAL_CAP_MS : WEAK_POINT_STUN_TOTAL_CAP_MS) * scale;
+  return Math.round((mode === "battle" ? BATTLE_WEAK_STUN_TOTAL_CAP_MS : WEAK_POINT_STUN_TOTAL_CAP_MS) * scale);
 }
 
 /** ◆（苦手キー）だけで止まった区間。1回 0.2秒、合計は weakStunCapMs まで */
@@ -302,7 +314,7 @@ export function matchStuns(
       ...weak.map((stun) => ({ startMs: stun.startMs, lengthMs: stun.endMs - stun.startMs })),
       ...attackStartsMs.map((startMs) => ({ startMs, lengthMs: COMBO_ATTACK_STUN_MS * scale })),
     ],
-    BATTLE_STUN_TOTAL_CAP_MS * scale,
+    Math.round(BATTLE_STUN_TOTAL_CAP_MS * scale),
   );
 }
 
@@ -317,11 +329,10 @@ export function weakStunTotalMs(mode: GameMode, weakStartsMs: readonly number[],
  * BATTLE RACE では、◆ とコンボ攻撃を合わせた合計が 1.5秒に届いたときも
  */
 export function weakPointsSpent(mode: GameMode, weakStunMs: number, stuns: readonly StunInterval[], scale = 1): boolean {
-  // 区間の端は整数のミリ秒に丸めてあるので、上限との比べは1ミリ秒の幅を持たせる
-  if (weakStunMs > weakStunCapMs(mode, scale) - 1) {
+  if (weakStunMs >= weakStunCapMs(mode, scale)) {
     return true;
   }
-  return mode === "battle" && totalStunMs(stuns) > BATTLE_STUN_TOTAL_CAP_MS * scale - 1;
+  return mode === "battle" && totalStunMs(stuns) >= Math.round(BATTLE_STUN_TOTAL_CAP_MS * scale);
 }
 
 /** ひるみの合計の上限（試合の種類ごと） */

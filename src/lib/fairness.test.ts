@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { JapaneseEngine } from "../engines/japanese/japaneseEngine";
-import { battleTimeEffect, cpuRushFrom, effectScale, EFFECT_BASE_WPM, matchStuns, weakPointsSpent, weakStunTotalMs } from "./battleRace";
-import { cpuFinishMs } from "./cpuRival";
+import { attackResult, battleTimeEffect, cpuRushFrom, effectScale, EFFECT_BASE_WPM, matchStuns, weakPointsSpent, weakStunTotalMs } from "./battleRace";
+import { cpuFinishMs, totalStunMs } from "./cpuRival";
 import { japaneseKit } from "./languageKit";
 import { TOPICS } from "./topics";
 
@@ -36,9 +36,25 @@ describe("攻撃と防御の効き目が、打つ速さで変わらない", () =
     return { attack: effect.attackGainMs / keyMs, rush: effect.rushLossMs / keyMs };
   };
 
-  it.each([10, 18, 45, 85, 150])("%i WPM でも、攻撃3回で6打ぶん、加速1回で3.6打ぶん", (wpm) => {
-    expect(effectInKeys(wpm).attack).toBeCloseTo(6, 1);
-    expect(effectInKeys(wpm).rush).toBeCloseTo(3.6, 1);
+  it.each([10, 18, 45, 85, 150])("%i WPM でも、攻撃3回で約6打ぶん、加速1回で約3.6打ぶん", (wpm) => {
+    expect(Math.abs(effectInKeys(wpm).attack - 6)).toBeLessThan(0.15);
+    expect(Math.abs(effectInKeys(wpm).rush - 3.6)).toBeLessThan(0.1);
+  });
+
+  it("どの速さでも、上限を使い切った後の攻撃は「効いた」と出ない（端数が残らない）", () => {
+    for (let wpm = 5; wpm <= 200; wpm += 1) {
+      const scale = effectScale(wpm);
+      const attacks = [5_000.3, 12_000.7, 19_000.1, 26_000.9];
+      const totalOf = (count: number) => totalStunMs(matchStuns("battle", [], attacks.slice(0, count), scale));
+      expect(attackResult(true, totalOf(2), totalOf(3)), `${wpm} WPM の3回目`).toBe("hit");
+      expect(totalOf(4), `${wpm} WPM の4回目`).toBe(totalOf(3));
+      expect(attackResult(true, totalOf(3), totalOf(4))).toBe("capped");
+    }
+  });
+
+  it("上限までの残りがごくわずかなら、効かなかったと伝える", () => {
+    expect(attackResult(true, 1_000, 1_010)).toBe("capped");
+    expect(attackResult(true, 1_000, 1_100)).toBe("hit");
   });
 
   it("基準の速さでは、時間は変わらない。極端な速さでは範囲に収める", () => {
