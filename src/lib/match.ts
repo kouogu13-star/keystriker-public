@@ -2,7 +2,7 @@
 // 決まり（おぐこう了承 2026-11-01）
 // - 1試合は10語。お題の中から試合ごとにランダムに選ぶ（同じ試合番号なら同じ並び。「もう一度」で同じ10語になる）
 // - 1語打ち切ったら、待たずに次の語へ進む。カウントダウンは試合の最初の1回だけ
-// - CPU も10語を止まらずに打つ。CPU の道筋は、各語の「基本の打ち方」をつなげたもの
+// - CPU も10語を止まらずに打つ。CPU の道筋は、各語の「画面に見せている打ち方」をつなげたもの
 // 画面に依存しない純粋な関数にして、単体テストで確かめる。
 
 /** 1試合の語数 */
@@ -58,9 +58,75 @@ export function pickMatchItems<T>(items: readonly T[], seed: number, count: numb
   return shuffled.slice(0, Math.max(0, Math.trunc(count)));
 }
 
+/** 苦手キー1つにつき、試合に入れる語の数。3つあっても6語までなので、残りはふつうに選んだ語になる */
+export const WORDS_PER_WEAK_KEY = 2;
+/** 言葉を避ける、直前の試合の数 */
+export const AVOID_RECENT_MATCHES = 2;
+
+/** 試合の語を選ぶときに考えに入れるもの。試合の間は変えない（変えると「もう一度」で違う語になる） */
+export interface PickHints {
+  /** 多めに入れるキー（weakKeys.ts の practiceKeysFrom。苦手キーが先） */
+  readonly practiceKeys: readonly string[];
+  /** 直前の試合で出た語の id */
+  readonly avoidIds: readonly string[];
+}
+
+/**
+ * 練習になる10語を選ぶ（2026-12-29）。
+ * - 直前の試合で出た語は避ける（避けると足りなくなるときは、避けない）
+ * - 苦手キーは、それぞれ WORDS_PER_WEAK_KEY 語には入るようにする。前は完全にランダムだったので、
+ *   z や f のような出番の少ないキーが苦手だと、見つけても練習する機会がほとんど無かった
+ * 同じ種と同じ hints なら、いつも同じ10語になる
+ * @param keysOf その語を打つときに押すキーの集まり
+ */
+export function pickPracticeItems<T extends { readonly id: string }>(
+  items: readonly T[],
+  seed: number,
+  hints: PickHints,
+  keysOf: (item: T) => ReadonlySet<string>,
+  count: number = MATCH_WORDS,
+): T[] {
+  const avoid = new Set(hints.avoidIds);
+  const fresh = items.filter((item) => !avoid.has(item.id));
+  const shuffled = pickMatchItems(fresh.length >= count ? fresh : items, seed, items.length);
+  const picked = shuffled.slice(0, count);
+  const rest = shuffled.slice(count);
+  const has = (item: T, key: string): boolean => keysOf(item).has(key);
+  const countOf = (key: string): number => picked.filter((item) => has(item, key)).length;
+  // 入れ替えてよい語か。ほかの苦手キーの数を減らさない語だけを外す
+  const canDrop = (item: T): boolean =>
+    hints.practiceKeys.every((key) => !has(item, key) || countOf(key) > WORDS_PER_WEAK_KEY);
+  for (const key of hints.practiceKeys) {
+    while (countOf(key) < WORDS_PER_WEAK_KEY) {
+      const from = rest.findIndex((item) => has(item, key));
+      const to = picked.findIndex((item) => !has(item, key) && canDrop(item));
+      const added = rest[from];
+      const dropped = picked[to];
+      if (added === undefined || dropped === undefined) {
+        break;
+      }
+      picked[to] = added;
+      rest[from] = dropped;
+    }
+  }
+  return picked;
+}
+
+/** 直前の試合で出た語の id。同じ10語の「もう一度」は1試合と数える */
+export function recentTopicIds(topicIds: readonly string[], matches: number = AVOID_RECENT_MATCHES): string[] {
+  const recent: string[] = [];
+  for (let index = topicIds.length - 1; index >= 0 && recent.length < matches; index -= 1) {
+    const topicId = topicIds[index];
+    if (topicId !== undefined && !recent.includes(topicId)) {
+      recent.push(topicId);
+    }
+  }
+  return recent.flatMap((topicId) => topicId.split(","));
+}
+
 /** 試合全体を、CPU が続けて走るための道筋 */
 export interface MatchCourse {
-  /** 1キーごとの「試合の最初から数えて、打ち切ったかなの数」。長さが、試合全体の基本の打ち方のキー数 */
+  /** 1キーごとの「試合の最初から数えて、打ち切ったかなの数」。長さが、試合全体の画面に見せている打ち方のキー数 */
   readonly strokes: readonly number[];
   /** 各語の最初のかなが、試合全体で何かな目か（0 始まり）。[0, 7, 13, …] */
   readonly wordStartKana: readonly number[];
@@ -69,9 +135,9 @@ export interface MatchCourse {
 }
 
 /**
- * 各語の基本の打ち方（basicStrokeProgress の返り値）をつなげて、試合全体の道筋を作る。
+ * 各語の画面に見せている打ち方（shownStrokeProgress の返り値）をつなげて、試合全体の道筋を作る。
  * 2語目からは、それまでの語のかなの数を足して、試合全体の数にする
- * @param wordStrokes 語ごとの basicStrokeProgress の返り値（最後の値が、その語のかなの数）
+ * @param wordStrokes 語ごとの shownStrokeProgress の返り値（最後の値が、その語のかなの数）
  */
 export function buildMatchCourse(wordStrokes: readonly (readonly number[])[]): MatchCourse {
   const strokes: number[] = [];

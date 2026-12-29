@@ -7,7 +7,7 @@
 
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
 import { EnglishEngine } from "../engines/english/englishEngine";
-import { basicStrokeProgress } from "../engines/japanese/basicStrokes";
+import { shownKeys, shownStrokeProgress } from "../engines/japanese/basicStrokes";
 import { JapaneseEngine } from "../engines/japanese/japaneseEngine";
 import type { BoardEngine, Language } from "../types/typing";
 import { weakKanaIndexes } from "./weakPoints";
@@ -16,7 +16,9 @@ export interface LanguageKit {
   readonly language: Language;
   /** 1語ぶんのエンジンを作る。start でお題をセットしてから使う */
   createEngine(): BoardEngine;
-  /** 基本の打ち方で1キーずつ打ったとき、各キーの後に打ち終えている文字の数（CPU の進み方に使う） */
+  /** そのお題を打つときに押すキーの集まり（小文字） */
+  typedKeys(reading: string): ReadonlySet<string>;
+  /** 画面に見せている打ち方で1キーずつ打ったとき、各キーの後に打ち終えている文字の数（CPU の進み方に使う） */
   strokeProgress(reading: string): readonly number[];
   /** 弱点の印 ◆ を付ける文字の位置（0 始まり） */
   weakIndexes(reading: string, weakKeys: readonly string[]): ReadonlySet<number>;
@@ -25,9 +27,10 @@ export interface LanguageKit {
 export const japaneseKit: LanguageKit = {
   language: "ja",
   // 盤面に出す打ち方（次のキー・ローマ字の行）は、よく見かけるヘボン式（shi・tsu・ju）を先に見せる（2026-11-29）。
-  // 判定はどの打ち方でも通り、CPU の進み方（basicStrokeProgress）は変えない
+  // 判定はどの打ち方でも通る。CPU も同じ打ち方の打数で進む（2026-12-29）
   createEngine: () => new JapaneseEngine({ preferHepburn: true }),
-  strokeProgress: basicStrokeProgress,
+  strokeProgress: shownStrokeProgress,
+  typedKeys: shownKeys,
   weakIndexes: weakKanaIndexes,
 };
 
@@ -52,6 +55,7 @@ export const englishKit: LanguageKit = {
   language: "en",
   createEngine: () => new EnglishEngine(),
   strokeProgress: englishStrokeProgress,
+  typedKeys: (reading) => new Set(Array.from(reading.toLowerCase())),
   weakIndexes: englishWeakIndexes,
 };
 

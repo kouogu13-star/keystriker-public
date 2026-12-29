@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { basicStrokeProgress } from "../engines/japanese/basicStrokes";
-import { buildMatchCourse, locateKana, MATCH_WORDS, matchSeed, pickMatchItems, seededRandom } from "./match";
+import { japaneseKit } from "./languageKit";
+import {
+  buildMatchCourse,
+  locateKana,
+  MATCH_WORDS,
+  matchSeed,
+  pickMatchItems,
+  pickPracticeItems,
+  recentTopicIds,
+  seededRandom,
+  WORDS_PER_WEAK_KEY,
+} from "./match";
 import { TOPICS } from "./topics";
 
 describe("seededRandom", () => {
@@ -123,5 +134,47 @@ describe("locateKana", () => {
   it("マイナスや小数が来ても壊れない", () => {
     expect(locateKana(-3, course)).toEqual({ word: 0, kana: 0, finished: false });
     expect(locateKana(1.7, course)).toEqual({ word: 0, kana: 1, finished: false });
+  });
+});
+
+describe("pickPracticeItems（練習になる10語）", () => {
+  const keysOf = (topic: { readonly reading: string }) => japaneseKit.typedKeys(topic.reading);
+  const count = (words: readonly { readonly reading: string }[], key: string) => words.filter((word) => keysOf(word).has(key)).length;
+
+  it.each(["z", "f", "w", "zfp", "fwj", "-zc", "eka"])("苦手キー %s が、どれも2語以上に入る", (keys) => {
+    const weakKeys = Array.from(keys);
+    for (let seed = 0; seed < 200; seed += 1) {
+      const words = pickPracticeItems(TOPICS, seed, { practiceKeys: weakKeys, avoidIds: [] }, keysOf);
+      expect(new Set(words.map((word) => word.id)).size).toBe(MATCH_WORDS);
+      for (const key of weakKeys) {
+        expect(count(words, key), `${key} seed ${seed}`).toBeGreaterThanOrEqual(WORDS_PER_WEAK_KEY);
+      }
+    }
+  });
+
+  it("お題のどこにも無いキーが苦手でも、ふつうに10語を選ぶ", () => {
+    expect(pickPracticeItems(TOPICS, 1, { practiceKeys: [" ", "q"], avoidIds: [] }, keysOf)).toHaveLength(MATCH_WORDS);
+  });
+
+  it("同じ種と同じ手がかりなら、同じ10語", () => {
+    const hints = { practiceKeys: ["z"], avoidIds: ["it-01"] };
+    expect(pickPracticeItems(TOPICS, 5, hints, keysOf)).toEqual(pickPracticeItems(TOPICS, 5, hints, keysOf));
+  });
+
+  it("直前の試合の語を避ける。避けると足りないときは避けない", () => {
+    const before = pickPracticeItems(TOPICS, 1, { practiceKeys: [], avoidIds: [] }, keysOf).map((word) => word.id);
+    for (let seed = 0; seed < 100; seed += 1) {
+      const words = pickPracticeItems(TOPICS, seed, { practiceKeys: ["f"], avoidIds: before }, keysOf);
+      expect(words.some((word) => before.includes(word.id))).toBe(false);
+    }
+    const few = TOPICS.slice(0, 12);
+    expect(pickPracticeItems(few, 1, { practiceKeys: [], avoidIds: few.slice(0, 10).map((word) => word.id) }, keysOf)).toHaveLength(MATCH_WORDS);
+  });
+});
+
+describe("recentTopicIds", () => {
+  it("新しい方から2試合ぶん。「もう一度」の同じ10語は1試合と数える", () => {
+    expect(recentTopicIds(["a,b", "c,d", "e,f", "e,f"])).toEqual(["e", "f", "c", "d"]);
+    expect(recentTopicIds([])).toEqual([]);
   });
 });

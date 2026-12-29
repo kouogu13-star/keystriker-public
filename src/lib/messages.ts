@@ -476,17 +476,17 @@ const ja: Messages = {
   modeBattleName: "BATTLE RACE",
   // 数（3語・ミス1回まで）は battleRace.ts の COMBO_WORDS_PER_ATTACK・COMBO_MISSES_ALLOWED・GUARD_MISSES_ALLOWED と合わせる
   modeBattleNote: "ミス1回までの語が3つ続くと攻撃。予告が来たら、ミス1回までならガード",
-  // 数（3語・ミス1回まで・0.5秒・3秒）は battleRace.ts の COMBO_WORDS_PER_ATTACK・COMBO_MISSES_ALLOWED・
+  // 数（3語・ミス1回まで・2打・6打）は battleRace.ts の COMBO_WORDS_PER_ATTACK・COMBO_MISSES_ALLOWED・
   // COMBO_ATTACK_STUN_MS・GUARD_MISSES_ALLOWED・CPU_RUSH_MS と合わせる
   battleRulesTitle: "BATTLE RACE のルール",
   battleRulesAttackName: "攻撃する",
-  // 1.5秒は battleRace.ts の BATTLE_STUN_TOTAL_CAP_MS と合わせる
-  battleRulesAttack: "ミス1回までで語を3つ続けて打ち切ると COMBO ATTACK。CPU が 0.5秒ひるむ。ひるむのは弱点の ◆ と合わせて1試合1.5秒まで",
+  // 打数は battleRace.ts の EFFECT_BASE_WPM のとき1打 250ミリ秒として、COMBO_ATTACK_STUN_MS と BATTLE_STUN_TOTAL_CAP_MS を割ったもの
+  battleRulesAttack: "ミス1回までで語を3つ続けて打ち切ると COMBO ATTACK。CPU が2打ぶんひるむ。ひるむのは弱点の ◆ と合わせて1試合6打ぶんまで",
   battleRulesRushName: "攻撃される",
   // 何語目か（4〜7語目）は battleRace.ts の GUARD_WORD_EARLIEST・GUARD_WORD_LATEST と合わせる
   battleRulesRush: "1試合に1回、4〜7語目のどれかで CPU が加速攻撃をしてくる。何語目かは、試合の画面の GUARD の欄に最初から出ている",
   battleRulesGuardName: "守る",
-  battleRulesGuard: "その語をミス1回までで打ち切ればガード成功。2回ミスすると CPU が3秒間 加速する",
+  battleRulesGuard: "その語をミス1回までで打ち切ればガード成功。2回ミスすると CPU がしばらく加速する",
   battleRulesWin: "先に10語を打ち切った方の勝ち。起きたことは、打っている言葉の上に大きく出る",
   battleRulesClose: "分かった",
   battleRulesButton: "ルール",
@@ -496,21 +496,20 @@ const ja: Messages = {
   comboAttack: "COMBO ATTACK！ CPU がひるんだ",
   comboAttackCapped: "COMBO ATTACK！（ひるみの上限で効かなかった）",
   comboAttackCpuFinished: "COMBO ATTACK！（CPU はもうゴールしている）",
-  // 数（0.5秒・ミス1回まで・3秒間）は battleRace.ts の COMBO_ATTACK_STUN_MS・GUARD_MISSES_ALLOWED・CPU_RUSH_MS と合わせる
-  calloutAttackHit: "COMBO ATTACK！ CPU が 0.5秒ひるんだ",
+  // 数（2打・ミス1回まで）は battleRace.ts の COMBO_ATTACK_STUN_MS・GUARD_MISSES_ALLOWED・CPU_RUSH_MS と合わせる
+  calloutAttackHit: "COMBO ATTACK！ CPU が2打ぶんひるんだ",
   calloutAttackNoEffect: "COMBO ATTACK！ でも効かなかった",
   calloutGuardWarning: "次の語で CPU の加速攻撃！",
   calloutGuardStart: "ガード！ この語はミス1回まで",
   calloutGuardBlocked: "ガード成功！ 加速を防いだ",
-  calloutRush: "ガード失敗… CPU が3秒間 加速",
+  calloutRush: "ガード失敗… CPU が加速",
   labelGuard: "GUARD",
   guardUpcoming: (value) => `${value} 語目に CPU の加速攻撃が来る`,
   // 数（ミス1回まで）は battleRace.ts の GUARD_MISSES_ALLOWED と合わせる
   guardWarning: "！ 次の語で CPU の加速攻撃。ミス1回までならガードできる",
   guardActive: "この語をミス1回までで打ち切ればガード",
   guardActiveLastChance: "！ もうミスできない。このまま打ち切ればガード",
-  // 数（3秒）は battleRace.ts の CPU_RUSH_MS と合わせる
-  guardFailedRushing: "ガード失敗… CPU が3秒間 加速中",
+  guardFailedRushing: "ガード失敗… CPU が加速中",
   guardFailed: "ガード失敗（CPU が加速した）",
   guardBlocked: "ガード成功！ 加速攻撃を防いだ",
   guardCpuFinished: "CPU がゴールしたので、加速攻撃はなし",

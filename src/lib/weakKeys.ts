@@ -34,13 +34,8 @@ export interface WeakKey {
   readonly missRate: number;
 }
 
-/**
- * 記録から、苦手キー（多くて3つ、ミス率の高い順）を決める。
- * 押すべきキーごとの回数を持つのは版2の記録だけなので、版1の記録は数えない。
- * 「最近20回」は、版2の記録のうち新しい方の20回（版1が混ざっていても、数えられる回数を減らさないため）
- * @param records 保存した記録。古い順（後ろほど新しい）に並んでいること（SessionRepository の findAll の順）
- */
-export function weakKeysFrom(records: readonly SessionRecord[]): WeakKey[] {
+/** 記録の新しい方から、キーごとの打った回数とミスを数える */
+function countKeys(records: readonly SessionRecord[]): WeakKey[] {
   const recent = records
     .filter((record): record is SessionRecordV2 => record.version === 2)
     .slice(-WEAK_RECENT_COUNT);
@@ -63,20 +58,44 @@ export function weakKeysFrom(records: readonly SessionRecord[]): WeakKey[] {
     }
   }
 
-  const candidates: WeakKey[] = [];
-  for (const [key, expectedCount] of expected) {
+  return Array.from(expected, ([key, expectedCount]) => {
     const missCount = misses.get(key) ?? 0;
     // 打った回数 = 押すべきだった回数 − ミスした回数（打ち直しの分を引く）。
     // ミスのたびに同じキーを押し直すので、押すべきだった回数はミスの数だけ多くなっている。
     // 手で書き換えた記録などで引き算がマイナスになっても、壊れた数にしないよう 0 で止める
-    const attemptCount = Math.max(0, expectedCount - (allMisses.get(key) ?? 0));
-    if (attemptCount >= WEAK_MIN_ATTEMPTS && missCount >= WEAK_MIN_MISSES) {
-      candidates.push({ key, attempts: attemptCount, misses: missCount, missRate: missCount / attemptCount });
-    }
-  }
+    const attempts = Math.max(0, expectedCount - (allMisses.get(key) ?? 0));
+    return { key, attempts, misses: missCount, missRate: attempts > 0 ? missCount / attempts : 0 };
+  });
+}
 
+/**
+ * 記録から、苦手キー（多くて3つ、ミス率の高い順）を決める。
+ * 押すべきキーごとの回数を持つのは版2の記録だけなので、版1の記録は数えない。
+ * 「最近20回」は、版2の記録のうち新しい方の20回（版1が混ざっていても、数えられる回数を減らさないため）
+ * @param records 保存した記録。古い順（後ろほど新しい）に並んでいること（SessionRepository の findAll の順）
+ */
+export function weakKeysFrom(records: readonly SessionRecord[]): WeakKey[] {
+  return sortByMissRate(
+    countKeys(records).filter((key) => key.attempts >= WEAK_MIN_ATTEMPTS && key.misses >= WEAK_MIN_MISSES),
+  ).slice(0, WEAK_TOP_COUNT);
+}
+
+/**
+ * 次の試合の語に多めに入れるキー（多くて3つ）。苦手キーを先に入れ、空きがあれば「苦手かもしれないキー」を足す（2026-12-29）。
+ * 苦手かもしれないキー = ミスしたことがあるのに、打った回数が WEAK_MIN_ATTEMPTS に届かず、まだ苦手と決められないキー。
+ * z や f のように出番の少ないキーは、これが無いと5回打つまでに何試合もかかり、苦手だと分かること自体が遅れるため。
+ * 出番を増やすと、苦手と決まるか、外れるかが早く分かる。画面の弱点の印 ◆ には使わない
+ */
+export function practiceKeysFrom(records: readonly SessionRecord[]): string[] {
+  const suspects = countKeys(records).filter(
+    (key) => key.misses > 0 && key.attempts > 0 && key.attempts < WEAK_MIN_ATTEMPTS,
+  );
+  return [...weakKeysFrom(records), ...sortByMissRate(suspects)].slice(0, WEAK_TOP_COUNT).map((weak) => weak.key);
+}
+
+function sortByMissRate(candidates: WeakKey[]): WeakKey[] {
   // ミス率が高い順。同じなら、ミスした回数が多い順。それも同じなら、キーの文字の順（毎回同じ結果にするため）
-  candidates.sort((a, b) => {
+  return candidates.sort((a, b) => {
     // ミス率は割り算で小数の誤差が出るので、掛け算で比べる（a.misses / a.attempts と b.misses / b.attempts）
     const byRate = b.misses * a.attempts - a.misses * b.attempts;
     if (byRate !== 0) {
@@ -87,5 +106,4 @@ export function weakKeysFrom(records: readonly SessionRecord[]): WeakKey[] {
     }
     return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
   });
-  return candidates.slice(0, WEAK_TOP_COUNT);
 }

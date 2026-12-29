@@ -1,16 +1,17 @@
 // 本物のお題で作った1試合を通して、CPU の進み方とひるみを確かめる（2026-11-11）。
 // cpuRival.test.ts は短いお題と整数の時刻が中心なので、ここでは画面と同じ材料
-// （25個のお題から選んだ10語、小数の時刻、ひるみの合計の上限）で、決まりが崩れないことを見る。
+// （お題から選んだ10語、小数の時刻、ひるみの合計の上限）で、決まりが崩れないことを見る。
 // 公開前レビュー（docs/review/20261107-prepublish.md）で「テストが薄い」と指摘された、
 // 小数の時刻での CPU の位置とタイムもここで守る。
 
 import { describe, expect, it } from "vitest";
 import { HEAVY_TEST_TIMEOUT_MS } from "./testTimeouts";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
-import { basicStrokeProgress } from "../engines/japanese/basicStrokes";
+import { shownStrokeProgress } from "../engines/japanese/basicStrokes";
 import { cpuFinishMs, cpuKanaAt, cpuNextChangeMs, stunIntervals, totalStunMs, type CpuPace } from "./cpuRival";
 import { CPU_SPEEDS, cpuPaceOf, WEAK_POINT_STUN_MS, WEAK_POINT_STUN_TOTAL_CAP_MS } from "./cpuSpeed";
-import { buildMatchCourse, MATCH_WORDS, pickMatchItems, seededRandom, type MatchCourse } from "./match";
+import { japaneseKit } from "./languageKit";
+import { buildMatchCourse, MATCH_WORDS, pickPracticeItems, seededRandom, type MatchCourse } from "./match";
 import { TOPICS, type Topic } from "./topics";
 import { weakKanaIndexes } from "./weakPoints";
 
@@ -31,9 +32,9 @@ interface Match {
 }
 
 /** 試合の番号から、本物のお題で10語の試合を作る（画面の TypingGame と同じ選び方） */
-function matchOf(seed: number): Match {
-  const topics = pickMatchItems(TOPICS, seed);
-  const course = buildMatchCourse(topics.map((topic) => basicStrokeProgress(topic.reading)));
+function matchOf(seed: number, weakKeys: readonly string[] = []): Match {
+  const topics = pickPracticeItems(TOPICS, seed, { practiceKeys: weakKeys, avoidIds: [] }, (topic) => japaneseKit.typedKeys(topic.reading));
+  const course = buildMatchCourse(topics.map((topic) => shownStrokeProgress(topic.reading)));
   return { topics, course };
 }
 
@@ -156,7 +157,7 @@ describe("1試合を通した CPU の進み方（本物のお題・小数の時�
 
 /**
  * 画面（TypingBoard）と同じ決まりで、弱点を全部ミスなしで打ったときに CPU が止まる区間を作る。
- * 自分は CPU と同じ動き方（同じ反応時間・同じ速さ）で、基本の打ち方を打つとする。
+ * 自分は CPU と同じ動き方（同じ反応時間・同じ速さ）で、画面に見せている打ち方を打つとする。
  * @param cap ひるみの合計の上限
  */
 function stunsWhenAllWeakHit(match: Match, pace: CpuPace, weakKeys: readonly string[], cap: number) {
@@ -166,7 +167,7 @@ function stunsWhenAllWeakHit(match: Match, pace: CpuPace, weakKeys: readonly str
   const hitTimes: number[] = [];
   let keysBefore = 0;
   for (const topic of match.topics) {
-    const progress = basicStrokeProgress(topic.reading);
+    const progress = shownStrokeProgress(topic.reading);
     const weak = weakKanaIndexes(topic.reading, weakKeys);
     for (const index of weak) {
       // そのかなを打ち終えるキー（打ち切ったかなの数が、初めてそのかなを超えるキー）
@@ -195,18 +196,16 @@ describe("弱点のひるみの上限（おぐこう確定 2026-11-07。本物�
   const WEAK_KEYS = ["e", "k"] as const;
   const NORMAL = cpuPaceOf("normal");
 
-  it("苦手キーが E・K の試合は、弱点が多い（上限が要る前提が、お題を変えても崩れていないか）", () => {
-    for (let seed = 0; seed < 30; seed += 1) {
-      const { hits } = stunsWhenAllWeakHit(matchOf(seed), NORMAL, WEAK_KEYS, CAP);
-      // 上限 1.0秒 ÷ 1回 0.2秒 = 5回。どの試合も、それより多く弱点がある
-      expect(hits, `試合 ${seed}`).toBeGreaterThan(CAP / STUN);
-    }
+  it("苦手キーが E・K の試合は、ほとんどで弱点が上限より多い（上限が要る前提が、お題を変えても崩れていないか）", () => {
+    const hits = Array.from({ length: 30 }, (_, seed) => stunsWhenAllWeakHit(matchOf(seed, WEAK_KEYS), NORMAL, WEAK_KEYS, CAP).hits);
+    // 上限 1.0秒 ÷ 1回 0.2秒 = 5回。お題を300個に増やしてからは、弱点の少ない試合もたまに混ざる
+    expect(hits.filter((count) => count > CAP / STUN).length).toBeGreaterThanOrEqual(24);
   });
 
   it("上限が無いと、同じ速さの CPU が 1.0秒より長く止まる試合がある（上限を入れた理由）", () => {
     let longest = 0;
     for (let seed = 0; seed < 30; seed += 1) {
-      const match = matchOf(seed);
+      const match = matchOf(seed, WEAK_KEYS);
       const { stuns } = stunsWhenAllWeakHit(match, NORMAL, WEAK_KEYS, Number.POSITIVE_INFINITY);
       const delay =
         cpuFinishMs(NORMAL, match.course.strokes.length, stuns) - cpuFinishMs(NORMAL, match.course.strokes.length);
@@ -217,7 +216,7 @@ describe("弱点のひるみの上限（おぐこう確定 2026-11-07。本物�
 
   it("上限があると、弱点を全部ミスなしで打っても、CPU の遅れはどの試合・どの速さでも 1.0秒まで", () => {
     for (let seed = 0; seed < 30; seed += 1) {
-      const match = matchOf(seed);
+      const match = matchOf(seed, WEAK_KEYS);
       for (const pace of PACES) {
         const { stuns } = stunsWhenAllWeakHit(match, pace, WEAK_KEYS, CAP);
         const plain = cpuFinishMs(pace, match.course.strokes.length);
@@ -231,7 +230,10 @@ describe("弱点のひるみの上限（おぐこう確定 2026-11-07。本物�
 
   it("弱点が上限より多い試合では、ひるみの合計がちょうど上限になる（◆ が ◇ に変わる条件）", () => {
     for (let seed = 0; seed < 30; seed += 1) {
-      const { stuns } = stunsWhenAllWeakHit(matchOf(seed), NORMAL, WEAK_KEYS, CAP);
+      const { hits, stuns } = stunsWhenAllWeakHit(matchOf(seed, WEAK_KEYS), NORMAL, WEAK_KEYS, CAP);
+      if (hits <= CAP / STUN) {
+        continue;
+      }
       // 自分の打つ時刻は小数（1キー 266.66…ミリ秒）。それでも合計は 1000 ちょうど
       expect(totalStunMs(stuns), `試合 ${seed}`).toBe(CAP);
     }

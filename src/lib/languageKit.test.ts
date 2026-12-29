@@ -17,8 +17,8 @@ describe("languageKit", () => {
     expect(englishStrokeProgress("Go up")).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it("日本語の CPU の進み方は、今までどおり（基本の打ち方で、し は si の2キー）", () => {
-    expect(japaneseKit.strokeProgress("しか")).toEqual([0, 1, 1, 2]);
+  it("日本語の CPU は、画面に見せている打ち方の打数で進む（し は shi の3キー、2026-12-29）", () => {
+    expect(japaneseKit.strokeProgress("しか")).toEqual([0, 0, 1, 1, 2]);
   });
 
   it("英語の弱点の印は、苦手キーで打つ文字に付く。大文字も同じキーとして見る", () => {

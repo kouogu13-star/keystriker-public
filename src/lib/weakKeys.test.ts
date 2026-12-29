@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SessionMiss, SessionRecord, SessionRecordV2 } from "@/types/typing";
 // テスト実行（Vitest）には @/ の別名の設定が無いので、実体を読み込むものは相対パスにする
-import { WEAK_RECENT_COUNT, weakKeysFrom } from "./weakKeys";
+import { practiceKeysFrom, WEAK_RECENT_COUNT, weakKeysFrom } from "./weakKeys";
 
 /**
  * お題にキーが出てきた回数と、ミスした押すべきキーの一覧から、版2の記録を作る。
@@ -114,5 +114,23 @@ describe("weakKeysFrom", () => {
     const growing: SessionRecordV2 = { ...play({ h: 3 }, ["h"]), cpu: { kind: "growing", wpm: 40, reactionMs: 500 } };
     const fast: SessionRecordV2 = { ...play({ h: 2 }, ["h"]), cpu: { kind: "fixed", speed: "fast", wpm: 70, reactionMs: 400 } };
     expect(weakKeysFrom([growing, fast]).map((weak) => weak.key)).toEqual(["h"]);
+  });
+});
+
+describe("practiceKeysFrom（次の試合に多めに入れるキー）", () => {
+  it("苦手キーが先。空きがあれば、打った回数が足りないままミスしているキーを足す", () => {
+    const record = play({ a: 10, z: 1, f: 2, k: 10 }, ["a", "a", "z", "f"]);
+    expect(weakKeysFrom([record]).map((weak) => weak.key)).toEqual(["a"]);
+    expect(practiceKeysFrom([record])).toEqual(["a", "z", "f"]);
+  });
+
+  it("5回打ってミスが1回だけなら、苦手ではないと分かったので外れる", () => {
+    expect(practiceKeysFrom([play({ z: 1 }, ["z"]), play({ z: 4 })])).toEqual([]);
+  });
+
+  it("多くて3つ。記録やミスが無ければ空", () => {
+    expect(practiceKeysFrom([play({ z: 1, f: 1, w: 1, p: 1 }, ["z", "f", "w", "p"])])).toHaveLength(3);
+    expect(practiceKeysFrom([])).toEqual([]);
+    expect(practiceKeysFrom([play({ a: 5 })])).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 // CPU ライバルの進み方を計算する。
-// CPU は、お題を「基本の打ち方」で打つ。動き方は1つだけ（おぐこう確定 2026-10-23）:
+// CPU は、お題を「画面に見せている打ち方」で打つ。動き方は1つだけ（おぐこう確定 2026-10-23）:
 //   反応時間（reactionMs）の時刻に1キー目を押し、その後は決まった速さ（WPM）のまま一定のペースで打つ。
 //   k キー目を押すのは「反応時間 + (k − 1) × 1キーの時間」。1キーの時間 = 60,000 ÷ (WPM × 5) ミリ秒
 // 固定の3段階（反応 0.4秒）も、成長する CPU（自分の記録から決めた反応時間と WPM）も、この同じ関数で動かす。
@@ -298,7 +298,7 @@ function keyPressedAtMs(pace: CpuPace, key: number): number {
  * CPU が、いま何かな打ち切ったか。
  * @param elapsedMs カウントダウンの 0 からの経過ミリ秒。反応時間より前は 0かな
  * @param pace CPU の動き方
- * @param progress 基本の打ち方で、1キーごとの「打ち切ったかなの数」（basicStrokeProgress の返り値）
+ * @param progress 画面に見せている打ち方で、1キーごとの「打ち切ったかなの数」（shownStrokeProgress の返り値）
  * @param stuns CPU が止まっている区間（stunIntervals）。止まっている間は進まない
  * @param rushes CPU が加速している区間（BATTLE RACE の加速攻撃）。通常レースでは空
  * @throws InvalidWpmError wpm が 0 以下、または数でないとき
@@ -360,7 +360,7 @@ export function cpuNextChangeMs(
  * 止まっていた時間は、重なった分を二重に数えない（stunIntervals でまとめてある）。
  * ゴールした後に始まった区間は、足さない（おぐこう確定 2026-10-26）
  * @param pace CPU の動き方
- * @param totalKeys 基本の打ち方のキー数（basicStrokeProgress の返り値の長さ）
+ * @param totalKeys 画面に見せている打ち方のキー数（shownStrokeProgress の返り値の長さ）
  * @param stuns CPU が止まっている区間（stunIntervals）
  * @param rushes CPU が加速している区間（BATTLE RACE の加速攻撃）。ゴールした後に始まった区間は、タイムに効かない
  * @throws InvalidWpmError wpm が 0 以下、または数でないとき

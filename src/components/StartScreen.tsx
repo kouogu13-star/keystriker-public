@@ -146,7 +146,8 @@ function RivalCard({ m, value, selected, onSelect, name, detail, en, note }: Riv
         {en}
       </span>
       <span className={styles.cardName}>{name}</span>
-      <span className={styles.cardDetail}>{detail}</span>
+      {/* 数字の無い文（最初の3語で合わせる、など）は、見出しの極太の字だと潰れて読めないので、本文の字で出す */}
+      <span className={/WPM/u.test(detail) ? styles.cardDetail : `${styles.cardDetail} ${styles.cardDetailText}`}>{detail}</span>
       <span className={styles.cardNote}>{note}</span>
       {selected ? <span className={styles.selectedTag}>{m.selectedTag}</span> : null}
     </label>
