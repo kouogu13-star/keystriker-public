@@ -9,10 +9,11 @@
 //     合計の上限 1.5秒は変えない（◆ を打たない人の効き方は今までと同じ）
 //     （0.15秒・合計 1.0秒の案だと、CPU 40 WPM で 0.5キー分しか止まらず、画面で見えなかった）
 //   - CPU の加速攻撃: 1試合に1回。ガードする語を試合の最初に決めて見せておき、その1つ前の語で「次に来る」と予告する。
-//     ガードの語は、ミス1回までなら打ち切ればガード成功。2回目のミスの瞬間にガード失敗で、そこから CPU が3秒間 1.3倍の速さで進む
+//     ガードの語は、ミス1回までなら打ち切ればガード成功。2回目のミスの瞬間にガード失敗で、そこから CPU が3秒間（12打ぶん）1.3倍の速さで進む
 //     （はじめは「ミスなし」だったが、ミスの多い人はガードに7割前後失敗し、通常レースより勝てなくなる試算になったため、
 //      ミス1回までに広げた。おぐこうが判断を任せた、2026-11-23）
 //   - 攻撃も防御も、自分のキー入力や判定は止めない・遅らせない（変えるのは CPU の進み方だけ）。攻撃や防御のための別のキーも無い
+//   - ひるみと加速の秒数は CPU が 48 WPM のとき。ほかの速さでは、同じ打数ぶんになるよう伸び縮みさせる（effectScale、2026-12-29）
 // 通常レース（mode が "race"）の CPU の止まり方は、今までの stunIntervals と同じ結果になる（matchStuns）。
 
 import type { GameMode } from "@/types/typing";
@@ -27,7 +28,30 @@ export const COMBO_WORDS_PER_ATTACK = 3;
  * 攻撃がほぼ見えないルールになっていたため、ガードと同じ「ミス1回まで」にそろえた（2026-11-29）
  */
 export const COMBO_MISSES_ALLOWED = 1;
-/** コンボ攻撃1回で CPU がひるむ時間（ミリ秒） */
+/**
+ * ひるみと加速の時間の基準にする CPU の速さ（WPM）。下の時間は、どれもこの速さの CPU に当てたときのもの（2026-12-29）。
+ * 48 WPM は1打が 250ミリ秒なので、0.5秒は2打ぶん、1.5秒は6打ぶん。
+ * 前はどの速さの CPU にも同じ秒数だったので、14秒で終わる速い人には1割、70秒かかる人には2% しか効かず、
+ * 成長する CPU に勝てる割合が、打つ速さで大きく違っていた。CPU の速さに合わせて伸び縮みさせ、同じ打数ぶん効くようにする
+ */
+export const EFFECT_BASE_WPM = 48;
+/** 伸び縮みの範囲（倍）。極端に遅い・速い CPU で、長すぎて止まって見えたり、短すぎて気づけなかったりしないように */
+export const EFFECT_SCALE_MIN = 0.3;
+export const EFFECT_SCALE_MAX = 6;
+
+/**
+ * その速さの CPU に当てるときの、ひるみと加速の時間の倍率。
+ * 0.01 きざみにする。0.2秒・0.5秒・1.5秒などに掛けた長さがどれも整数のミリ秒になり、
+ * 上限までの残りに数ミリ秒の端数が出ない（端数が残ると、CPU がほとんど止まらないのに「ひるんだ」と出ていた）
+ */
+export function effectScale(cpuWpm: number): number {
+  const scale = EFFECT_BASE_WPM / cpuWpm;
+  return Number.isFinite(scale)
+    ? Math.round(Math.min(EFFECT_SCALE_MAX, Math.max(EFFECT_SCALE_MIN, scale)) * 100) / 100
+    : 1;
+}
+
+/** コンボ攻撃1回で CPU がひるむ時間（ミリ秒。EFFECT_BASE_WPM のとき。2打ぶん） */
 export const COMBO_ATTACK_STUN_MS = 500;
 /** BATTLE RACE で CPU がひるむ時間の合計の上限（◆ とコンボ攻撃を合わせて。ミリ秒） */
 export const BATTLE_STUN_TOTAL_CAP_MS = 1500;
@@ -240,6 +264,12 @@ export function guardView(phase: GuardPhase, status: GuardStatus): GuardView {
 export type AttackResult = "hit" | "capped" | "cpuFinished";
 
 /**
+ * CPU が止まったと言える、いちばん短い時間（ミリ秒）。攻撃で延びたのがこれより短いときは、上限で効かなかったと伝える。
+ * ◆ のひるみが重なると、上限までの残りが半端に少なくなることがあるため
+ */
+export const VISIBLE_STUN_MS = 50;
+
+/**
  * コンボ攻撃の結果を決める。
  * @param cpuRunning 攻撃が出た時刻に、CPU がまだゴールしていないか
  * @param stunBeforeMs 攻撃を足す前の、止まる時間の合計
@@ -249,17 +279,17 @@ export function attackResult(cpuRunning: boolean, stunBeforeMs: number, stunAfte
   if (!cpuRunning) {
     return "cpuFinished";
   }
-  return stunAfterMs > stunBeforeMs ? "hit" : "capped";
+  return stunAfterMs - stunBeforeMs >= VISIBLE_STUN_MS ? "hit" : "capped";
 }
 
 /** ◆（苦手キー）だけで止まる時間の合計の上限（試合の種類ごと）。通常レースは 1.0秒、BATTLE RACE は 0.5秒 */
-export function weakStunCapMs(mode: GameMode): number {
-  return mode === "battle" ? BATTLE_WEAK_STUN_TOTAL_CAP_MS : WEAK_POINT_STUN_TOTAL_CAP_MS;
+export function weakStunCapMs(mode: GameMode, scale = 1): number {
+  return Math.round((mode === "battle" ? BATTLE_WEAK_STUN_TOTAL_CAP_MS : WEAK_POINT_STUN_TOTAL_CAP_MS) * scale);
 }
 
 /** ◆（苦手キー）だけで止まった区間。1回 0.2秒、合計は weakStunCapMs まで */
-function weakStuns(mode: GameMode, weakStartsMs: readonly number[]): StunInterval[] {
-  return stunIntervals(weakStartsMs, WEAK_POINT_STUN_MS, weakStunCapMs(mode));
+function weakStuns(mode: GameMode, weakStartsMs: readonly number[], scale: number): StunInterval[] {
+  return stunIntervals(weakStartsMs, WEAK_POINT_STUN_MS * scale, weakStunCapMs(mode, scale));
 }
 
 /**
@@ -267,28 +297,30 @@ function weakStuns(mode: GameMode, weakStartsMs: readonly number[]): StunInterva
  * 通常レースは ◆ だけ（今までと同じ計算）。BATTLE RACE は、上限（0.5秒）をかけた ◆ の区間とコンボ攻撃を重ね、合計を 1.5秒までにする
  * @param weakStartsMs ◆ をミスなしで打ち終えた時刻（0 からのミリ秒）
  * @param attackStartsMs コンボ攻撃が出た時刻（0 からのミリ秒）。通常レースでは使わない
+ * @param scale 時間の倍率（effectScale）
  */
 export function matchStuns(
   mode: GameMode,
   weakStartsMs: readonly number[],
   attackStartsMs: readonly number[],
+  scale = 1,
 ): StunInterval[] {
-  const weak = weakStuns(mode, weakStartsMs);
+  const weak = weakStuns(mode, weakStartsMs, scale);
   if (mode !== "battle") {
     return weak;
   }
   return stunIntervalsOf(
     [
       ...weak.map((stun) => ({ startMs: stun.startMs, lengthMs: stun.endMs - stun.startMs })),
-      ...attackStartsMs.map((startMs) => ({ startMs, lengthMs: COMBO_ATTACK_STUN_MS })),
+      ...attackStartsMs.map((startMs) => ({ startMs, lengthMs: COMBO_ATTACK_STUN_MS * scale })),
     ],
-    BATTLE_STUN_TOTAL_CAP_MS,
+    Math.round(BATTLE_STUN_TOTAL_CAP_MS * scale),
   );
 }
 
 /** ◆ だけで止まった時間の合計（◆ の上限をかけた後）。◆ を ◇ に変えるかの判定に使う */
-export function weakStunTotalMs(mode: GameMode, weakStartsMs: readonly number[]): number {
-  return totalStunMs(weakStuns(mode, weakStartsMs));
+export function weakStunTotalMs(mode: GameMode, weakStartsMs: readonly number[], scale = 1): number {
+  return totalStunMs(weakStuns(mode, weakStartsMs, scale));
 }
 
 /**
@@ -296,11 +328,11 @@ export function weakStunTotalMs(mode: GameMode, weakStartsMs: readonly number[])
  * ◆ だけの合計が、その試合の ◆ の上限（通常レース 1.0秒、BATTLE RACE 0.5秒）に届いたとき。
  * BATTLE RACE では、◆ とコンボ攻撃を合わせた合計が 1.5秒に届いたときも
  */
-export function weakPointsSpent(mode: GameMode, weakStunMs: number, stuns: readonly StunInterval[]): boolean {
-  if (weakStunMs >= weakStunCapMs(mode)) {
+export function weakPointsSpent(mode: GameMode, weakStunMs: number, stuns: readonly StunInterval[], scale = 1): boolean {
+  if (weakStunMs >= weakStunCapMs(mode, scale)) {
     return true;
   }
-  return mode === "battle" && totalStunMs(stuns) >= BATTLE_STUN_TOTAL_CAP_MS;
+  return mode === "battle" && totalStunMs(stuns) >= Math.round(BATTLE_STUN_TOTAL_CAP_MS * scale);
 }
 
 /** ひるみの合計の上限（試合の種類ごと） */
@@ -317,9 +349,10 @@ export function appliedWeakStuns(
   mode: GameMode,
   weakStartsMs: readonly number[],
   stuns: readonly StunInterval[],
+  scale = 1,
 ): StunInterval[] {
   const applied: StunInterval[] = [];
-  for (const weak of weakStuns(mode, weakStartsMs)) {
+  for (const weak of weakStuns(mode, weakStartsMs, scale)) {
     for (const stun of stuns) {
       const startMs = Math.max(weak.startMs, stun.startMs);
       const endMs = Math.min(weak.endMs, stun.endMs);
@@ -336,14 +369,15 @@ export function appliedWeakStunMs(
   mode: GameMode,
   weakStartsMs: readonly number[],
   stuns: readonly StunInterval[],
+  scale = 1,
 ): number {
-  return totalStunMs(appliedWeakStuns(mode, weakStartsMs, stuns));
+  return totalStunMs(appliedWeakStuns(mode, weakStartsMs, stuns, scale));
 }
 
 /** ガードに失敗した時刻から、CPU が加速する区間を作る（時刻は整数のミリ秒に丸める） */
-export function cpuRushFrom(atMs: number): RushInterval {
+export function cpuRushFrom(atMs: number, scale = 1): RushInterval {
   const startMs = Math.round(atMs);
-  return { startMs, endMs: startMs + CPU_RUSH_MS, rate: CPU_RUSH_RATE };
+  return { startMs, endMs: startMs + Math.round(CPU_RUSH_MS * scale), rate: CPU_RUSH_RATE };
 }
 
 /**

@@ -26,6 +26,7 @@ import {
   battleStep,
   battleTimeEffect,
   cpuRushFrom,
+  effectScale,
   matchStuns,
   pickGuardWord,
   startBattle,
@@ -68,7 +69,7 @@ import {
 } from "@/lib/raceFlow";
 import type { FinishedPlay } from "@/lib/sessionRecord";
 import { buildMatchCourse, locateKana, type MatchCourse } from "@/lib/match";
-import { playSound, type SoundName } from "@/lib/sound";
+import { keyPitchRate, playSound, resultSoundOf, type SoundName } from "@/lib/sound";
 import { weakHitsOnKey } from "@/lib/weakPoints";
 import { weakKeysInMatch, type LanguageKit } from "@/lib/languageKit";
 import { computeStats } from "@/lib/stats";
@@ -393,7 +394,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
   // ひるみの合計が上限に届いたか。届いたら弱点を打っても CPU は止まらないので、◆ を ◇ に変えて伝える
   // （効かない ◆ が残っていると、遊ぶ人には何が起きたか分からないため。おぐこう確定 2026-11-07）。
   // BATTLE RACE では、◆ だけの上限（0.5秒）か、◆ とコンボ攻撃を合わせた上限（1.5秒）に届いたら ◇ にする（battleRace.ts）
-  const weakSpent = weakPointsSpent(mode, weakStunMs, stuns);
+  const weakSpent = weakPointsSpent(mode, weakStunMs, stuns, effectScale(cpuPace.wpm));
   const stunsRef = useRef<readonly StunInterval[]>([]);
   // 弱点を打った時刻（0 からのミリ秒）。ここから matchStuns で区間を作り直す
   const stunStartsRef = useRef<number[]>([]);
@@ -427,6 +428,8 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
   const missedKanaRef = useRef<Set<number>>(new Set<number>());
   // この語で正しく打ったキー（日本語のローマ字の行の、打てた分。語が変わったら空にする）
   const romajiTypedRef = useRef("");
+  // ミスなしで続けて打った数。打鍵音の高さに使う（語をまたいで数え、ミスで 0 に戻す）
+  const cleanStreakRef = useRef(0);
   // いま CPU が止まっているか（「ひるみ！」を出す）
   const [cpuStunned, setCpuStunned] = useState(false);
   // 競走中だけ CPU を動かす。0 の時刻からの経過時間で位置を計算し、次に動く時刻まで待つ（cpuNextChangeMs）。
@@ -598,6 +601,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
       if (result.isCorrect) {
         romajiTypedRef.current += event.key.toLowerCase();
       }
+      cleanStreakRef.current = result.isCorrect ? cleanStreakRef.current + 1 : 0;
 
       // 3語打ち終えたら、ここまでの打ち方で CPU の速さを決める。下の弱点や攻撃の処理より先に決める
       if (calibratingRef.current && result.isFinished && currentWord + 1 >= CALIBRATION_WORDS && atKey.phase === "racing") {
@@ -615,8 +619,16 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
         }
         calibratingRef.current = false;
         setCalibrating(false);
+        // 測っている間に打った弱点のひるみも、決まった速さに合わせた長さで数え直す
+        const scale = effectScale(cpuPaceRef.current.wpm);
+        const rescaled = matchStuns(mode, stunStartsRef.current, attackStartsRef.current, scale);
+        stunsRef.current = rescaled;
+        setStuns(rescaled);
+        setWeakStunMs(weakStunTotalMs(mode, stunStartsRef.current, scale));
       }
       const pace = cpuPaceRef.current;
+      // ひるみと加速の長さを、CPU の速さに合わせる倍率（battleRace.ts）
+      const scale = effectScale(pace.wpm);
       // CPU がまだゴールしていないか。測っている間は必ず走っている（自分と同じ速さと出遅れで走らせるので、3語のうちにゴールしない）
       const isCpuRunningAt = (ms: number): boolean =>
         calibratingRef.current ||
@@ -641,12 +653,12 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
         // CPU がもう試合を打ち切っていたら、止めない（タイムも変わらない）
         if (isCpuRunningAt(hitAtMs)) {
           stunStartsRef.current.push(hitAtMs);
-          const nextStuns = matchStuns(mode, stunStartsRef.current, attackStartsRef.current);
+          const nextStuns = matchStuns(mode, stunStartsRef.current, attackStartsRef.current, scale);
           // 上限に届いていたら合計は増えない。そのときはひるみの音を鳴らさない（止まっていないのに鳴ると嘘になる）
           stunned = totalStunMs(nextStuns) > totalStunMs(stunsRef.current);
           stunsRef.current = nextStuns;
           setStuns(nextStuns);
-          setWeakStunMs(weakStunTotalMs(mode, stunStartsRef.current));
+          setWeakStunMs(weakStunTotalMs(mode, stunStartsRef.current, scale));
         }
       }
 
@@ -669,7 +681,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
           const stunBeforeMs = totalStunMs(stunsRef.current);
           if (cpuRunning) {
             attackStartsRef.current.push(atMs);
-            const nextStuns = matchStuns(mode, stunStartsRef.current, attackStartsRef.current);
+            const nextStuns = matchStuns(mode, stunStartsRef.current, attackStartsRef.current, scale);
             stunsRef.current = nextStuns;
             setStuns(nextStuns);
           }
@@ -684,7 +696,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
         // CPU がもうゴールしていたら加速しないので、加速の音も鳴らさない（鳴ると嘘になる。ミスの音のままにする）
         const rushApplied = step.guardFailed && cpuRunning;
         if (rushApplied) {
-          const nextRushes = [cpuRushFrom(atMs)];
+          const nextRushes = [cpuRushFrom(atMs, scale)];
           rushesRef.current = nextRushes;
           setRushes(nextRushes);
           battleSound = "rush";
@@ -723,7 +735,9 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
         }
       }
       if (!result.isFinished) {
-        playSound(battleSound ?? (stunned ? "stun" : result.isCorrect ? "key" : "miss"));
+        const sound = battleSound ?? (stunned ? "stun" : result.isCorrect ? "key" : "miss");
+        // 打鍵音だけ、ミスなしが続くほど高くする（sound.ts の keyPitchRate）
+        playSound(sound, sound === "key" ? keyPitchRate(cleanStreakRef.current) : 1);
       }
 
       // 打ち切ったら、タイムを決める。打ち切ったキーを押した時刻は event.timeStamp（performance.now と同じ時計）。
@@ -749,7 +763,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
             // BATTLE RACE で加速していた分は、タイムが縮む
             cpuFinishMs(pace, course.strokes.length, stunsRef.current, rushesRef.current),
           );
-          playSound(race.outcome === "win" ? "win" : "lose");
+          playSound(resultSoundOf(race.outcome));
           // 記録の保存は親に任せる。最初のキーの時刻は、打ち切ったキーより前に必ず入っている
           const firstKeyAt = firstKeyAtRef.current ?? finishedRace.finishAt;
           reactionMs = elapsedMsBetween(finishedRace.zeroAt, firstKeyAt);
@@ -786,7 +800,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
                 weak: weakByWord.some((indexes) => indexes.size > 0)
                   ? {
                       hits: weakHitCountRef.current,
-                      stunMs: appliedWeakStunMs(mode, stunStartsRef.current, stunsRef.current),
+                      stunMs: appliedWeakStunMs(mode, stunStartsRef.current, stunsRef.current, scale),
                       keys: shownWeakKeys,
                     }
                   : null,
@@ -798,7 +812,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
                         battleTimeEffect(
                           (stuns, rushes) => cpuFinishMs(pace, course.strokes.length, stuns, rushes),
                           stunsRef.current,
-                          appliedWeakStuns(mode, stunStartsRef.current, stunsRef.current),
+                          appliedWeakStuns(mode, stunStartsRef.current, stunsRef.current, scale),
                           rushesRef.current,
                         ),
                         rushesRef.current.length > 0,

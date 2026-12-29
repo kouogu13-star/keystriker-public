@@ -6,9 +6,8 @@ import { TOPICS, TOPICS_EN, topicsFor, type TopicCategory } from "./topics";
 const CATEGORIES: readonly TopicCategory[] = ["it", "jobHunting", "sports", "games", "entertainment"];
 
 describe("TOPICS_EN（英語のお題）", () => {
-  it("5カテゴリ × 各20個で、合計100個。日本語のお題と同じ数（gameFlow がお題の数を1つだけ持つため）", () => {
+  it("5カテゴリ × 各20個で、合計100個（日本語は 300個。試合の語は言語ごとの一覧から選ぶので、数は違ってよい）", () => {
     expect(TOPICS_EN).toHaveLength(100);
-    expect(TOPICS_EN).toHaveLength(TOPICS.length);
     for (const category of CATEGORIES) {
       expect(TOPICS_EN.filter((topic) => topic.category === category), category).toHaveLength(20);
     }

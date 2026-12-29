@@ -12,14 +12,14 @@ import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } fr
 import { kitFor } from "@/lib/languageKit";
 import { getLanguage, getServerLanguage, setLanguage, subscribeLanguage } from "@/lib/languagePreference";
 import { createBrowserSessionRepository } from "@/lib/localSessionRepository";
-import { matchSeed, pickMatchItems } from "@/lib/match";
+import { matchSeed, pickPracticeItems, recentTopicIds, type PickHints } from "@/lib/match";
 import { rankOf } from "@/lib/matchRecord";
 import { cpuSpeedName, getMessages } from "@/lib/messages";
 import { prepareSound } from "@/lib/sound";
 import { classifyStorageError, nextStorageFailed } from "@/lib/storageStatus";
 import { buildSessionRecord, createSessionId, type FinishedPlay } from "@/lib/sessionRecord";
 import { TOPICS, topicsFor } from "@/lib/topics";
-import { weakKeysFrom } from "@/lib/weakKeys";
+import { practiceKeysFrom, weakKeysFrom } from "@/lib/weakKeys";
 import type { GameMode, SessionRecord } from "@/types/typing";
 import { RecordScreen } from "./RecordScreen";
 import { StartScreen } from "./StartScreen";
@@ -31,6 +31,17 @@ import { TypingBoard } from "./TypingBoard";
  */
 function reducer(state: GameState, action: GameAction): GameState {
   return nextGameState(state, action, TOPICS.length);
+}
+
+const NO_HINTS: PickHints = { practiceKeys: [], avoidIds: [] };
+
+/** 記録から、次の試合の語を選ぶ手がかりを作る */
+function hintsFrom(records: readonly SessionRecord[] | null): PickHints {
+  const loaded = records ?? [];
+  return {
+    practiceKeys: practiceKeysFrom(loaded),
+    avoidIds: recentTopicIds(loaded.map((record) => record.topicId)),
+  };
 }
 
 export function TypingGame() {
@@ -64,6 +75,8 @@ export function TypingGame() {
   // 打つ言葉（日本語 / 英語）。スタート画面のヘッダーで選び直せる。前に選んだ言葉は languagePreference.ts が覚えている
   // （サーバーで画面を作るときは日本語。ブラウザで読み直して、選んだ言葉に変わる）
   const language = useSyncExternalStore(subscribeLanguage, getLanguage, getServerLanguage);
+  // 語を選ぶときに考えに入れる苦手キーと直前の語。試合の途中や結果の画面で記録が増えても、次の試合まで変えない
+  const [pickHints, setPickHints] = useState<PickHints | null>(null);
   // 試合の種類（通常レース / BATTLE RACE、2026-11-23）。スタート画面で選ぶ。ここで持つので、「速さを変える」で戻っても覚えている
   const [mode, setMode] = useState<GameMode>("race");
 
@@ -104,8 +117,9 @@ export function TypingGame() {
     prepareSound();
     setGrowth(null);
     setMatchCount((count) => count + 1);
+    setPickHints(hintsFrom(records));
     dispatch({ type: "next" });
-  }, []);
+  }, [records]);
   // 固定の速さで遊んでいて、成長する CPU の強さが決まった回の結果から、そのまま成長する CPU との試合に進む（2026-12-29）。
   // 前は「次の試合」を押す限りずっと同じ速さのままで、いちばんの売りに気づかない人が出ていた
   const challengeGrowing = useCallback(() => {
@@ -123,8 +137,10 @@ export function TypingGame() {
     setFocusRecordsButton(false);
     setPickedChoice(choice);
     setGrowth(null);
+    // 最初の試合の語は、スタートを押したときの記録で決める。「速さを変える」で戻ってきたときは、同じ10語のまま
+    setPickHints((current) => current ?? hintsFrom(records));
     dispatch({ type: "start" });
-  }, [choice]);
+  }, [choice, records]);
   // 成長する CPU のいまの強さ（記録を読み込み中は null）。記録を保存するたびに計算し直す
   const growing = useMemo(() => (records === null ? null : growingCpuFrom(records)), [records]);
   // 苦手キー（最近20回の記録から。多くて3つ）。盤面は作ったときの値で弱点の印を決める
@@ -143,8 +159,11 @@ export function TypingGame() {
   const [seedBase] = useState(() => Math.floor(Math.random() * 1_000_000_000));
   // 種の決め方は match.ts の matchSeed に切り出して、単体テストで確かめる
   const matchTopics = useMemo(
-    () => pickMatchItems(topicsFor(language), matchSeed(seedBase, matchCount)),
-    [seedBase, matchCount, language],
+    () =>
+      pickPracticeItems(topicsFor(language), matchSeed(seedBase, matchCount), pickHints ?? NO_HINTS, (topic) =>
+        kitFor(language).typedKeys(topic.reading),
+      ),
+    [seedBase, matchCount, language, pickHints],
   );
   // 記録に残す「何を打ったか」。試合の10語の id をつないだもの
   const topicId = state.phase === "ready" ? null : matchTopics.map((item) => item.id).join(",");

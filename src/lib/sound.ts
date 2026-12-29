@@ -2,8 +2,10 @@
 // ライブラリも素材のファイルも要らず、読み込みの待ちも無い（おぐこう了承 2026-11-01）。
 // 音を消す設定は、この端末の中だけ（localStorage）に覚える。保存できない環境でも、鳴らす・消すは動く。
 
+import type { RaceOutcome } from "./raceResult";
+
 /** 鳴らす音の種類 */
-export type SoundName = "key" | "miss" | "word" | "stun" | "go" | "win" | "lose" | "attack" | "guard" | "rush";
+export type SoundName = "key" | "miss" | "word" | "stun" | "go" | "win" | "draw" | "lose" | "attack" | "guard" | "rush";
 
 /** 1つの音の作り方。音の高さ（Hz）を順に鳴らす */
 interface Tone {
@@ -31,6 +33,8 @@ export const TONES: Record<SoundName, Tone> = {
   go: { wave: "triangle", notes: [1046], step: 0.18, volume: 0.14 },
   // 勝った: 上がる和音のファンファーレ
   win: { wave: "triangle", notes: [523, 659, 784, 1046], step: 0.1, volume: 0.15 },
+  // 引き分け: 同じ高さの2音。上がりも下がりもしないので、勝ちとも負けとも聞こえない（2026-12-29。前は負けの音が鳴っていた）
+  draw: { wave: "triangle", notes: [659, 659], step: 0.14, volume: 0.13 },
   // 負けた: 下がる2音（暗くしすぎない）
   lose: { wave: "triangle", notes: [523, 392], step: 0.16, volume: 0.13 },
   // BATTLE RACE のコンボ攻撃が出た: 上がって叩きつける電子音（ひるみの音より強く、長め）
@@ -40,6 +44,32 @@ export const TONES: Record<SoundName, Tone> = {
   // BATTLE RACE のガード失敗（CPU が加速する）: 低く上がっていく警告の音
   rush: { wave: "sawtooth", notes: [220, 330, 440], step: 0.06, volume: 0.08 },
 };
+
+/** 勝敗ごとの結果の音。全部の勝敗を1つずつ書き、画面の結果と音が食い違わないようにする */
+export function resultSoundOf(outcome: RaceOutcome): "win" | "draw" | "lose" {
+  const sounds: Record<RaceOutcome, "win" | "draw" | "lose"> = {
+    win: "win",
+    draw: "draw",
+    loseClose: "lose",
+    loseFar: "lose",
+  };
+  return sounds[outcome];
+}
+
+/** 打鍵音を1段上げるのに要る、ミスなしで続けて打った数 */
+export const KEY_PITCH_STREAK = 8;
+/** 打鍵音の上がり方（半音の数）。ドレミファソと上がり、そこで止まる。高くしすぎると耳に痛いので5度まで */
+const KEY_PITCH_SEMITONES: readonly number[] = [0, 2, 4, 5, 7];
+
+/**
+ * ミスなしで続けて打つほど、打鍵音を少しずつ高くする倍率（2026-12-29）。ミスしたら元の高さに戻る。
+ * ずっと同じ高さだと、調子よく打てていることが耳から伝わらないため。音量と長さは変えない
+ * @param streak いま打ったキーを入れて、ミスなしで続いている数
+ */
+export function keyPitchRate(streak: number): number {
+  const step = Math.min(KEY_PITCH_SEMITONES.length - 1, Math.max(0, Math.floor(streak / KEY_PITCH_STREAK)));
+  return 2 ** ((KEY_PITCH_SEMITONES[step] ?? 0) / 12);
+}
 
 const MUTED_KEY = "keystriker/muted";
 
@@ -157,8 +187,9 @@ export function prepareSound(): void {
 /**
  * 音を鳴らす。消している設定のとき、音が使えない環境のときは何もしない（ゲームは止めない）。
  * キーの判定の途中（次の語へ進む・打ち切る）で呼ばれるので、ここで投げると画面が更新されずに試合が詰む。だから決して投げない
+ * @param pitchRate 高さの倍率。1 なら一覧のとおり
  */
-export function playSound(name: SoundName): void {
+export function playSound(name: SoundName, pitchRate = 1): void {
   if (isMuted()) {
     return;
   }
@@ -167,7 +198,7 @@ export function playSound(name: SoundName): void {
     return;
   }
   try {
-    scheduleTone(audio, TONES[name]);
+    scheduleTone(audio, TONES[name], pitchRate);
   } catch (error: unknown) {
     // 音を組み立てる途中の失敗（閉じられた AudioContext など）。この1回の音だけあきらめる
     console.error("効果音を鳴らせなかった", error);
@@ -175,14 +206,14 @@ export function playSound(name: SoundName): void {
 }
 
 /** 1つの音を、高さごとに順に鳴らす予定を入れる */
-function scheduleTone(audio: AudioContext, tone: Tone): void {
+function scheduleTone(audio: AudioContext, tone: Tone, pitchRate: number): void {
   const start = audio.currentTime;
   tone.notes.forEach((frequency, index) => {
     const at = start + index * tone.step;
     const oscillator = audio.createOscillator();
     const gain = audio.createGain();
     oscillator.type = tone.wave;
-    oscillator.frequency.setValueAtTime(frequency, at);
+    oscillator.frequency.setValueAtTime(frequency * pitchRate, at);
     // 鳴り始めと終わりで音量をなめらかに変え、「プチッ」という雑音を防ぐ
     gain.gain.setValueAtTime(0.0001, at);
     gain.gain.exponentialRampToValueAtTime(tone.volume, at + 0.005);

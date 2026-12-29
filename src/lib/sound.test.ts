@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isMuted, playSound, setMuted, subscribeMuted, TONES } from "./sound";
+import { isMuted, KEY_PITCH_STREAK, keyPitchRate, playSound, resultSoundOf, setMuted, subscribeMuted, TONES } from "./sound";
 
 describe("TONES", () => {
   it("どの音も、高さが1つ以上あり、音量は小さめ（0 より大きく 0.2 以下）", () => {
@@ -9,6 +9,33 @@ describe("TONES", () => {
       expect(tone.volume).toBeGreaterThan(0);
       expect(tone.volume).toBeLessThanOrEqual(0.2);
     }
+  });
+});
+
+describe("引き分けの音", () => {
+  it("引き分けは専用の音。惜しい負けも大差の負けも、負けの音", () => {
+    expect((["win", "draw", "loseClose", "loseFar"] as const).map(resultSoundOf)).toEqual(["win", "draw", "lose", "lose"]);
+  });
+
+  it("上がりも下がりもしない。勝ちの音とも負けの音とも違う", () => {
+    expect(new Set(TONES.draw.notes).size).toBe(1);
+    expect(TONES.draw.notes).not.toEqual(TONES.lose.notes);
+    expect(TONES.draw.notes).not.toEqual(TONES.win.notes);
+  });
+});
+
+describe("keyPitchRate（ミスなしが続くと、打鍵音が高くなる）", () => {
+  it("打ち始めとミスの直後は元の高さ。続くほど上がり、下がることはない", () => {
+    expect(keyPitchRate(0)).toBe(1);
+    expect(keyPitchRate(KEY_PITCH_STREAK - 1)).toBe(1);
+    expect(keyPitchRate(KEY_PITCH_STREAK)).toBeGreaterThan(1);
+    for (let streak = 1; streak < 200; streak += 1) {
+      expect(keyPitchRate(streak)).toBeGreaterThanOrEqual(keyPitchRate(streak - 1));
+    }
+  });
+
+  it("どれだけ続いても、1.5倍（5度）までで止まる", () => {
+    expect(keyPitchRate(10_000)).toBeCloseTo(1.498, 2);
   });
 });
 

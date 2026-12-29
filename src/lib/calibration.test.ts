@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { basicStrokeProgress } from "../engines/japanese/basicStrokes";
+import { shownStrokeProgress } from "../engines/japanese/basicStrokes";
 import { calibratedPace, CALIBRATION_MAX_WPM, CALIBRATION_MIN_WPM, CALIBRATION_WORDS, pausedMs } from "./calibration";
 import { cpuFinishMs } from "./cpuRival";
 import { MATCH_WORDS, pickMatchItems } from "./match";
@@ -54,7 +54,7 @@ describe("初めての試合が大差にならない", () => {
   it.each(cases)("$wpm WPM、出遅れ $reactionMs ミリ秒、途中の停止 $stopMs ミリ秒でも、差は自分のタイムの1割以内", ({ wpm, reactionMs, stopMs }) => {
     const msPerKey = 12_000 / wpm;
     for (let seed = 0; seed < 50; seed += 1) {
-      const words = pickMatchItems(TOPICS, seed).map((topic) => basicStrokeProgress(topic.reading).length);
+      const words = pickMatchItems(TOPICS, seed).map((topic) => shownStrokeProgress(topic.reading).length);
       const keysUntil = (count: number): number => words.slice(0, count).reduce((sum, keys) => sum + keys, 0);
       const finishAt = (keys: number): number => reactionMs + (keys - 1) * msPerKey + stopMs;
       const firstKeys = keysUntil(CALIBRATION_WORDS);

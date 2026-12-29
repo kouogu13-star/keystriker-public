@@ -1,5 +1,5 @@
 // お題を「基本の打ち方」で打ったときの、1キーごとの進み具合を求める。
-// CPU ライバルは、この打ち方で一定のペースで進む。
+// 弱点の印 ◆ は、この打ち方で決める。CPU ライバルは、画面に見せている打ち方（shownStrokeProgress）で進む。
 //
 // 基本の打ち方は、エンジンの peekExpectedKey（次に押すべきキー）を順に押した打ち方と同じにする。
 // 「ん」を n 1回で打てるか、「っ」を重ね打ちにするか、といった決まりをここに書き直すと、
@@ -23,8 +23,8 @@ interface BasicStroke {
  * エンジンに基本の打ち方（peekExpectedKey の順）で打たせて、1キーごとに記録する。
  * 判定の決まりはエンジンのまま（ここでは書き直さない）
  */
-function typeBasicStrokes(reading: string): BasicStroke[] {
-  const engine = new JapaneseEngine();
+function typeBasicStrokes(reading: string, preferHepburn = false): BasicStroke[] {
+  const engine = new JapaneseEngine({ preferHepburn });
   engine.start(reading, reading);
 
   const strokes: BasicStroke[] = [];
@@ -53,6 +53,20 @@ function typeBasicStrokes(reading: string): BasicStroke[] {
  */
 export function basicStrokeProgress(reading: string): readonly number[] {
   return typeBasicStrokes(reading).map((stroke) => stroke.completedKana);
+}
+
+/**
+ * 画面に見せている打ち方（ヘボン式。shi・tsu・ju）で打ったときの、1キーごとの進み具合。CPU の進み方に使う（2026-12-29）。
+ * 前は CPU だけ基本の打ち方（si・tu・zyu）の打数で走り、見せたとおりに打つ人は1試合に平均2打ぶん不利だった。
+ * si と打つ人は、逆に平均2打ぶん有利になる。見せている打ち方を基準にする
+ */
+export function shownStrokeProgress(reading: string): readonly number[] {
+  return typeBasicStrokes(reading, true).map((stroke) => stroke.completedKana);
+}
+
+/** 画面に見せている打ち方で押すキーの集まり。苦手キーを練習できる語を選ぶのに使う（match.ts） */
+export function shownKeys(reading: string): ReadonlySet<string> {
+  return new Set(typeBasicStrokes(reading, true).map((stroke) => stroke.key));
 }
 
 /**
