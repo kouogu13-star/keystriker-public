@@ -2,7 +2,7 @@
 // 数の整え方（小数1桁、値が無いときの「—」）をここに集めて、単体テストで確かめる。
 
 import type { BattleSummary } from "./battleRace";
-import { GROWING_MAX_REACTION_MS, type GrowthChange } from "./growingCpu";
+import { GROWING_MAX_REACTION_MS, grownSinceFirst, type GrowthChange, type GrowthJourney } from "./growingCpu";
 import type { Messages } from "./messages";
 import { formatTenths, msToTenths, type RaceResult } from "./raceResult";
 import { formatOneDecimal, type SessionStats } from "./stats";
@@ -169,6 +169,26 @@ export function buildGrowthRow(change: GrowthChange, m: Messages): ResultRow {
     value = m.wpmValue(`${before.wpm} → ${after.wpm}`) + m.growthChange(signedDiff(after.wpm - before.wpm));
   }
   return { id: "growth", label: m.raceGrowthLabel, value };
+}
+
+/** この回で成長する CPU が育ったか。育った回だけ、行を目立たせる */
+export function hasGrown(change: GrowthChange): boolean {
+  return change.before.ready && change.after.ready && change.after.wpm > change.before.wpm;
+}
+
+/** 育った道のり（soFar）と、次に育つ条件（next）の文。強さがまだ決まっていなければ null。出会ったときより育っていない間は、道のりを出さない */
+export function buildJourneyNotes(
+  journey: GrowthJourney | null,
+  m: Messages,
+): { readonly soFar: string | null; readonly next: string } | null {
+  if (journey === null) {
+    return null;
+  }
+  const diff = grownSinceFirst(journey);
+  return {
+    soFar: diff > 0 ? m.growthSinceFirst(String(journey.firstWpm), String(diff)) : null,
+    next: m.growthNext(String(journey.matchesToGrow), String(journey.targetWpm)),
+  };
 }
 
 /** 到達した段位の行。まだ決まっていなければ null。この回で上がったら「昇格！」を付ける */

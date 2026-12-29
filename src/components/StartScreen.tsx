@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CpuChoice } from "@/lib/cpuChoice";
 import { CPU_SPEEDS } from "@/lib/cpuSpeed";
-import type { GrowingCpu } from "@/lib/growingCpu";
+import { grownSinceFirst, type GrowingCpu, type GrowthJourney } from "@/lib/growingCpu";
 import { cpuSpeedName, type Messages } from "@/lib/messages";
 import { shouldStartOnKey } from "@/lib/startKey";
 import { browserStorage, hasSeenBattleRules, markBattleRulesSeen } from "@/lib/battleRulesSeen";
@@ -29,6 +29,8 @@ interface StartScreenProps {
   readonly onChoiceChange: (choice: CpuChoice) => void;
   /** 成長する CPU のいまの強さ。記録を読み込み中なら null */
   readonly growing: GrowingCpu | null;
+  /** 成長する CPU が育った道のり。まだ強さが決まっていなければ null */
+  readonly journey: GrowthJourney | null;
   /** ブラウザ内の記録を読み込めなかったか。そのときは成長する CPU が作れないので、理由を伝える */
   readonly storageFailed: boolean;
   /** 「記録を見る」ボタン（RECORD 画面を開く） */
@@ -160,6 +162,7 @@ export function StartScreen({
   choice,
   onChoiceChange,
   growing,
+  journey,
   storageFailed,
   onOpenRecords,
   focusRecordsButton,
@@ -170,6 +173,9 @@ export function StartScreen({
 }: StartScreenProps) {
   const startButtonRef = useRef<HTMLButtonElement>(null);
   const recordsButtonRef = useRef<HTMLButtonElement>(null);
+  // 出会ったときより育っていたら、成長する CPU のカードの一言を、どれだけ育ったかに変える
+  const grownBy = journey === null ? 0 : grownSinceFirst(journey);
+  const grownNote = journey !== null && grownBy > 0 ? { note: m.growthSinceFirstShort(String(journey.firstWpm), String(grownBy)) } : {};
   // 最初のフォーカスをどちらに当てるかは、表示したときの値で決める（後から値が変わっても、フォーカスを動かさない）
   const [initialFocusRecords] = useState(focusRecordsButton);
   // BATTLE RACE のルールの窓を開いているか（BattleRulesDialog）
@@ -309,6 +315,7 @@ export function StartScreen({
             name={m.speedGrowing}
             detail={growingDetail(growing, m)}
             {...rivalLabels("growing", m)}
+            {...grownNote}
           />
         </div>
       </fieldset>

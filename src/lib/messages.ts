@@ -47,6 +47,12 @@ export interface Messages {
   readonly growthChange: (value: string) => string;
   /** この回で、成長する CPU が初めて作れたとき。value は WPM の数 */
   readonly growthStarted: (value: string) => string;
+  readonly growthTag: string;
+  readonly growthSinceFirst: (first: string, diff: string) => string;
+  readonly growthSinceFirstShort: (first: string, diff: string) => string;
+  readonly growthNext: (matches: string, wpm: string) => string;
+  readonly growthNews: (from: string, to: string) => string;
+  readonly growthNewsStarted: (value: string) => string;
   /** CPU が止まっている間、CPU のカーソルに添える文字 */
   readonly cpuStunnedLabel: string;
   /** CPU が止まったことを伝える文（読み上げにも伝わる） */
@@ -332,6 +338,12 @@ const ja: Messages = {
   raceGrowthLabel: "成長する CPU",
   growthChange: (value) => `（${value}）`,
   growthStarted: (value) => `${value} WPM（ここから成長）`,
+  growthTag: "成長！",
+  growthSinceFirst: (first, diff) => `出会ったときは ${first} WPM。ここまで +${diff} 育った`,
+  growthSinceFirstShort: (first, diff) => `出会ったときの ${first} から +${diff} 育った`,
+  growthNext: (matches, wpm) => `あと ${matches} 回、${wpm} WPM 以上で打つと CPU が育つ`,
+  growthNews: (from, to) => `CPU が成長した！ ${from} → ${to} WPM`,
+  growthNewsStarted: (value) => `CPU の強さが決まった ${value} WPM`,
   storageFailed: "記録を保存できない（ブラウザの設定のため）。遊ぶのは続けられるよ",
   resultWeakHitsLabel: "弱点ヒット",
   resultWeakKeysHeading: "いまの苦手キー（CPU の弱点）",
