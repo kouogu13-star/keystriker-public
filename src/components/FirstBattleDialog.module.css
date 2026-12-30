@@ -1,0 +1,71 @@
+/* はじめてのバトルの案内。窓と枠は BattleRulesDialog.module.css のものを使い、ここは中身の並びだけを決める */
+/* 後ろの大きな見出しが枠の中に透けて、2点の文と重なるので、ルールの窓より濃くする */
+.intro::backdrop {
+  background: rgba(4, 5, 12, 0.93);
+}
+
+.points {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+
+.point {
+  display: grid;
+  grid-template-columns: 5.5em 1fr;
+  gap: 0.2rem 1rem;
+  align-items: baseline;
+}
+
+.pointName {
+  color: var(--color-accent);
+  font-weight: 900;
+}
+
+/* この2つだけは必ず読んでほしいので、詳しいルールの文より大きくする */
+.pointText {
+  font-size: 1.2rem;
+  font-weight: 900;
+  line-height: 1.5;
+}
+
+.details {
+  border-top: 1px solid var(--color-panel-border);
+  padding-top: 0.8rem;
+}
+
+.summary {
+  width: fit-content;
+  color: var(--color-text-sub);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.summary:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 3px;
+}
+
+.detailsBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  padding-top: 0.8rem;
+  font-size: 0.95rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1rem;
+}
+
+@media (max-width: 520px) {
+  .point {
+    grid-template-columns: 1fr;
+  }
+}

@@ -65,7 +65,17 @@
   font-weight: 700;
 }
 
-/* 1語の中のミスの状態の印（! = あと1回ミスすると外れる、× = この語はもう数えない）。文は変えない。場所は常に取る */
+/* 読み上げだけに残す文（目には見せない。display: none にすると読み上げからも消えるので、1px に切り抜く） */
+.readOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 1語の中のミスの状態の印（! = あと1回ミスすると外れる、× = この語はもう数えない）。場所は常に取る */
 .comboMark {
   flex: none;
   width: 1ch;

@@ -6,12 +6,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { CpuChoice } from "@/lib/cpuChoice";
-import { CPU_SPEEDS } from "@/lib/cpuSpeed";
+import { CPU_SPEEDS, cpuWpmOf } from "@/lib/cpuSpeed";
+import { FIRST_BATTLE } from "@/lib/firstBattle";
 import { grownSinceFirst, type GrowingCpu, type GrowthJourney } from "@/lib/growingCpu";
 import { cpuSpeedName, type Messages } from "@/lib/messages";
 import { shouldStartOnKey } from "@/lib/startKey";
 import { browserStorage, hasSeenBattleRules, markBattleRulesSeen } from "@/lib/battleRulesSeen";
 import { BattleRulesDialog } from "./BattleRulesDialog";
+import { FirstBattleDialog } from "./FirstBattleDialog";
 import frameStyles from "./Frame.module.css";
 import buttonStyles from "./GameButton.module.css";
 import type { GameMode, Language } from "@/types/typing";
@@ -26,6 +28,10 @@ const FEEDBACK_URL = "https://github.com/kouogu13-star/keystriker-public/issues"
 interface StartScreenProps {
   readonly m: Messages;
   readonly onStart: () => void;
+  /** はじめてのバトルを始める（種類と相手は firstBattle.ts で決めてある） */
+  readonly onStartFirstBattle: () => void;
+  /** 初めて遊ぶ人か。記録を読み込み中で、まだ分からなければ null */
+  readonly newcomer: boolean | null;
   /** いま選ばれている CPU */
   readonly choice: CpuChoice;
   /** CPU を選び直したときに呼ぶ */
@@ -162,6 +168,8 @@ function RivalCard({ m, value, selected, onSelect, name, detail, en, note }: Riv
 export function StartScreen({
   m,
   onStart,
+  onStartFirstBattle,
+  newcomer,
   choice,
   onChoiceChange,
   growing,
@@ -176,6 +184,7 @@ export function StartScreen({
 }: StartScreenProps) {
   const startButtonRef = useRef<HTMLButtonElement>(null);
   const recordsButtonRef = useRef<HTMLButtonElement>(null);
+  const firstBattleRef = useRef<HTMLButtonElement>(null);
   // 出会ったときより育っていたら、成長する CPU のカードの一言を、どれだけ育ったかに変える
   const grownBy = journey === null ? 0 : grownSinceFirst(journey);
   const grownNote = journey !== null && grownBy > 0 ? { note: m.growthSinceFirstShort(String(journey.firstWpm), String(grownBy)) } : {};
@@ -183,6 +192,13 @@ export function StartScreen({
   const [initialFocusRecords] = useState(focusRecordsButton);
   // BATTLE RACE のルールの窓を開いているか（BattleRulesDialog）
   const [rulesOpen, setRulesOpen] = useState(false);
+  // はじめてのバトルの案内を開いているか（FirstBattleDialog）
+  const [introOpen, setIntroOpen] = useState(false);
+  // 初めての人が「自分で設定して遊ぶ」を選んだか。記録の画面から戻ったときは、その画面へは設定の側からしか行けないので、選んだ後とみなす
+  const [customize, setCustomize] = useState(focusRecordsButton);
+  // 初めての人には、設定の代わりにはじめてのバトルの入り口を大きく出す。設定も1回押せば出る
+  const showFirstBattle = newcomer === true && !customize;
+  const loading = newcomer === null;
 
   // 試合の種類を選び直したとき。初めて BATTLE RACE を選んだら、ルールの窓を開く（見たかどうかは battleRulesSeen.ts）。
   // 試合の種類は保存しておらず、ページを開くと通常レースから始まるので、BATTLE RACE で遊ぶには必ずここを通る
@@ -198,18 +214,38 @@ export function StartScreen({
     markBattleRulesSeen(browserStorage);
   }
 
+  function openCustomize(): void {
+    setIntroOpen(false);
+    setCustomize(true);
+  }
+
+  // 攻撃とガードは案内で見せたので、後で BATTLE RACE を選んだときに、ルールの窓をもう一度自動では開かない
+  function startFirstBattle(): void {
+    markBattleRulesSeen(browserStorage);
+    onStartFirstBattle();
+  }
+
   // autoFocus 属性ではなく、表示した後に focus() を呼ぶ。
   // autoFocus は、読み上げソフトの利用者が状況をつかむ前に移動してしまうと嫌われやすく、lint でも注意されるため
   useEffect(() => {
-    (initialFocusRecords ? recordsButtonRef : startButtonRef).current?.focus();
-  }, [initialFocusRecords]);
+    // 読み込み中は中身を隠しているので、どの画面を出すか決まってから当てる
+    if (loading) {
+      return;
+    }
+    if (showFirstBattle) {
+      firstBattleRef.current?.focus();
+    } else {
+      (initialFocusRecords ? recordsButtonRef : startButtonRef).current?.focus();
+    }
+  }, [initialFocusRecords, loading, showFirstBattle]);
 
   // スタート画面にいる間は、どこにフォーカスがあっても Enter で始める（判定は src/lib/startKey.ts）。
   // この画面が消えると外れるので、試合中の Enter には反応しない
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent): void {
-      // ルールの窓を開いている間は始めない（窓の Enter は「分かった」を押して閉じるだけにする）
-      if (rulesOpen) {
+      // 窓を開いている間は始めない（窓の Enter は、窓の中のボタンを押すだけにする）。
+      // 読み込み中も、まだどちらの画面か決まっていないので待つ
+      if (rulesOpen || introOpen || loading) {
         return;
       }
       const target = event.target instanceof Element ? event.target : null;
@@ -225,14 +261,21 @@ export function StartScreen({
       });
       if (start) {
         event.preventDefault();
-        onStart();
+        if (showFirstBattle) {
+          setIntroOpen(true);
+        } else {
+          onStart();
+        }
       }
     }
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onStart, rulesOpen]);
+  }, [onStart, rulesOpen, introOpen, loading, showFirstBattle]);
+
+  const opponent = `${cpuSpeedName(FIRST_BATTLE.choice, m)} ${m.wpmValue(String(cpuWpmOf(FIRST_BATTLE.choice)))}`;
+  const languageName = language === "ja" ? m.languageJa : m.languageEn;
 
   return (
     <div className={styles.screen}>
@@ -268,108 +311,152 @@ export function StartScreen({
         {m.startTouchNotice}
       </p>
 
-      {/* 試合の種類（通常レース / BATTLE RACE）。CPU の速さとは別のまとまりにする */}
-      <fieldset className={styles.rivals}>
-        <legend className={styles.rivalLegend}>
-          <span className={styles.eyebrow}>{m.modeSelectLabel}</span>
-          <span className={styles.rivalTitle}>{m.modeLegend}</span>
-        </legend>
-        <div className={styles.modeCards}>
-          <ModeCard
-            m={m}
-            value="race"
-            selected={mode === "race"}
-            onSelect={() => selectMode("race")}
-            en={m.modeRaceEn}
-            name={m.modeRaceName}
-            note={m.modeRaceNote}
-          />
-          <ModeCard
-            m={m}
-            value="battle"
-            selected={mode === "battle"}
-            onSelect={() => selectMode("battle")}
-            en={m.modeBattleEn}
-            name={m.modeBattleName}
-            note={m.modeBattleNote}
-          />
-        </div>
-      </fieldset>
+      {showFirstBattle ? (
+        <section className={`${frameStyles.frame} ${styles.firstBattle}`} aria-labelledby="first-battle-heading">
+          <p className={styles.eyebrow}>{m.firstBattleLabel}</p>
+          <h2 id="first-battle-heading" className={styles.firstBattleHeading}>
+            {m.firstBattleHeading}
+          </h2>
+          <p className={styles.firstBattleSetup}>{m.firstBattleSetup(opponent, languageName)}</p>
+          <div className={styles.firstBattleButtons}>
+            <button
+              type="button"
+              ref={firstBattleRef}
+              className={`${buttonStyles.button} ${buttonStyles.primary} ${styles.startButton}`}
+              onClick={() => setIntroOpen(true)}
+            >
+              {m.firstBattleButton}
+            </button>
+            <button type="button" className={buttonStyles.button} onClick={openCustomize}>
+              {m.customizeButton}
+            </button>
+          </div>
+          <p className={styles.touchStartNote}>{m.startTouchButtonNote}</p>
+        </section>
+      ) : null}
 
-      {/* fieldset と legend で「CPU の速さをえらぶ」のまとまりだと、読み上げにも伝わる */}
-      <fieldset className={styles.rivals}>
-        <legend className={styles.rivalLegend}>
-          <span className={styles.eyebrow}>{m.rivalSelectLabel}</span>
-          <span className={styles.rivalTitle}>{m.speedLegend}</span>
-        </legend>
-        <div className={styles.cards}>
-          {CPU_SPEEDS.map((option) => (
-            <RivalCard
-              key={option.id}
-              m={m}
-              value={option.id}
-              selected={option.id === choice}
-              onSelect={() => onChoiceChange(option.id)}
-              name={cpuSpeedName(option.id, m)}
-              detail={m.wpmValue(String(option.wpm))}
-              {...rivalLabels(option.id, m)}
-            />
-          ))}
-          <RivalCard
-            m={m}
-            value="growing"
-            selected={choice === "growing"}
-            onSelect={() => onChoiceChange("growing")}
-            name={m.speedGrowing}
-            detail={growingDetail(growing, m)}
-            {...rivalLabels("growing", m)}
-            {...grownNote}
-          />
+      {/* いつもの設定。記録を読み終わるまでは場所だけ取って隠す（初めての人の画面と入れ替わって、ちらつかないように） */}
+      {showFirstBattle ? null : (
+        <div className={loading ? `${styles.settings} ${styles.settingsLoading}` : styles.settings}>
+          {/* 試合の種類（通常レース / BATTLE RACE）。CPU の速さとは別のまとまりにする */}
+          <div className={styles.modeSection}>
+            {/* はじめてのバトルは、2回目からも小さく残す。見出しの行の右の空きに置くので、高さは増えない */}
+            <button type="button" className={`${styles.firstBattleLink} ${styles.startButton}`} onClick={() => setIntroOpen(true)}>
+              {m.firstBattleButton}
+            </button>
+            <fieldset className={styles.rivals}>
+              <legend className={styles.rivalLegend}>
+                <span className={styles.eyebrow}>{m.modeSelectLabel}</span>
+                <span className={styles.rivalTitle}>{m.modeLegend}</span>
+              </legend>
+              <div className={styles.modeCards}>
+                <ModeCard
+                  m={m}
+                  value="race"
+                  selected={mode === "race"}
+                  onSelect={() => selectMode("race")}
+                  en={m.modeRaceEn}
+                  name={m.modeRaceName}
+                  note={m.modeRaceNote}
+                />
+                <ModeCard
+                  m={m}
+                  value="battle"
+                  selected={mode === "battle"}
+                  onSelect={() => selectMode("battle")}
+                  en={m.modeBattleEn}
+                  name={m.modeBattleName}
+                  note={m.modeBattleNote}
+                />
+              </div>
+            </fieldset>
+          </div>
+
+          {/* fieldset と legend で「CPU の速さをえらぶ」のまとまりだと、読み上げにも伝わる */}
+          <fieldset className={styles.rivals}>
+            <legend className={styles.rivalLegend}>
+              <span className={styles.eyebrow}>{m.rivalSelectLabel}</span>
+              <span className={styles.rivalTitle}>{m.speedLegend}</span>
+            </legend>
+            <div className={styles.cards}>
+              {CPU_SPEEDS.map((option) => (
+                <RivalCard
+                  key={option.id}
+                  m={m}
+                  value={option.id}
+                  selected={option.id === choice}
+                  onSelect={() => onChoiceChange(option.id)}
+                  name={cpuSpeedName(option.id, m)}
+                  detail={m.wpmValue(String(option.wpm))}
+                  {...rivalLabels(option.id, m)}
+                />
+              ))}
+              <RivalCard
+                m={m}
+                value="growing"
+                selected={choice === "growing"}
+                onSelect={() => onChoiceChange("growing")}
+                name={m.speedGrowing}
+                detail={growingDetail(growing, m)}
+                {...rivalLabels("growing", m)}
+                {...grownNote}
+              />
+            </div>
+          </fieldset>
+
+          <div className={styles.footer}>
+            <div className={styles.notes}>
+              <p>{m.startNoteSync}</p>
+              <p>{m.startNoteStorage}</p>
+            </div>
+            {/*
+              指で操作する端末では、スタートをタップしても始まらないようにする（CSS の .startButton）。
+              画面のキーボードでは打てないので、始めても CPU だけが進み、「壊れている」と受け取られたため（2026-11-07 スマホ実機）。
+              タップ（pointer-events）だけを止めて、ボタン自体は残す。キーボードをつないだタブレットなら、
+              最初からフォーカスが当たっているので Enter で始められる
+            */}
+            <div className={styles.startArea}>
+              <div className={styles.startButtons}>
+              {/* BATTLE RACE を選んでいる間だけ、ルールの窓を開き直すボタンを出す（一度閉じた後も見直せるように） */}
+              {mode === "battle" ? (
+                <button type="button" className={buttonStyles.button} onClick={() => setRulesOpen(true)}>
+                  {m.battleRulesButton}
+                </button>
+              ) : null}
+              {/* 記録を見るボタン。ボタンの上の Enter は、そのボタンを押す（startKey.ts の onButton）ので、試合は始まらない */}
+              <button type="button" ref={recordsButtonRef} className={buttonStyles.button} onClick={onOpenRecords}>
+                {m.recordButton}
+              </button>
+              <button
+                type="button"
+                ref={startButtonRef}
+                className={`${buttonStyles.button} ${buttonStyles.primary} ${styles.startButton}`}
+                onClick={onStart}
+              >
+                {m.startButton}
+              </button>
+              </div>
+              <p className={styles.touchStartNote}>{m.startTouchButtonNote}</p>
+            </div>
+          </div>
         </div>
-      </fieldset>
+      )}
 
       {storageFailed ? (
         <p className={styles.notice} role="status">
           {m.storageFailed}
         </p>
       ) : null}
-
-      <div className={styles.footer}>
-        <div className={styles.notes}>
-          <p>{m.startNoteSync}</p>
-          <p>{m.startNoteStorage}</p>
-        </div>
-        {/*
-          指で操作する端末では、スタートをタップしても始まらないようにする（CSS の .startButton）。
-          画面のキーボードでは打てないので、始めても CPU だけが進み、「壊れている」と受け取られたため（2026-11-07 スマホ実機）。
-          タップ（pointer-events）だけを止めて、ボタン自体は残す。キーボードをつないだタブレットなら、
-          最初からフォーカスが当たっているので Enter で始められる
-        */}
-        <div className={styles.startArea}>
-          <div className={styles.startButtons}>
-          {/* BATTLE RACE を選んでいる間だけ、ルールの窓を開き直すボタンを出す（一度閉じた後も見直せるように） */}
-          {mode === "battle" ? (
-            <button type="button" className={buttonStyles.button} onClick={() => setRulesOpen(true)}>
-              {m.battleRulesButton}
-            </button>
-          ) : null}
-          {/* 記録を見るボタン。ボタンの上の Enter は、そのボタンを押す（startKey.ts の onButton）ので、試合は始まらない */}
-          <button type="button" ref={recordsButtonRef} className={buttonStyles.button} onClick={onOpenRecords}>
-            {m.recordButton}
-          </button>
-          <button
-            type="button"
-            ref={startButtonRef}
-            className={`${buttonStyles.button} ${buttonStyles.primary} ${styles.startButton}`}
-            onClick={onStart}
-          >
-            {m.startButton}
-          </button>
-          </div>
-          <p className={styles.touchStartNote}>{m.startTouchButtonNote}</p>
-        </div>
-      </div>
       <BattleRulesDialog m={m} open={rulesOpen} onClose={closeRules} />
+      <FirstBattleDialog
+        m={m}
+        open={introOpen}
+        opponent={opponent}
+        languageName={languageName}
+        onStart={startFirstBattle}
+        onCustomize={openCustomize}
+        onClose={() => setIntroOpen(false)}
+      />
     </div>
   );
 }

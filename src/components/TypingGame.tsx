@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useState, useSyncExternalStore } from "react";
 import { DEFAULT_CPU_CHOICE, needsCalibration, paceForChoice, sessionCpuFor, type CpuChoice } from "@/lib/cpuChoice";
 import { growingCpuFrom, growthJourneyOf, growthNewsOf, growthSkipReason, type GrowthChange, type GrowthNews } from "@/lib/growingCpu";
+import { FIRST_BATTLE, isNewcomer } from "@/lib/firstBattle";
 import { INITIAL_GAME_STATE, nextGameState, type GameAction, type GameState } from "@/lib/gameFlow";
 import { kitFor } from "@/lib/languageKit";
 import { getLanguage, getServerLanguage, setLanguage, subscribeLanguage } from "@/lib/languagePreference";
@@ -81,6 +82,8 @@ export function TypingGame() {
   const [pickHints, setPickHints] = useState<PickHints | null>(null);
   // 試合の種類（通常レース / BATTLE RACE、2026-11-23）。スタート画面で選ぶ。ここで持つので、「速さを変える」で戻っても覚えている
   const [mode, setMode] = useState<GameMode>("race");
+  // ページを開いてから、一度でも試合を始めたか（初めての人の画面を出すかどうかに使う。firstBattle.ts）
+  const [startedOnce, setStartedOnce] = useState(false);
 
   /**
    * 保存・読み込みの失敗を受け取る。保存できない失敗なら「保存できない」の注意を出す。
@@ -135,17 +138,25 @@ export function TypingGame() {
   // スタートを押したら、そのとき選ばれていたものを「自分で選んだもの」として固定する。
   // 記録が増えて既定の選択が「成長する CPU」に変わっても、「速さを変える」で戻ったときは直前のままにするため
   // （Phase 1.5 の決まりを変えない。おぐこう確定 2026-10-23）
-  const start = useCallback(() => {
+  const startWith = useCallback((startChoice: CpuChoice) => {
     // 音の準備は重いので、カウントダウンの前（スタートを押した操作の中）で済ませる。0 の瞬間に固まらないように
     prepareSound();
     setFocusRecordsButton(false);
-    setPickedChoice(choice);
+    setPickedChoice(startChoice);
+    setStartedOnce(true);
     setGrowth(null);
     setGrowthNews(null);
     // 最初の試合の語は、スタートを押したときの記録で決める。「速さを変える」で戻ってきたときは、同じ10語のまま
     setPickHints((current) => current ?? hintsFrom(records));
     dispatch({ type: "start" });
-  }, [choice, records]);
+  }, [records]);
+  const start = useCallback(() => startWith(choice), [startWith, choice]);
+  // はじめてのバトル。種類と相手を決めるのと始めるのを、1つの操作で行う（選んでから start を呼ぶと、start が前の選択のまま始めてしまう）。
+  // 種類と相手は選んだものとして残るので、「次の試合」でも、設定に戻ったときも、同じバトルを続けられる
+  const startFirstBattle = useCallback(() => {
+    setMode(FIRST_BATTLE.mode);
+    startWith(FIRST_BATTLE.choice);
+  }, [startWith]);
   // 成長する CPU のいまの強さ（記録を読み込み中は null）。記録を保存するたびに計算し直す
   const growing = useMemo(() => (records === null ? null : growingCpuFrom(records)), [records]);
   const journey = useMemo(() => (records === null ? null : growthJourneyOf(records)), [records]);
@@ -220,6 +231,8 @@ export function TypingGame() {
       <StartScreen
         m={m}
         onStart={start}
+        onStartFirstBattle={startFirstBattle}
+        newcomer={isNewcomer(records, startedOnce)}
         choice={choice}
         onChoiceChange={setPickedChoice}
         growing={growing}

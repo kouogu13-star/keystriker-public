@@ -9,6 +9,7 @@ import { describeKey, type Messages } from "@/lib/messages";
 import type { MissKeyCount } from "@/lib/missKeys";
 import type { RaceResult } from "@/lib/raceResult";
 import {
+  buildBattleReasons,
   buildBattleRows,
   buildGrowthRow,
   buildGrowthSkipNote,
@@ -50,7 +51,7 @@ interface ResultPanelProps {
   readonly growth: GrowthChange | null;
   /** ブラウザ内に記録を保存できなかったか */
   readonly storageFailed: boolean;
-  /** 右下に置くボタン（もう一度・速さを変える・次のお題）。フォーカスの扱いは盤面が持つ */
+  /** 右下に置くボタン（もう一度・設定に戻る・次の試合）。フォーカスの扱いは盤面が持つ */
   readonly actions: ReactNode;
   /**
    * 大きな WIN! と勝ち負けの文に付ける id の頭。盤面が、フォーカスを移すボタンの aria-describedby に使う
@@ -157,6 +158,14 @@ export function ResultPanel({ result, m, growth, storageFailed, actions, headlin
           <p id={`${headlineId}-message`} className={styles.message}>
             {race.message}
           </p>
+          {/* 攻撃とガードが勝負にどう効いたか。BATTLE RACE だけ（下の BATTLE の欄は数字、ここは理由の文） */}
+          {result.battle === null ? null : (
+            <ul id={`${headlineId}-reasons`} className={styles.reasons}>
+              {buildBattleReasons(result.battle, m).map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {/* 右のパネル: あなた / VS / CPU のタイム、差、成長する CPU の変わり方 */}

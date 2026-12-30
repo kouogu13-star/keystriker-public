@@ -340,15 +340,16 @@ describe("cpuRushFrom と summarizeBattle", () => {
 
   it("結果のまとめ。加速攻撃の無い試合のガードは none", () => {
     const effect = { attackGainMs: COMBO_ATTACK_STUN_MS, rushLossMs: 0 };
-    expect(summarizeBattle({ ...startBattle(3), attacks: 1, guard: "blocked" }, effect, false)).toEqual({
+    expect(summarizeBattle({ ...startBattle(3), attacks: 1, guard: "blocked" }, effect, false, true)).toEqual({
       attacks: 1,
       guard: "blocked",
       attackGainMs: COMBO_ATTACK_STUN_MS,
       rushLossMs: 0,
       rushApplied: false,
+      rushPrevented: true,
     });
-    expect(summarizeBattle(startBattle(null), effect, false).guard).toBe("none");
-    expect(summarizeBattle({ ...startBattle(3), guard: "failed" }, effect, true).rushApplied).toBe(true);
+    expect(summarizeBattle(startBattle(null), effect, false, false).guard).toBe("none");
+    expect(summarizeBattle({ ...startBattle(3), guard: "failed" }, effect, true, false).rushApplied).toBe(true);
   });
 });
 
