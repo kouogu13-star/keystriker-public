@@ -55,6 +55,18 @@
   font-weight: 900;
 }
 
+/* 攻撃とガードが勝負にどう効いたか。勝ち負けの文より一段小さくする */
+.reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0;
+  color: var(--color-text);
+  font-size: 1.05rem;
+  font-weight: 700;
+  list-style: none;
+}
+
 /* 右のパネル（Frame.module.css の .frame と一緒に使う） */
 .racePanel {
   display: flex;
@@ -401,6 +413,10 @@
 
   .message {
     font-size: 1.2rem;
+  }
+
+  .reasons {
+    font-size: 0.95rem;
   }
 
   .racePanel {

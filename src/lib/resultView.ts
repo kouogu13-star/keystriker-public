@@ -118,6 +118,30 @@ export function buildBattleRows(summary: BattleSummary, m: Messages): ResultRow[
   ];
 }
 
+/**
+ * 勝ち負けの文のすぐ下に出す、攻撃とガードが勝負にどう効いたか（2026-12-30）。
+ * 攻撃は「出た」と「効いた」を分ける。効いたかは、下の欄と同じ 0.1 秒の桁に丸めた後で決める
+ * （0.04 秒を「0.0 秒足止めした」と書くと、下の欄の 0.0 秒と食い違って見えるため）
+ */
+export function buildBattleReasons(summary: BattleSummary, m: Messages): string[] {
+  const gain = msToTenths(Math.max(0, summary.attackGainMs));
+  const loss = msToTenths(Math.max(0, summary.rushLossMs));
+  const attack =
+    summary.attacks <= 0 ? m.reasonAttackNone : gain > 0 ? m.reasonAttackHit(formatTenths(gain)) : m.reasonAttackNoEffect;
+  switch (summary.guard) {
+    case "blocked":
+      return [attack, summary.rushPrevented ? m.reasonGuardBlocked : m.reasonGuardBlockedLate];
+    case "failed":
+      if (!summary.rushApplied) {
+        return [attack, m.reasonGuardFailedLate];
+      }
+      return [attack, loss > 0 ? m.reasonGuardFailed(formatTenths(loss)) : m.reasonGuardFailedNoLoss];
+    case "pending":
+    case "none":
+      return [attack];
+  }
+}
+
 /** CPU との勝負の欄に出すもの。勝ち負けの文と、タイム・差の行 */
 export interface RaceSummary {
   readonly message: string;

@@ -128,6 +128,8 @@
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.16em;
+  /* 攻撃が決まると CPU の名前が和文に変わり、行が 2px 伸びて下のお題まで動く。高さを決めておいて動かさない */
+  line-height: 1.1rem;
   text-align: right;
 }
 
@@ -182,41 +184,35 @@
   overflow-wrap: anywhere;
 }
 
-/* お題の大きな文字の入れ物。BATTLE RACE の知らせ（.callout）を、この上に重ねるための基準（2026-12-18） */
-.titleBox {
+/* お題のすぐ上の行。BATTLE RACE の知らせ（.callout）を、TARGET の札に重ねるための基準 */
+.targetRow {
   position: relative;
+  /* 札は文字の幅のまま、まん中に置く */
+  display: flex;
+  justify-content: center;
+  width: 100%;
 }
 
 /*
- * BATTLE RACE で、攻撃やガードが起きた瞬間にお題の上に重ねて出す知らせ（battleCallout.ts）。
- * 打っている間の目線の近くで気づけるように、大きく、地を付けて出す。重ねるだけなので、ほかの段は動かない。
+ * BATTLE RACE で、攻撃やガードが起きた瞬間に TARGET の札に重ねて出す知らせ（battleCallout.ts）。
+ * 打つ語を隠さないよう、行の高さに収まる大きさの1行にする。重ねるだけなので、ほかの段は動かない。
  * 種類は色だけでなく文でも伝える（色が見分けにくい人のため）
  */
-/* 高さはお題の文字いっぱい（上下に文字がはみ出して見えると、うるさいため） */
 .callout {
   position: absolute;
-  top: 0;
-  bottom: 0;
+  top: 50%;
   left: 50%;
   z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 1.4em;
+  padding: 0 1.2em;
   border: 2px solid currentcolor;
-  background: rgba(4, 5, 12, 0.97);
+  background: var(--color-bg);
   font-family: var(--font-body);
-  font-size: clamp(18px, 3.2cqi, 30px);
+  /* 幅は盤面に合わせる（cqi）。いちばん長い文が、狭い画面でも1行で入る大きさ */
+  font-size: clamp(12px, 3cqi, 20px);
   font-weight: 900;
-  line-height: 1.3;
-  /* ふだんは1行。盤面より長くなる狭い画面（スマホなど）だけ折り返す（12/19 のレビュー） */
-  /* 基準は盤面の幅（cqi）。入れ物（.titleBox）はお題の文字の幅まで縮むので、% だと短い語で細く折り返してしまう */
-  width: max-content;
-  max-width: 100cqi;
-  text-align: center;
-  /* 折り返すときは空白の位置で（「スト／ップ」のように語の途中で割らない） */
-  word-break: keep-all;
-  transform: translateX(-50%);
+  line-height: 1.35;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
   pointer-events: none;
   animation: callout-pop 0.25s ease-out;
 }
@@ -239,11 +235,11 @@
 
 @keyframes callout-pop {
   from {
-    transform: translateX(-50%) scale(1.25);
+    transform: translate(-50%, -50%) scale(1.15);
     opacity: 0.5;
   }
   to {
-    transform: translateX(-50%) scale(1);
+    transform: translate(-50%, -50%) scale(1);
     opacity: 1;
   }
 }

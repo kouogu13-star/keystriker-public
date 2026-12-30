@@ -160,7 +160,7 @@ export interface Messages {
   readonly retryButton: string;
   /** 「次のお題」ボタン */
   readonly nextButton: string;
-  /** 「速さを変える」ボタン（スタート画面に戻る） */
+  /** 「設定に戻る」ボタン（スタート画面に戻る。CPU の速さだけでなく試合の種類も選び直せるので、2026-12-30 に「速さを変える」から変えた） */
   readonly changeSpeedButton: string;
   /** スタート画面の、CPU の速さを選ぶ欄の見出し */
   readonly speedLegend: string;
@@ -278,15 +278,29 @@ export interface Messages {
   readonly battleRulesWin: string;
   readonly battleRulesClose: string;
   readonly battleRulesButton: string;
+  /** はじめてのバトルの入り口（スタート画面）と、始める直前の案内（FirstBattleDialog） */
+  readonly firstBattleLabel: string;
+  readonly firstBattleHeading: string;
+  readonly firstBattleButton: string;
+  readonly firstBattleSetup: (opponent: string, language: string) => string;
+  readonly firstBattleAttack: string;
+  readonly firstBattleGuard: string;
+  readonly firstBattleDetails: string;
+  readonly firstBattleStart: string;
+  /** 試合の種類や CPU を自分で選ぶ、いつものスタート画面に進むボタン */
+  readonly customizeButton: string;
   /** 盤面のヘッダーに出す、BATTLE RACE の札 */
   readonly battleTag: string;
   /** コンボの欄。項目名、次の攻撃までの語の数（value）、攻撃が出たとき、上限で効かなかったとき */
   readonly labelCombo: string;
   readonly comboToAttack: (value: string) => string;
+  /** 1語の中でミスしたときの、コンボの残り（comboView.ts の comboVisibleText）。見た目だけで、読み上げはしない */
+  readonly comboLastChance: (value: string) => string;
+  readonly comboBroken: string;
   readonly comboAttack: string;
   readonly comboAttackCapped: string;
   readonly comboAttackCpuFinished: string;
-  /** お題の上に一瞬だけ大きく出す知らせ（battleCallout.ts の種類ごと） */
+  /** お題のすぐ上の行に一瞬だけ大きく出す知らせ（battleCallout.ts の種類ごと） */
   readonly calloutAttackHit: string;
   readonly calloutAttackNoEffect: string;
   readonly calloutGuardWarning: string;
@@ -313,6 +327,15 @@ export interface Messages {
   readonly resultGuardFailed: string;
   readonly resultGuardFailedNoRush: string;
   readonly resultGuardNone: string;
+  /** 勝ち負けの文のすぐ下に出す、攻撃とガードが勝負にどう効いたか（resultView.ts の buildBattleReasons、2026-12-30） */
+  readonly reasonAttackHit: (seconds: string) => string;
+  readonly reasonAttackNoEffect: string;
+  readonly reasonAttackNone: string;
+  readonly reasonGuardBlocked: string;
+  readonly reasonGuardBlockedLate: string;
+  readonly reasonGuardFailed: (seconds: string) => string;
+  readonly reasonGuardFailedNoLoss: string;
+  readonly reasonGuardFailedLate: string;
   /** 攻撃で稼いだ時間・加速で取られた時間（2026-12-20）。値は符号付きの秒（0 のときは seconds で符号なし） */
   readonly resultAttackGainLabel: string;
   readonly resultRushLossLabel: string;
@@ -412,7 +435,7 @@ const ja: Messages = {
   startButton: "スタート",
   retryButton: "もう一度",
   nextButton: "次の試合",
-  changeSpeedButton: "速さを変える",
+  changeSpeedButton: "設定に戻る",
   speedLegend: "CPU の速さをえらぶ",
   speedSlow: "ゆっくり",
   speedNormal: "ふつう",
@@ -508,9 +531,21 @@ const ja: Messages = {
   battleRulesWin: "先に10語を打ち切った方の勝ち。起きたことは、打っている言葉の上に大きく出る",
   battleRulesClose: "分かった",
   battleRulesButton: "ルール",
+  firstBattleLabel: "FIRST BATTLE",
+  firstBattleHeading: "正確に打って、CPU に攻撃しよう",
+  firstBattleButton: "はじめてのバトル",
+  firstBattleSetup: (opponent, language) => `相手は固定の CPU、${opponent}。打つ言葉は ${language}、全部で10語`,
+  // 数（3語・ミス1回まで）は battleRace.ts の COMBO_WORDS_PER_ATTACK・COMBO_MISSES_ALLOWED・GUARD_MISSES_ALLOWED と合わせる
+  firstBattleAttack: "各語ミス1回までで3語続けると、CPU に攻撃",
+  firstBattleGuard: "予告された語は、ミス1回まででガード",
+  firstBattleDetails: "詳しいルールを読む",
+  firstBattleStart: "バトル開始",
+  customizeButton: "自分で設定して遊ぶ",
   battleTag: "BATTLE",
   labelCombo: "COMBO",
   comboToAttack: (value) => `あと ${value} 語で攻撃。ミスは1回まで`,
+  comboLastChance: (value) => `あと ${value} 語。もうミスできない`,
+  comboBroken: "この語は外れ。次から数え直し",
   comboAttack: "COMBO ATTACK！ CPU がひるんだ",
   comboAttackCapped: "COMBO ATTACK！ でも、ひるみの上限で効かなかった",
   comboAttackCpuFinished: "COMBO ATTACK！ でも、CPU はもうゴールしている",
@@ -533,6 +568,14 @@ const ja: Messages = {
   guardCpuFinished: "CPU がゴールしたので、加速攻撃はなし",
   cpuRushLabel: "加速！",
   cpuRushStatus: "CPU が加速している！",
+  reasonAttackHit: (seconds) => `コンボ攻撃で CPU を ${seconds} 秒足止めした`,
+  reasonAttackNoEffect: "コンボ攻撃は出たが、CPU のタイムには効かなかった",
+  reasonAttackNone: "コンボ攻撃は出なかった。ミス1回までで3語続けると出る",
+  reasonGuardBlocked: "ガード成功。CPU の加速を防いだ",
+  reasonGuardBlockedLate: "ガードはできたが、CPU はもうゴールしていた",
+  reasonGuardFailed: (seconds) => `ガード失敗。CPU が加速して ${seconds} 秒縮めた`,
+  reasonGuardFailedNoLoss: "ガード失敗。CPU は加速したが、タイムはほぼ同じ",
+  reasonGuardFailedLate: "ガード失敗。CPU はもうゴールしていて、加速はなし",
   resultComboAttacksLabel: "COMBO ATTACK",
   resultGuardLabel: "GUARD",
   resultGuardBlocked: "成功",

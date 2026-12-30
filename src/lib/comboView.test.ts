@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { battleStep, startBattle, type BattleState } from "./battleRace";
-import { COMBO_MARK, comboSentence, comboWordState } from "./comboView";
+import { battleStep, startBattle, wordsToNextAttack, type BattleState } from "./battleRace";
+import { COMBO_MARK, comboSentence, comboVisibleText, comboWordState } from "./comboView";
 import { getMessages } from "./messages";
 
 const m = getMessages();
@@ -38,6 +38,12 @@ describe("1語の中のミスの印", () => {
     const one = battleStep(start, MISS(2)).state;
     const two = battleStep(one, MISS(2)).state;
     expect([start, one, two].map((state) => comboWordState(state))).toEqual(["ok", "lastChance", "broken"]);
+    // 目に見える文は、ミスのたびに残りの許容を伝える。読み上げの文（comboSentence）は変わらない
+    expect([start, one, two].map((state) => comboVisibleText(state, m))).toEqual([
+      comboSentence(start, m),
+      m.comboLastChance(String(wordsToNextAttack(start.wordStartCombo))),
+      m.comboBroken,
+    ]);
     expect([COMBO_MARK.ok, COMBO_MARK.lastChance, COMBO_MARK.broken]).toEqual(["", "!", "×"]);
   });
 

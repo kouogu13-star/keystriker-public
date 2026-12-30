@@ -257,7 +257,7 @@ interface TypingBoardProps {
   readonly onNext: () => void;
   /** 成長する CPU を選んで次の試合に進む。もう選んでいるときは null */
   readonly onChallengeGrowing: (() => void) | null;
-  /** 「速さを変える」ボタンが押されたときに呼ぶ（スタート画面に戻る） */
+  /** 「設定に戻る」ボタンが押されたときに呼ぶ（スタート画面に戻る） */
   readonly onChangeSpeed: () => void;
   /**
    * CPU ライバルの動き方（速さと、1キー目を押すまでの時間）。盤面は、作ったときの値だけを使う
@@ -402,6 +402,8 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
   const stunStartsRef = useRef<number[]>([]);
   // BATTLE RACE: コンボ攻撃が出た時刻（0 からのミリ秒）。◆ の時刻と合わせて matchStuns で区間を作り直す
   const attackStartsRef = useRef<number[]>([]);
+  // ガードに成功して、実際に加速を防いだか（CPU がゴールした後の成功では false。結果の説明に使う）
+  const rushPreventedRef = useRef(false);
   // BATTLE RACE: CPU が加速している区間（ガードに失敗したときに1つだけ入る）。キーの処理の中では ref の方を読む
   const [rushes, setRushes] = useState<readonly RushInterval[]>([]);
   const rushesRef = useRef<readonly RushInterval[]>([]);
@@ -678,6 +680,9 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
         const atMs = elapsedMsBetween(atKey.zeroAt, fromEventTime(event.timeStamp));
         // CPU がもう試合を打ち切っていたら、止めも加速もしない（タイムも変わらない）
         const cpuRunning = isCpuRunningAt(atMs);
+        if (step.guardBlocked && cpuRunning) {
+          rushPreventedRef.current = true;
+        }
         let attackForCallout: AttackResult | null = null;
         if (step.attack) {
           const stunBeforeMs = totalStunMs(stunsRef.current);
@@ -703,7 +708,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
           setRushes(nextRushes);
           battleSound = "rush";
         }
-        // お題の上に大きく出す知らせ（どれを出すかの決まりは battleCallout.ts）。
+        // お題のすぐ上の行に大きく出す知らせ（どれを出すかの決まりは battleCallout.ts）。
         // CPU がもうゴールしていたら加速攻撃は来ないので、ガードの知らせは出さない（「加速を防いだ」が事実と合わなくなるため。12/19 のレビュー）
         const [calloutKind, calloutNext] = battleCalloutQueue({
           attack: attackForCallout,
@@ -818,6 +823,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
                           rushesRef.current,
                         ),
                         rushesRef.current.length > 0,
+                        rushPreventedRef.current,
                       )
                     : null,
               }
@@ -921,7 +927,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
           headlineId={resultHeadlineId}
           actions={
             <>
-              {/* README の並び: もう一度・速さを変える（枠だけ）、次のお題（塗り）。主なボタンは「次のお題」1つのまま */}
+              {/* README の並び: もう一度・設定に戻る（枠だけ。README の「速さを変える」）、次のお題（塗り）。主なボタンは「次のお題」1つのまま */}
               <button type="button" className={buttonStyles.button} onClick={onRetry}>
                 {m.retryButton}
               </button>
@@ -931,7 +937,7 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
               <button
                 type="button"
                 ref={nextButtonRef}
-                aria-describedby={`${resultHeadlineId}-word ${resultHeadlineId}-message`}
+                aria-describedby={`${resultHeadlineId}-word ${resultHeadlineId}-message ${resultHeadlineId}-reasons`}
                 className={`${buttonStyles.button} ${buttonStyles.primary}`}
                 onClick={challenge ?? onNext}
               >
@@ -990,19 +996,20 @@ export function TypingBoard({ topics, rivalName, onRetry, onNext, onChallengeGro
               rushApplied={rushes.length > 0}
             />
           ) : null}
-          <p className={styles.targetTag}>{m.labelTarget}</p>
-          {/* お題の見出しは、英語モードでも日本語（「正社員」など）。ページの lang="ja" のままでよい */}
-          {/* お題の大きな文字。BATTLE RACE では、攻撃やガードが起きた瞬間に、この上に知らせを重ねて大きく出す（battleCallout.ts）。
-              目線の近くで気づけるようにするため。文字の上に重ねるだけなので、下の段は動かない。
+          {/* お題のすぐ上の行。BATTLE RACE では、攻撃やガードが起きた瞬間に、TARGET の札に重ねて知らせを大きく出す（battleCallout.ts）。
+              目線の近くで気づけるようにするため。前はお題の文字に重ねていたが、打つ語が隠れるのでこの行に移した（2026-12-30）。
+              札に重ねるだけなので、ほかの段は動かない。
               読み上げは上の COMBO と GUARD の段が受け持つので、ここは読み上げない（同じ内容を二重に読まないため） */}
-          <div className={styles.titleBox}>
-            <p className={styles.text}>{topic.text}</p>
+          <div className={styles.targetRow}>
+            <p className={styles.targetTag}>{m.labelTarget}</p>
             {mode === "battle" && callout !== null ? (
               <p key={callout.id} className={`${styles.callout} ${styles[`callout_${callout.kind}`]}`} aria-hidden="true">
                 {calloutText(callout.kind, m)}
               </p>
             ) : null}
           </div>
+          {/* お題の見出しは、英語モードでも日本語（「正社員」など）。ページの lang="ja" のままでよい */}
+          <p className={styles.text}>{topic.text}</p>
           {/*
             かなの列。かなごとに縦3段（README）。上の段に CPU の ▼ とミスの ✕、まん中にかな、下の段に弱点の ◆。
             段を分けて、✕・▼・枠・下線・◆ が重ならないようにする。かなの文字は光らせない

@@ -14,7 +14,7 @@ import {
   type BattleState,
   type GuardView,
 } from "@/lib/battleRace";
-import { COMBO_MARK, comboSentence, comboWordState } from "@/lib/comboView";
+import { COMBO_MARK, comboSentence, comboVisibleText, comboWordState } from "@/lib/comboView";
 import type { Messages } from "@/lib/messages";
 import styles from "./BattleBar.module.css";
 
@@ -107,7 +107,17 @@ export function BattleBar({ m, state, wordIndex, attackFlash, cpuRushing, cpuFin
           {COMBO_MARK[wordState]}
         </span>
         {/* 攻撃が出たときは、key を変えて文を作り直し、小さな動きを毎回やり直す */}
-        <span key={attackFlash === null ? "combo" : `attack-${attackFlash.id}`} className={styles.comboText} aria-live="polite">
+        {/* 1語の中でミスした後だけ、目に見える文を「もうミスできない」などに変える。読み上げる文は変えないので、2つに分ける */}
+        {wordState === "ok" ? null : (
+          <span className={styles.comboText} aria-hidden="true">
+            {comboVisibleText(state, m)}
+          </span>
+        )}
+        <span
+          key={attackFlash === null ? "combo" : `attack-${attackFlash.id}`}
+          className={wordState === "ok" ? styles.comboText : styles.readOnly}
+          aria-live="polite"
+        >
           {attackFlash === null
             ? comboSentence(state, m)
             : attackFlash.result === "hit"

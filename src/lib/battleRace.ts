@@ -425,14 +425,22 @@ export interface BattleSummary {
   readonly rushLossMs: number;
   /** ガードに失敗して、実際に CPU が加速したか（CPU がゴールした後の失敗では false） */
   readonly rushApplied: boolean;
+  /** ガードに成功して、実際に加速を防いだか（CPU がゴールした後の成功では、防ぐ加速がもう無いので false） */
+  readonly rushPrevented: boolean;
 }
 
-export function summarizeBattle(state: BattleState, effect: BattleTimeEffect, rushApplied: boolean): BattleSummary {
+export function summarizeBattle(
+  state: BattleState,
+  effect: BattleTimeEffect,
+  rushApplied: boolean,
+  rushPrevented: boolean,
+): BattleSummary {
   return {
     attacks: state.attacks,
     guard: state.guardWord === null ? "none" : state.guard,
     attackGainMs: effect.attackGainMs,
     rushLossMs: effect.rushLossMs,
     rushApplied,
+    rushPrevented,
   };
 }

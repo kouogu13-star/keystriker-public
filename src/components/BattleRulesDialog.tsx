@@ -8,6 +8,7 @@
 
 import { useEffect, useRef } from "react";
 import type { Messages } from "@/lib/messages";
+import { BattleRulesList } from "./BattleRulesList";
 import buttonStyles from "./GameButton.module.css";
 import frameStyles from "./Frame.module.css";
 import styles from "./BattleRulesDialog.module.css";
@@ -36,27 +37,13 @@ export function BattleRulesDialog({ m, open, onClose }: BattleRulesDialogProps) 
     }
   }, [open]);
 
-  const rules = [
-    { name: m.battleRulesAttackName, text: m.battleRulesAttack },
-    { name: m.battleRulesRushName, text: m.battleRulesRush },
-    { name: m.battleRulesGuardName, text: m.battleRulesGuard },
-  ];
-
   return (
     <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="battle-rules-title" onClose={onClose}>
       <div className={`${frameStyles.frame} ${styles.panel}`}>
         <h2 id="battle-rules-title" className={styles.title}>
           {m.battleRulesTitle}
         </h2>
-        <dl className={styles.rules}>
-          {rules.map((rule) => (
-            <div key={rule.name} className={styles.rule}>
-              <dt className={styles.ruleName}>{rule.name}</dt>
-              <dd className={styles.ruleText}>{rule.text}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className={styles.win}>{m.battleRulesWin}</p>
+        <BattleRulesList m={m} />
         {/* method="dialog" のフォームのボタンは、押すと dialog を閉じる（ブラウザ標準）。閉じたら onClose が呼ばれる */}
         <form method="dialog" className={styles.actions}>
           <button type="submit" className={`${buttonStyles.button} ${buttonStyles.primary}`}>
